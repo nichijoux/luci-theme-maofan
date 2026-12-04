@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build architecture-independent opkg packages without an SDK. Native APKs: use SDK Makefiles."""
+"""Build architecture-independent opkg packages for ImmortalWrt 21.02-SNAPSHOT without an SDK."""
 from pathlib import Path
 import io
 import tarfile
@@ -9,20 +9,35 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist'
 OUT.mkdir(exist_ok=True)
-VERSION = '1.1.0-r1'
+VERSION = '1.1.0-r2'
 BUILD_MTIME = int(time.time())
 
 DEPS = {
-	'maofan-data': 'ucode, ucode-mod-fs, ucode-mod-ubus, ucode-mod-uci, rpcd',
+	'maofan-data': 'lua, luci-lib-nixio, luci-lib-jsonc, libuci-lua, libubus-lua, rpcd',
 	'luci-app-maofan': 'luci-base, maofan-data',
-	'luci-theme-maofan': 'luci-base',
+	'luci-theme-maofan': 'luci-base, luci-lib-jsonc',
 }
 
 DESCRIPTIONS = {
-	'maofan-data': 'MaoFan OpenWrt telemetry collector, STUN NAT probe and static IP backend',
-	'luci-app-maofan': 'MaoFan OpenWrt modern home network dashboard for LuCI',
-	'luci-theme-maofan': 'MaoFan modern minimalist LuCI theme for OpenWrt 23.05 / 24.10 / 25.12+',
+	'maofan-data': 'MaoFan ImmortalWrt 21.02 telemetry collector, STUN NAT probe and static IP backend (Lua)',
+	'luci-app-maofan': 'MaoFan ImmortalWrt 21.02 modern home network dashboard for LuCI',
+	'luci-theme-maofan': 'MaoFan modern minimalist LuCI theme for ImmortalWrt 21.02-SNAPSHOT (Lua LuCI)',
 }
+
+TEXT_EXTENSIONS = {'.lua', '.htm', '.sh', '.js', '.css', '.json', '.svg', '.txt', '.md'}
+
+
+def is_text_file(rel_posix):
+	p = Path(rel_posix)
+	if p.suffix.lower() in TEXT_EXTENSIONS:
+		return True
+	return (
+		'/rpcd/' in rel_posix
+		or '/libexec/' in rel_posix
+		or 'uci-defaults/' in rel_posix
+		or 'etc/init.d/' in rel_posix
+		or 'etc/config/' in rel_posix
+	)
 
 
 def archive(items):
@@ -31,11 +46,11 @@ def archive(items):
 		directories = set()
 		for name, _, _ in items:
 			parent = Path(name).parent
-			while str(parent) not in ('.', '/'):
-				directories.add(str(parent))
+			while parent.as_posix() not in ('.', '/'):
+				directories.add(parent.as_posix())
 				parent = parent.parent
 		for directory in sorted(directories, key=lambda p: (len(Path(p).parts), p)):
-			info = tarfile.TarInfo('./' + directory)
+			info = tarfile.TarInfo('./' + directory.lstrip('./'))
 			info.type = tarfile.DIRTYPE
 			info.mode = 0o755
 			info.uid = info.gid = 0
@@ -60,18 +75,24 @@ def is_executable(path):
 	)
 
 
+for old_ipk in OUT.glob('*.ipk'):
+	old_ipk.unlink()
+
 for pkg, deps in DEPS.items():
 	src = ROOT / 'packages' / pkg
 	files = []
-	for folder, prefix in [('root', ''), ('htdocs', 'www/'), ('ucode/template', 'usr/share/ucode/luci/template/')]:
+	for folder, prefix in [('root', ''), ('htdocs', 'www/'), ('luasrc/view', 'usr/lib/lua/luci/view/')]:
 		base = src / folder
 		if not base.exists():
 			continue
 		for f in sorted(base.rglob('*')):
 			if f.is_file():
-				path = prefix + str(f.relative_to(base))
-				mode = 0o755 if is_executable(path) else 0o644
-				files.append(('./' + path, f.read_bytes(), mode))
+				rel_posix = prefix + f.relative_to(base).as_posix()
+				raw = f.read_bytes()
+				if is_text_file(rel_posix):
+					raw = raw.replace(b'\r\n', b'\n')
+				mode = 0o755 if is_executable(rel_posix) else 0o644
+				files.append(('./' + rel_posix, raw, mode))
 
 	control = (
 		f'Package: {pkg}\n'
@@ -87,7 +108,7 @@ for pkg, deps in DEPS.items():
 	post = '#!/bin/sh\n[ -n "${IPKG_INSTROOT:-}" ] && exit 0\n'
 	if pkg == 'luci-theme-maofan':
 		post += '/etc/uci-defaults/30-luci-theme-maofan\n'
-	post += 'rm -f /tmp/luci-indexcache.*\n'
+	post += 'rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache\n'
 	post += '/etc/init.d/rpcd reload >/dev/null 2>&1 || true\n'
 	if pkg == 'maofan-data':
 		post += '/etc/init.d/maofan-collector enable >/dev/null 2>&1 || true\n'
@@ -95,8 +116,8 @@ for pkg, deps in DEPS.items():
 	post += 'exit 0\n'
 
 	controls = [
-		('./control', control.encode(), 0o644),
-		('./postinst', post.encode(), 0o755),
+		('./control', control.encode('utf-8'), 0o644),
+		('./postinst', post.encode('utf-8'), 0o755),
 	]
 
 	if pkg == 'maofan-data':
@@ -109,7 +130,7 @@ for pkg, deps in DEPS.items():
 			'[ "$1" = upgrade ] || rm -f /tmp/maofan-history.json /tmp/maofan-history.json.new\n'
 			'exit 0\n'
 		)
-		controls.append(('./prerm', prerm.encode(), 0o755))
+		controls.append(('./prerm', prerm.encode('utf-8'), 0o755))
 
 	if pkg == 'luci-theme-maofan':
 		rm = (
@@ -122,9 +143,10 @@ for pkg, deps in DEPS.items():
 			'  elif [ -d /www/luci-static/argon ]; then uci set luci.main.mediaurlbase=/luci-static/argon; fi\n'
 			'fi\n'
 			'uci commit luci\n'
+			'rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache\n'
 			'exit 0\n'
 		)
-		controls.append(('./postrm', rm.encode(), 0o755))
+		controls.append(('./postrm', rm.encode('utf-8'), 0o755))
 
 	result = archive([
 		('./debian-binary', b'2.0\n', 0o644),
@@ -139,5 +161,6 @@ for pkg, deps in DEPS.items():
 	''.join(
 		hashlib.sha256(f.read_bytes()).hexdigest() + '  ' + f.name + '\n'
 		for f in sorted(OUT.glob('*.ipk'))
-	)
+	),
+	encoding='utf-8'
 )

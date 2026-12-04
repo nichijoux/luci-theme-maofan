@@ -1,0 +1,38 @@
+<%#
+ Maofan OpenWrt Theme Footer (ImmortalWrt 21.02-SNAPSHOT Lua LuCI)
+ Licensed under Apache-2.0.
+-%>
+<%
+	local disp = require "luci.dispatcher"
+	local ver  = require "luci.version"
+	local media = luci.config.main.mediaurlbase or "/luci-static/maofan"
+	local is_sysauth = (duser ~= nil) and (not disp.context.authsession)
+
+	if is_sysauth then
+-%>
+		</div>
+	</body>
+</html>
+<%
+		return
+	end
+-%>
+		<% if not blank_page then %>
+		</div>
+		<footer>
+			<span>
+				Powered by
+				<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer" title="<%=pcdata(ver.luciname or "LuCI")%> (<%=pcdata(ver.luciversion or "")%>)">LuCI</a>
+				/
+				<a href="<%=pcdata(ver.disturl or "#")%>" target="_blank" rel="noreferrer">
+					<%=pcdata(ver.distname or "ImmortalWrt")%> <%=pcdata(ver.distversion or "")%><% if ver.distrevision and ver.distrevision ~= "" then %> (<%=pcdata(ver.distrevision)%>)<% end %></a>
+				/
+				<a class="mf-footer-theme" href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer" title="查看 MaoFan 主题 GitHub 发布页">MaoFan 猫点饭主题 1.1.0</a>
+			</span>
+			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
+		</footer>
+		<script src="<%=media%>/theme.js?v=1.1.0-2102r6"></script>
+		<script>L.require('menu-maofan')</script>
+		<% end %>
+	</body>
+</html>

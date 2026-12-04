@@ -1,7 +1,22 @@
-# MaoFan（猫点饭 OpenWrt 主题与家庭网络仪表盘）
+# MaoFan（猫点饭 ImmortalWrt 21.02-SNAPSHOT 主题与家庭网络仪表盘）
 
-专为 **OpenWrt / ImmortalWrt / iStoreOS（23.05 / 24.10 / 25.12+ ucode LuCI）** 打造的现代极简主题与家庭网络仪表盘。  
-设计目标：**克制、清晰、数据诚实、低闪存写入、全端自适应**，在不修改原有网络、防火墙、无线与加速配置的前提下，为 OpenWrt 带来接近商业旗舰路由器的日常管理体验。
+专为 **ImmortalWrt 21.02-SNAPSHOT / OpenWrt 21.02（Lua LuCI）** 改造的现代极简主题与家庭网络仪表盘，完整保留原版页面显示风格、全屏毛玻璃登录页、深浅色自动切换、桌面折叠侧栏与家庭网络仪表盘体验。
+
+---
+
+## 改造要点（ImmortalWrt 21.02-SNAPSHOT 适配）
+
+- **纯 Lua LuCI 模板引擎（`luci-theme-maofan`）**
+  - 将原 `ucode` 模板（`*.ut`）完整改造为 ImmortalWrt 21.02 原生 Lua 模板，安装至 `/usr/lib/lua/luci/view/themes/maofan/`（`header.htm`、`footer.htm`、`sysauth.htm`）。
+  - 同时兼容支持主题级 `sysauth.htm` 与旧版 `luci-base/view/sysauth.htm` 两种登录渲染链路，保证登录页 100% 呈现全屏壁纸 + 居中毛玻璃卡片样式。
+  - 完整保留 `cascade.css`、`bootstrap.css`、`login.css`、`mobile.css`、`theme.js` 与 `menu-maofan.js`，界面样式与交互完全一致。
+  - 支持单独安装 `luci-theme-maofan` 作为纯主题使用（未安装仪表盘时自动隐藏仪表盘设置入口并将 Logo 链接至状态总览页）。
+- **零 `ucode` 依赖的纯 Lua 5.1 后端（`maofan-data`）**
+  - 将全部后台采集器与 `rpcd` 接口（`snapshot`、`collector`、`connections`、`device_save`、`settings_save`、`static_ip`、`stun`、`wallpapers`、`wan`）重写为原生 Lua 5.1。
+  - 运行依赖为 `lua`、`luci-lib-nixio`、`luci-lib-jsonc`、`libuci-lua`、`libubus-lua` 和 `rpcd`。
+  - 针对 21.02 固件补充了 `df` 磁盘容量回退、21.02 版 TurboACC 参数识别、传统 `ifname` 网口识别、`/proc/net/arp` 邻居回退以及纯 Lua `nixio` UDP STUN 探测回退。
+- **仪表盘应用（`luci-app-maofan`）**
+  - 原生兼容 OpenWrt / ImmortalWrt 21.02 的 LuCI Client-Side JS View（`menu.d`、`acl.d`、`view/maofan/overview.js`），软件管理快捷跳转优先适配 `admin/system/opkg`。
 
 ---
 
@@ -26,109 +41,134 @@
 
 ---
 
-## 一键安装 / 升级（推荐）
-
-在路由器 SSH 中直接执行**一行命令**即可自动检测最新版、校验 SHA256、补齐缺失依赖、安装三件套并启用 MaoFan 主题（已安装旧版时自动无痛升级，**保留原有配置**）：
-
-### 方式一：国内加速一行安装（推荐国内直连环境）
-
-```sh
-sh -c "$(curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh || wget -qO- https://ghfast.top/https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh)"
-```
-
-### 方式二：GitHub 官方直连一行安装
-
-```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh || wget -qO- https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh)"
-```
-
-### 常用参数
-
-```sh
-# 仅安装/升级，不自动切换当前主题
-curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --no-enable
-
-# 安装指定版本
-curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --version 1.1.0
-
-# 指定自定义 GitHub 镜像前缀
-MIRROR="https://ghfast.top/" sh -c "$(curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh)"
-
-# 一键安全卸载（自动切回 Argon / Bootstrap，不改动任何网络配置）
-curl -fsSL https://raw.githubusercontent.com/huladabang/luci-theme-maofan/main/install.sh | sh -s -- --uninstall
-```
-
----
-
 ## 系统兼容性
 
-| 固件 / 版本 | 包管理器 | 兼容状态 | 说明 |
-| --- | :---: | :---: | --- |
-| **OpenWrt 24.10** | `opkg` | 完全支持 | 推荐版本，原生 `opkg` 安装 |
-| **ImmortalWrt 24.10 / SNAPSHOT** | `opkg` | 完全支持 | 实机主力验证环境 |
-| **OpenWrt / ImmortalWrt 23.05** | `opkg` | 支持 | 需 ucode LuCI（23.05 默认已包含） |
-| **OpenWrt 25.12+ / Main** | `apk` | 兼容支持 | 一键脚本自动启用 `apk` 兼容安装与清单管理 |
-| **iStoreOS（基于 23.05 / 24.10）** | `opkg` | 支持 | 保留 iStore 侧栏入口与原生菜单 |
-| OpenWrt 21.02 / 22.03 / 旧版 Lua LEDE | `opkg` | 不支持 | 仅支持 ucode 模板引擎的现代 LuCI |
+| 固件 / 版本 | 包管理器 | 模板与后端引擎 | 兼容状态 |
+| --- | :---: | :---: | :---: |
+| **ImmortalWrt 21.02-SNAPSHOT** | `opkg` | Lua LuCI + Lua 5.1 | 本项目的适配目标 |
+| **OpenWrt 21.02** | `opkg` | Lua LuCI + Lua 5.1 | 使用相同的 LuCI 接口，未逐机验证 |
 
-> **零额外依赖开箱即用**：整套安装体积不足 0.5 MB。内置约 60 KB 纯 C 静态 `maofan-stun` 工具（全架构零库依赖，摆脱 `ucode-mod-socket` 冲突）；未安装 `nlbwmon` 时自动启用内核 `nf_conntrack_acct` 统计单设备实时速率与今日/近 7 天流量（已安装 `nlbwmon` 时自动优先使用并支持月度统计）。
+在设备上用 SSH 确认固件版本、包管理器和 LuCI 模板目录：
+
+```sh
+cat /etc/openwrt_release
+command -v opkg
+ls /usr/lib/lua/luci/dispatcher.lua /usr/lib/lua/luci/view/header.htm
+df -h /overlay /tmp
+```
+
+已装 Lua LuCI 的 ImmortalWrt 21.02-SNAPSHOT 可以直接安装 `.ipk`，无需刷机或编译。完整套件需要 Lua 运行依赖和 `rpcd`，安装脚本会尝试通过设备配置的软件源补齐。使用 ucode LuCI 或 `apk` 的设备请使用与其固件匹配的包。
 
 ---
 
-## 手动安装与源码编译
+## 使用方法
 
-### 手动下载 `.ipk` 安装
+### 方式一：本地打包 `.ipk` 并安装到路由器（最快，推荐）
 
-从 [Releases](https://github.com/huladabang/luci-theme-maofan/releases) 下载最新版本的三个架构无关安装包并上传至路由器 `/tmp/`：
+#### 1. 在本地电脑生成架构无关 `.ipk` 安装包
 
 ```sh
-opkg install /tmp/maofan-data_*.ipk /tmp/luci-app-maofan_*.ipk /tmp/luci-theme-maofan_*.ipk
+python3 scripts/build-ipk.py
+```
+
+执行后会在 `dist/` 目录生成 3 个架构无关（`all`）安装包：
+- `dist/maofan-data_1.1.0-r2_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
+- `dist/luci-app-maofan_1.1.0-r2_all.ipk`（家庭网络仪表盘页面）
+- `dist/luci-theme-maofan_1.1.0-r2_all.ipk`（MaoFan 主题外壳与登录页）
+
+#### 2. 上传到路由器 `/tmp/`
+
+将这三个 `.ipk` 与 `install.sh` 上传到路由器的 `/tmp/` 目录。下例中的 `-O` 适用于未提供 SFTP 服务的 SSH 设备。把地址换成路由器的实际管理地址。
+
+```sh
+scp -O dist/maofan-data_1.1.0-r2_all.ipk dist/luci-app-maofan_1.1.0-r2_all.ipk dist/luci-theme-maofan_1.1.0-r2_all.ipk install.sh root@192.168.1.1:/tmp/
+```
+
+#### 3. 在路由器 SSH 中安装并启用
+
+**安装完整套件（主题 + 仪表盘 + 采集器，推荐）：**
+
+```sh
+sh /tmp/install.sh --local-dir /tmp --no-enable
+```
+
+也可以通过 `opkg` 安装完整套件：
+
+```sh
+opkg install /tmp/maofan-data_1.1.0-r2_all.ipk /tmp/luci-app-maofan_1.1.0-r2_all.ipk /tmp/luci-theme-maofan_1.1.0-r2_all.ipk
+```
+
+**仅安装纯主题（不需要仪表盘和后台采集器）：**
+
+```sh
+sh /tmp/install.sh --local-dir /tmp --theme-only --no-enable
+```
+
+安装后，在 LuCI 的「系统 → 系统 → 语言和界面」选择 `Maofan` 并保存，再刷新浏览器。SSH 中也可以切换：
+
+```sh
 uci set luci.main.mediaurlbase='/luci-static/maofan'
 uci commit luci
 ```
 
-> **升级提醒**：请直接执行 `opkg install` 升级，**不要**对 `luci-theme-maofan` 使用 `--force-reinstall`（会触发卸装脚本将默认主题重置回 Bootstrap）。
+完整安装可用 `ubus list maofan` 检查仪表盘后端是否已注册。
 
-### 集成到固件源码编译
+#### 卸载与切回默认主题
 
-将本仓库 `packages/` 下的目录复制到 OpenWrt 源码树的 `package/maofan/`，在 `make menuconfig` 中勾选：
+```sh
+sh /tmp/install.sh --uninstall
+```
+
+已安装同一 21.02 版的 `1.1.0-r1` 时，按同样步骤安装 `1.1.0-r2` 即可升级。
+
+---
+
+### 方式二：集成到 ImmortalWrt 21.02-SNAPSHOT 源码编译
+
+将本仓库 `packages/` 下的目录复制到 ImmortalWrt 21.02 源码树的 `package/maofan/`：
+
+```sh
+mkdir -p package/maofan
+cp -r packages/* package/maofan/
+```
+
+在 `make menuconfig` 中勾选：
+
+- `LuCI -> 4. Themes -> luci-theme-maofan`
+- `LuCI -> 3. Applications -> luci-app-maofan`（会自动选中 `maofan-data`）
+- 可选：`Network -> maofan-stun`（纯 C 静态 STUN 探测工具；不安装时自动使用内置纯 Lua `nixio` UDP 探测）
+- 可选：`Network -> nlbwmon`（不安装时自动使用内核 `nf_conntrack_acct` 统计）
+
+对应 `.config` 配置项：
 
 ```text
-CONFIG_PACKAGE_maofan-data=y
-CONFIG_PACKAGE_maofan-stun=y
-CONFIG_PACKAGE_luci-app-maofan=y
 CONFIG_PACKAGE_luci-theme-maofan=y
+CONFIG_PACKAGE_luci-app-maofan=y
+CONFIG_PACKAGE_maofan-data=y
+# 可选：
+CONFIG_PACKAGE_maofan-stun=y
 CONFIG_PACKAGE_nlbwmon=y
 ```
 
-### 本地打包与测试
+然后正常编译固件或单独编译软件包：
 
 ```sh
-python3 scripts/build-ipk.py
-python3 scripts/check-js.py
-node --test tests/core.test.mjs
-python3 tests/check_packages.py
+make package/maofan/luci-theme-maofan/compile V=s
+make package/maofan/maofan-data/compile V=s
+make package/maofan/luci-app-maofan/compile V=s
 ```
 
 ---
 
-## 核心特性一览
+### 本地测试与校验
 
-- **极简主题外壳（`luci-theme-maofan`）**
-  - **默认跟随系统深浅色** + 极简双按钮手动切换（切回与系统同侧自动恢复跟随系统）；支持**桌面 68px 极简图标栏折叠**，全面统一 LuCI 原生二级页面（胶囊标签页、圆角卡片、无竖线表格、iOS 风格滑动开关与移动端响应式堆叠）。
-  - 全屏随机壁纸 + 居中毛玻璃登录页：本地自定义目录 → 内存缓存官方必应每日 1080P 风景池 → 4 套内置零体积流体渐变兜底，断网秒开不白屏。
-  - 纯矢量字标与猫咪角标，自动读取系统发行版名称，也支持 UCI 自定义 `brand_title`。
-
-- **家庭网络仪表盘（`luci-app-maofan`）**
-  - **实时 KPI**：下载（暖橙）/ 上传（青蓝）实时速率、连接数进度条（点击打开**实时连接明细弹窗**，支持按设备聚合筛选、协议/状态过滤与搜索）、**RFC 5780 双 Socket 精准 STUN NAT 探测**（内置极简纯 C 静态 `maofan-stun`，支持穿透 Fake-IP、公网直连 / NAT1~NAT4 彩色分级与一键跳转 `mao.fan/mynat`）。
-  - **流量趋势与上网信息**：支持 **15 分钟实时曲线 / 今日 24 小时 / 近 7 天** 原地切换；上网信息展示 PPPoE/DHCP 分色状态、WAN/公网 IPv4、默认网关、ICMP 网关延迟胶囊、独立 DNS 胶囊与 **WAN 公网 IPv6 地址/PD 前缀（点击一键复制）**。
-  - **旁路由自动适配**：设备没有 WAN 连接（单臂/旁路由）时自动回退到 `lan` 上联，实时速率、连接数、上网信息、网关延迟与 NAT 检测全部按 LAN 口展示，不再误报「WAN 未连接」。
-  - **客户端与终端详情抽屉**：精准区分 **在线 / 离线** 客户端（有 `nlbwmon` 用 `nlbwmon`，无 `nlbwmon` 自动切换内核 `conntrack` 零依赖统计）；点击任意设备打开右侧抽屉，查看实时速率与近 7 天柱状图、Wi-Fi 4/5/6/7 协商速率与信号评分、自定义设备名/图标，并支持**抽屉内原地分配/解绑静态 IP**（已安装 [luci-app-device-gateway](https://github.com/huladabang/luci-app-device-gateway) 时自动联动网关预设与自定义 DNS，未安装时自动读写原生 `dhcp`）。
-  - **路由器硬件与物理接口**：CPU / 内存 / 存储 / CPU+Wi-Fi 双温度渐变健康条、流量加速 / BBR / FullCone 状态格、无线网络概览与底部全宽 RJ45 / SFP+ / USB 物理接口面板（支持 DSA、swconfig、`br-lan` 自定义改口与多网口软路由）。
-  - **轻量更新提醒**：浏览器端每 24 小时静默检查一次新版本（默认读取 `https://mao.fan/openwrt/theme/latest.json`，也兼容 GitHub Releases API），弹窗一键复制升级命令（兼容 HTTP 内网环境），平时完全隐形。
-
-- **低开销后台采集（`maofan-data`）**
-  - 纯 `ucode` 编写的 `procd` 守护进程 `maofan-collector`，实时曲线与壁纸缓存全驻留 `/tmp` 内存盘，每日统计按低频（6 小时 / 跨天 / 退出）原子落盘，保护路由器 Flash 寿命。
+```sh
+python3 tests/validate_lua.py
+python3 scripts/build-ipk.py
+python3 tests/check_packages.py
+python3 scripts/check-js.py
+node --test tests/core.test.mjs
+```
 
 ---
 
@@ -159,4 +199,4 @@ config main 'main'
 ## 许可证与致谢
 
 - 本项目代码采用 [Apache-2.0](LICENSE) 许可证开源。
-- 保留了 OpenWrt 官方 `luci-theme-bootstrap` 底层兼容样式与署名（来源 `openwrt/luci` `openwrt-24.10` 分支），详情见 [NOTICE](NOTICE)。
+- 保留了 OpenWrt 官方 `luci-theme-bootstrap` 底层兼容样式与署名，详情见 [NOTICE](NOTICE)。

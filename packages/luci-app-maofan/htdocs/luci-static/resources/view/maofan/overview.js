@@ -143,7 +143,7 @@ return view.extend({
 				network: resolveMenuUrl(menuTree, ['admin/network/network'], 'admin/network/network'),
 				firewall: resolveMenuUrl(menuTree, ['admin/network/firewall'], 'admin/network/firewall'),
 				syslog: resolveMenuUrl(menuTree, ['admin/status/logs/syslog', 'admin/status/logs', 'admin/status/syslog'], 'admin/status/syslog'),
-				software: resolveMenuUrl(menuTree, ['admin/system/package-manager', 'admin/system/opkg'], 'admin/system/package-manager')
+				software: resolveMenuUrl(menuTree, ['admin/system/opkg', 'admin/system/package-manager'], 'admin/system/opkg')
 			},
 			nat: nat,
 			reboot: function() {

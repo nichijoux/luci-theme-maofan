@@ -1,0 +1,13 @@
+*.sh text eol=lf
+*.lua text eol=lf
+*.htm text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+Makefile text eol=lf
+packages/maofan-data/root/etc/init.d/* text eol=lf
+packages/maofan-data/root/etc/config/* text eol=lf
+packages/maofan-data/root/usr/libexec/rpcd/* text eol=lf
+packages/maofan-data/root/usr/libexec/maofan-run text eol=lf
+packages/luci-theme-maofan/root/etc/uci-defaults/* text eol=lf

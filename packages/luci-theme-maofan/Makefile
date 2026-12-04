@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-theme-maofan
 PKG_VERSION:=1.1.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -9,8 +9,9 @@ include $(INCLUDE_DIR)/package.mk
 define Package/luci-theme-maofan
   SECTION:=luci
   CATEGORY:=LuCI
-  TITLE:=Maofan theme
-  DEPENDS:=+luci-base
+  SUBMENU:=4. Themes
+  TITLE:=Maofan theme (ImmortalWrt 21.02)
+  DEPENDS:=+luci-base +luci-lib-jsonc
 endef
 
 define Build/Compile
@@ -20,15 +21,15 @@ define Package/luci-theme-maofan/install
 	$(CP) ./root/. $(1)/
 	$(INSTALL_DIR) $(1)/www
 	$(CP) ./htdocs/. $(1)/www/
-	$(INSTALL_DIR) $(1)/usr/share/ucode/luci/template
-	$(CP) ./ucode/template/. $(1)/usr/share/ucode/luci/template/
+	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/view
+	$(CP) ./luasrc/view/. $(1)/usr/lib/lua/luci/view/
 endef
 
 define Package/luci-theme-maofan/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
 /etc/uci-defaults/30-luci-theme-maofan
-rm -f /tmp/luci-indexcache.*
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
 /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 exit 0
 endef
@@ -46,6 +47,7 @@ uci -q delete luci.themes.Maofan
 	fi
 }
 uci commit luci
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
 exit 0
 endef
 
