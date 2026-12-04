@@ -1168,6 +1168,153 @@
 
 	initNativeSelectUpgrader();
 
+	/* ============================================================================
+	 * Smooth Page Navigation Transitions (View Transitions + Fallback + Progress Bar)
+	 * ============================================================================ */
+	function initPageTransitions() {
+		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		var supportsVT = ('onpageswap' in window)
+			&& window.CSS && typeof window.CSS.supports === 'function'
+			&& window.CSS.supports('view-transition-name: mf-header');
+
+		var progressWrap = null;
+		var progressBar = null;
+		var progressGuard = null;
+		var navigating = false;
+
+		function ensureProgress() {
+			if (progressWrap)
+				return;
+			progressWrap = document.createElement('div');
+			progressWrap.className = 'mf-page-progress';
+			progressWrap.setAttribute('aria-hidden', 'true');
+			progressBar = document.createElement('div');
+			progressBar.className = 'mf-page-progress-bar';
+			progressWrap.appendChild(progressBar);
+			if (document.body)
+				document.body.appendChild(progressWrap);
+		}
+
+		function startProgress() {
+			ensureProgress();
+			if (!progressWrap)
+				return;
+			if (progressGuard) {
+				clearTimeout(progressGuard);
+				progressGuard = null;
+			}
+			progressWrap.classList.remove('is-done');
+			progressWrap.classList.remove('is-active');
+			void progressWrap.offsetWidth;
+			progressWrap.classList.add('is-active');
+			progressGuard = setTimeout(resetProgress, 8000);
+		}
+
+		function resetProgress() {
+			navigating = false;
+			if (progressGuard) {
+				clearTimeout(progressGuard);
+				progressGuard = null;
+			}
+			root.classList.remove('mf-page-leaving');
+			if (progressWrap) {
+				progressWrap.classList.remove('is-active');
+				progressWrap.classList.remove('is-done');
+			}
+		}
+
+		// Clean enter animation on browsers without native Cross-Document View Transitions
+		if (!supportsVT && !reduced) {
+			root.classList.add('mf-page-entering');
+			var mc = document.getElementById('maincontent');
+			var enterDone = false;
+			var clearEnter = function() {
+				if (enterDone)
+					return;
+				enterDone = true;
+				root.classList.remove('mf-page-entering');
+			};
+			if (mc)
+				mc.addEventListener('animationend', clearEnter, { once: true });
+			setTimeout(clearEnter, 320);
+		}
+
+		// Smooth reveal when LuCI async JS views (#view) replace initial .spinning loader
+		var viewEl = document.getElementById('view');
+		if (viewEl && !reduced && typeof MutationObserver === 'function') {
+			var hasRealContent = function(node) {
+				if (!node)
+					return false;
+				for (var i = 0; i < node.children.length; i++) {
+					if (!node.children[i].classList.contains('spinning'))
+						return true;
+				}
+				return false;
+			};
+			if (!hasRealContent(viewEl)) {
+				var viewObserver = new MutationObserver(function() {
+					if (!hasRealContent(viewEl))
+						return;
+					viewObserver.disconnect();
+					viewEl.classList.add('mf-view-enter');
+					var cleared = false;
+					var clearViewAnim = function() {
+						if (cleared)
+							return;
+						cleared = true;
+						viewEl.classList.remove('mf-view-enter');
+					};
+					viewEl.addEventListener('animationend', clearViewAnim, { once: true });
+					setTimeout(clearViewAnim, 320);
+				});
+				viewObserver.observe(viewEl, { childList: true });
+			}
+		}
+
+		// Intercept standard same-origin link clicks for progress feedback & fallback exit animation
+		document.addEventListener('click', function(ev) {
+			if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)
+				return;
+			var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+			if (!a)
+				return;
+			var rawHref = a.getAttribute('href') || '';
+			if (!rawHref || rawHref.charAt(0) === '#' || /^(?:javascript|mailto|tel):/i.test(rawHref))
+				return;
+			if (a.hasAttribute('download') || (a.target && a.target !== '_self'))
+				return;
+			var url;
+			try {
+				url = new URL(a.href, window.location.href);
+			} catch (e) {
+				return;
+			}
+			if (url.origin !== window.location.origin)
+				return;
+			if (url.pathname === window.location.pathname && url.search === window.location.search)
+				return;
+			if (/\.(?:bin|img|gz|tar|ipk|zip|tgz|conf|log)$/i.test(url.pathname))
+				return;
+
+			closeActiveSelect(false);
+			startProgress();
+
+			if (supportsVT || reduced || navigating)
+				return;
+
+			navigating = true;
+			ev.preventDefault();
+			root.classList.add('mf-page-leaving');
+			setTimeout(function() {
+				window.location.href = url.href;
+			}, 110);
+		}, false);
+
+		window.addEventListener('pageshow', resetProgress);
+	}
+
+	initPageTransitions();
+
 	if (!nav)
 		return;
 
