@@ -2,7 +2,7 @@
 	'use strict';
 
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.2.3';
+	var THEME_VER = '1.2.4';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -1612,7 +1612,7 @@
 			loaded = true;
 			var base = getMediaBase();
 			var start = function() {
-				loadScript(base + '/realtime-charts.js?v=1.2.3');
+				loadScript(base + '/realtime-charts.js?v=1.2.4');
 			};
 			if (window.Chart)
 				start();
