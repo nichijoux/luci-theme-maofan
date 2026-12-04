@@ -88,6 +88,27 @@ body {
 	padding-top: 0;
 }
 
+/* Lock background scrolling whenever a modal or drawer is open */
+html.mf-scroll-lock,
+html.mf-scroll-lock body,
+html:has(body.modal-overlay-active),
+body.modal-overlay-active {
+	overflow: hidden !important;
+	overscroll-behavior: none;
+}
+
+body.modal-overlay-active {
+	height: auto !important;
+}
+
+html.mf-scroll-lock body {
+	padding-right: var(--mf-scrollbar-comp, 0px);
+}
+
+html.mf-scroll-lock body > header {
+	overflow-y: hidden !important;
+}
+
 /* Fixed Left Sidebar */
 body > header {
 	position: fixed;
@@ -759,12 +780,18 @@ body > footer a:hover {
 		padding: 12px 28px 0;
 		max-width: 1440px;
 	}
+	html[data-nav="top"].mf-scroll-lock body > header {
+		padding-right: calc(24px + var(--mf-scrollbar-comp, 0px));
+	}
 }
 
 @media (min-width: 801px) and (max-width: 1200px) {
 	html[data-nav="top"] body > header {
 		padding: 0 16px;
 		gap: 8px;
+	}
+	html[data-nav="top"].mf-scroll-lock body > header {
+		padding-right: calc(16px + var(--mf-scrollbar-comp, 0px));
 	}
 	html[data-nav="top"] header .brand,
 	html[data-nav="top"] header .brand:hover {
@@ -1502,6 +1529,7 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 	background: rgba(15, 23, 42, 0.36);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
+	overscroll-behavior: contain;
 }
 
 .modal {

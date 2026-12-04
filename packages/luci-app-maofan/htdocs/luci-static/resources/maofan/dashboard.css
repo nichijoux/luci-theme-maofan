@@ -123,6 +123,8 @@ html[data-darkmode="true"] .mf-dashboard {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 .mf-upd-meta {
@@ -1560,6 +1562,12 @@ html[data-darkmode="true"] .mf-dot.is-down {
 /* ============================================================================
  * Shared Overlay Backdrops
  * ============================================================================ */
+html.mf-scroll-lock,
+html.mf-scroll-lock body {
+	overflow: hidden !important;
+	overscroll-behavior: none;
+}
+
 .mf-overlay-backdrop {
 	position: fixed;
 	inset: 0;
@@ -1567,12 +1575,20 @@ html[data-darkmode="true"] .mf-dot.is-down {
 	background: rgba(15, 23, 42, 0.36);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
+	overscroll-behavior: contain;
+	touch-action: none;
 	opacity: 0;
 	transition: opacity 0.18s ease;
 }
 
 .mf-overlay-backdrop.is-open {
 	opacity: 1;
+}
+
+.mf-modal,
+.mf-drawer {
+	overscroll-behavior: contain;
+	touch-action: auto;
 }
 
 /* ============================================================================
@@ -1801,6 +1817,7 @@ html[data-darkmode="true"] .mf-dot.is-down {
 .mf-cm-table-wrap {
 	flex: 1;
 	overflow: auto;
+	overscroll-behavior: contain;
 	padding: 0 22px;
 }
 
@@ -1911,6 +1928,7 @@ html[data-darkmode="true"] .mf-dot.is-down {
 .mf-drawer-body {
 	flex: 1;
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	padding: 18px 20px 22px;
 	display: flex;
 	flex-direction: column;

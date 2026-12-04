@@ -689,7 +689,11 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		paused = false;
 		updatePauseBtn();
 		updateFilterButtons();
-		isOpen = true;
+		if (!isOpen) {
+			isOpen = true;
+			if (helpers && helpers.lockScroll)
+				helpers.lockScroll();
+		}
 		backdrop.style.display = 'flex';
 		requestAnimationFrame(function() {
 			backdrop.classList.add('is-open');
@@ -701,6 +705,8 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		if (!isOpen)
 			return;
 		isOpen = false;
+		if (helpers && helpers.unlockScroll)
+			helpers.unlockScroll();
 		clearTimeout(timer);
 		backdrop.classList.remove('is-open');
 		setTimeout(function() {
@@ -1510,7 +1516,11 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		toggleEdit(false);
 		toggleStaticPanel(false);
 		render(item);
-		isOpen = true;
+		if (!isOpen) {
+			isOpen = true;
+			if (helpers && helpers.lockScroll)
+				helpers.lockScroll();
+		}
 		backdrop.style.display = 'flex';
 		requestAnimationFrame(function() {
 			backdrop.classList.add('is-open');
@@ -1531,6 +1541,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		if (!isOpen)
 			return;
 		isOpen = false;
+		if (helpers && helpers.unlockScroll)
+			helpers.unlockScroll();
 		currentMac = null;
 		staticInfo = null;
 		toggleEdit(false);

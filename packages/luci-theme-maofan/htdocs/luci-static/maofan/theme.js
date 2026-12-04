@@ -152,6 +152,47 @@
 		});
 	}
 
+	var scrollLockCount = 0;
+
+	function applyScrollLock(locked) {
+		if (locked) {
+			var sbw = Math.max(0, window.innerWidth - root.clientWidth);
+			root.style.setProperty('--mf-scrollbar-comp', sbw + 'px');
+			root.classList.add('mf-scroll-lock');
+		} else {
+			root.classList.remove('mf-scroll-lock');
+			root.style.removeProperty('--mf-scrollbar-comp');
+		}
+	}
+
+	function syncScrollLock() {
+		var luciModal = document.body && document.body.classList.contains('modal-overlay-active');
+		var shouldLock = scrollLockCount > 0 || !!luciModal;
+		var isLocked = root.classList.contains('mf-scroll-lock');
+		if (shouldLock !== isLocked)
+			applyScrollLock(shouldLock);
+	}
+
+	window.mfScrollLock = {
+		lock: function() {
+			scrollLockCount++;
+			syncScrollLock();
+		},
+		unlock: function() {
+			scrollLockCount = Math.max(0, scrollLockCount - 1);
+			syncScrollLock();
+		},
+		sync: syncScrollLock
+	};
+
+	if (document.body && typeof MutationObserver === 'function') {
+		new MutationObserver(syncScrollLock).observe(document.body, {
+			attributes: true,
+			attributeFilter: ['class']
+		});
+		syncScrollLock();
+	}
+
 	if (!nav)
 		return;
 

@@ -889,6 +889,35 @@ function mount(root, api) {
 		} catch (e) {}
 	}
 
+	var fallbackScrollLocks = 0;
+
+	function lockPageScroll() {
+		if (window.mfScrollLock && typeof window.mfScrollLock.lock === 'function') {
+			window.mfScrollLock.lock();
+			return;
+		}
+		fallbackScrollLocks++;
+		if (fallbackScrollLocks === 1) {
+			var docEl = document.documentElement;
+			var sbw = Math.max(0, window.innerWidth - docEl.clientWidth);
+			docEl.style.setProperty('--mf-scrollbar-comp', sbw + 'px');
+			docEl.classList.add('mf-scroll-lock');
+		}
+	}
+
+	function unlockPageScroll() {
+		if (window.mfScrollLock && typeof window.mfScrollLock.unlock === 'function') {
+			window.mfScrollLock.unlock();
+			return;
+		}
+		fallbackScrollLocks = Math.max(0, fallbackScrollLocks - 1);
+		if (fallbackScrollLocks === 0) {
+			var docEl = document.documentElement;
+			docEl.classList.remove('mf-scroll-lock');
+			docEl.style.removeProperty('--mf-scrollbar-comp');
+		}
+	}
+
 	function createUpdateModal() {
 		var openState = false;
 		var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
@@ -940,6 +969,7 @@ function mount(root, api) {
 			if (!openState)
 				return;
 			openState = false;
+			unlockPageScroll();
 			backdrop.classList.remove('is-open');
 			setTimeout(function() {
 				if (!openState)
@@ -999,7 +1029,10 @@ function mount(root, api) {
 				} else {
 					goLink.style.display = 'none';
 				}
-				openState = true;
+				if (!openState) {
+					openState = true;
+					lockPageScroll();
+				}
 				backdrop.style.display = 'flex';
 				requestAnimationFrame(function() {
 					backdrop.classList.add('is-open');
@@ -1124,6 +1157,7 @@ function mount(root, api) {
 			if (!openState)
 				return;
 			openState = false;
+			unlockPageScroll();
 			backdrop.classList.remove('is-open');
 			setTimeout(function() {
 				if (!openState)
@@ -1262,7 +1296,10 @@ function mount(root, api) {
 				wpSelect.value = (wm === 'local' || wm === 'gradient') ? wm : 'bing';
 				updCheck.checked = st.update_check !== false;
 				setMsg('', false);
-				openState = true;
+				if (!openState) {
+					openState = true;
+					lockPageScroll();
+				}
 				backdrop.style.display = 'flex';
 				requestAnimationFrame(function() {
 					backdrop.classList.add('is-open');
@@ -1751,7 +1788,9 @@ function mount(root, api) {
 
 		var overlayHelpers = {
 			icon: icon,
-			guessIcon: guessDeviceIcon
+			guessIcon: guessDeviceIcon,
+			lockScroll: lockPageScroll,
+			unlockScroll: unlockPageScroll
 		};
 		updateModal = createUpdateModal();
 		settingsModal = createSettingsModal();
