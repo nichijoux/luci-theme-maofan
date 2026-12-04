@@ -13,7 +13,7 @@ var setText = dom.setText;
 var svgNode = dom.svgNode;
 var icon = icons.icon;
 
-var VERSION = '1.2.0';
+var VERSION = '1.2.1';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
 function button(text, fn, cls, iconName) {
