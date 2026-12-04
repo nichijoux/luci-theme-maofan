@@ -39,6 +39,10 @@
 	--primary-color-high: #2c2f34;
 	--primary-color-medium: #2c2f34;
 	--primary-color-low: #1f2226;
+	--mf-scroll-thumb: rgba(110, 119, 129, 0.28);
+	--mf-scroll-thumb-hover: rgba(110, 119, 129, 0.48);
+	--mf-scroll-thumb-active: rgba(110, 119, 129, 0.64);
+	--mf-scroll-track: transparent;
 }
 
 html[data-darkmode="true"] {
@@ -78,6 +82,10 @@ html[data-darkmode="true"] {
 	--primary-color-high: #3a3f4a;
 	--primary-color-medium: #3a3f4a;
 	--primary-color-low: #2d323c;
+	--mf-scroll-thumb: rgba(152, 162, 179, 0.24);
+	--mf-scroll-thumb-hover: rgba(152, 162, 179, 0.44);
+	--mf-scroll-thumb-active: rgba(152, 162, 179, 0.62);
+	--mf-scroll-track: transparent;
 }
 
 body {
@@ -86,6 +94,67 @@ body {
 	font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 	font-size: 14px;
 	padding-top: 0;
+}
+
+/* Beautified Custom Scrollbars (WebKit/Blink + Firefox fallback) */
+@supports not selector(::-webkit-scrollbar) {
+	html,
+	body,
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--mf-scroll-thumb) var(--mf-scroll-track);
+	}
+}
+
+::-webkit-scrollbar {
+	width: 9px;
+	height: 9px;
+}
+
+::-webkit-scrollbar-track {
+	background: var(--mf-scroll-track);
+}
+
+::-webkit-scrollbar-thumb {
+	background-color: var(--mf-scroll-thumb);
+	border-radius: 999px;
+	border: 2px solid transparent;
+	background-clip: content-box;
+	transition: background-color 0.16s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background-color: var(--mf-scroll-thumb-hover);
+}
+
+::-webkit-scrollbar-thumb:active {
+	background-color: var(--mf-scroll-thumb-active);
+}
+
+::-webkit-scrollbar-button {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+/* Hide scrollbars on navigation menu containers while keeping scrollability */
+body > header,
+header #topmenu.nav,
+html[data-nav="top"] header #topmenu > li.mf-branch > ul.dropdown-menu {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+body > header::-webkit-scrollbar,
+header #topmenu.nav::-webkit-scrollbar,
+html[data-nav="top"] header #topmenu > li.mf-branch > ul.dropdown-menu::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
 }
 
 /* Lock background scrolling whenever a modal or drawer is open */

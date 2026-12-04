@@ -1700,7 +1700,18 @@ html.mf-scroll-lock body {
 	gap: 8px;
 	overflow-x: auto;
 	padding-bottom: 4px;
-	scrollbar-width: thin;
+	overscroll-behavior-x: contain;
+}
+
+.mf-cm-devices::-webkit-scrollbar,
+.mf-upd-cmd-code::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+
+.mf-cm-devices::-webkit-scrollbar-thumb,
+.mf-upd-cmd-code::-webkit-scrollbar-thumb {
+	border-width: 1.5px;
 }
 
 .mf-cm-chip {
