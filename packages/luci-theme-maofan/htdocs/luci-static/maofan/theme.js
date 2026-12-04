@@ -1386,6 +1386,122 @@
 
 	initRealtimeChartsLoader();
 
+	/* ============================================================================
+	 * Mobile Card-Table Annotator for Native LuCI Tables (Zero Horizontal Scroll)
+	 * Auto-hydrates data-title, data-mf-table="cards|kv", and data-mf-span="full"
+	 * ============================================================================ */
+	function annotateLuciTable(tbl) {
+		if (!tbl || tbl.nodeType !== 1)
+			return;
+		if (tbl.classList.contains('mf-table') || tbl.closest('.mf-dashboard'))
+			return;
+		if (tbl.classList.contains('mf-rt-stats')) {
+			tbl.setAttribute('data-mf-table', 'rt-stats');
+			return;
+		}
+
+		var isHtmlTable = tbl.tagName === 'TABLE';
+		var titleRow = isHtmlTable
+			? (tbl.querySelector(':scope > thead > tr') || tbl.querySelector(':scope > tbody > tr.table-titles, :scope > tbody > tr.cbi-section-table-titles'))
+			: tbl.querySelector(':scope > .tr.table-titles, :scope > .tr.cbi-section-table-titles');
+
+		var dataRows = isHtmlTable
+			? Array.from(tbl.querySelectorAll(':scope > tbody > tr, :scope > tr')).filter(function(r) {
+				return r !== titleRow && !r.classList.contains('table-titles') && !r.classList.contains('cbi-section-table-titles') && !r.classList.contains('cbi-section-table-descr');
+			})
+			: Array.from(tbl.querySelectorAll(':scope > .tr')).filter(function(r) {
+				return !r.classList.contains('table-titles') && !r.classList.contains('cbi-section-table-titles') && !r.classList.contains('cbi-section-table-descr');
+			});
+
+		if (titleRow) {
+			var headers = Array.from(titleRow.children).map(function(cell) {
+				return (cell.textContent || '').replace(/\s+/g, ' ').trim();
+			});
+			if (headers.length >= 2) {
+				tbl.setAttribute('data-mf-table', 'cards');
+				var isLeases6 = tbl.id === 'leases6_status_table';
+				var isAssoc = tbl.classList.contains('assoclist') || tbl.id === 'wifi_assoclist_table';
+
+				dataRows.forEach(function(row) {
+					if (row.classList.contains('placeholder'))
+						return;
+					var cells = Array.from(row.children);
+					if (cells.length === 1) {
+						cells[0].setAttribute('data-mf-span', 'full');
+						return;
+					}
+					cells.forEach(function(cell, idx) {
+						var hdr = headers[idx] || '';
+						if (hdr && !cell.getAttribute('data-title'))
+							cell.setAttribute('data-title', hdr);
+
+						var txt = (cell.textContent || '').trim();
+						var hasAction = cell.classList.contains('cbi-section-actions')
+							|| cell.getAttribute('data-widget') === 'button'
+							|| !!cell.querySelector('button, .btn, .cbi-button');
+						var hasComplexWidget = !!cell.querySelector('.ifacebox, .cbi-progressbar, input[type="text"], input[type="password"], select, .mf-select, .cbi-dropdown, .cbi-dynlist, textarea');
+						var isLongUnbroken = txt.length > 26 && !/\s/.test(txt);
+						var forceFull = hasAction
+							|| hasComplexWidget
+							|| isLongUnbroken
+							|| (isLeases6 && (idx === 1 || idx === 2))
+							|| (isAssoc && (idx === 0 || idx === 4 || idx === 5));
+
+						if (forceFull)
+							cell.setAttribute('data-mf-span', 'full');
+						else
+							cell.removeAttribute('data-mf-span');
+					});
+				});
+				return;
+			}
+		}
+
+		// Headerless 2-column key-value table (System / Memory / Storage on Status Overview)
+		if (dataRows.length) {
+			var allTwoCol = dataRows.every(function(r) {
+				return r.classList.contains('placeholder') || r.children.length === 2;
+			});
+			if (allTwoCol)
+				tbl.setAttribute('data-mf-table', 'kv');
+		}
+	}
+
+	function annotateLuciTablesIn(container) {
+		if (!container || container.nodeType !== 1)
+			return;
+		if (container.classList && container.classList.contains('table'))
+			annotateLuciTable(container);
+		var list = container.querySelectorAll('.table, table.table');
+		for (var i = 0; i < list.length; i++)
+			annotateLuciTable(list[i]);
+	}
+
+	function initMobileTableAnnotator() {
+		var targets = [document.getElementById('maincontent'), document.getElementById('modal_overlay')].filter(Boolean);
+		if (!targets.length && document.body)
+			targets = [document.body];
+		targets.forEach(function(target) {
+			annotateLuciTablesIn(target);
+			if (typeof MutationObserver === 'function') {
+				var pending = false;
+				var mo = new MutationObserver(function() {
+					if (pending)
+						return;
+					pending = true;
+					requestAnimationFrame(function() {
+						pending = false;
+						annotateLuciTablesIn(target);
+					});
+				});
+				mo.observe(target, { childList: true, subtree: true });
+			}
+		});
+	}
+
+	initMobileTableAnnotator();
+
+
 	if (!nav)
 		return;
 
