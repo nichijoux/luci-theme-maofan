@@ -3326,6 +3326,234 @@ body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf
 }
 
 /* ============================================================================
+ * Network → Wireless (N3)
+ * Separate radio overview rows from SSID rows, with scan-result modal polish.
+ * ============================================================================ */
+body[data-page="admin-network-wireless"] .table.cbi-section-table .tr.cbi-section-table-row:has(.cbi-button-find, .cbi-button-add, .mf-luci-ico.is-lg) {
+	background: var(--mf-card-subtle);
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .tr.cbi-section-table-row:not(:has(.cbi-button-find, .cbi-button-add, .mf-luci-ico.is-lg)) {
+	background: var(--mf-card);
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .tr.cbi-section-table-row:has(.cbi-button-find, .cbi-button-add, .mf-luci-ico.is-lg):hover,
+body[data-page="admin-network-wireless"] .table.cbi-section-table .tr.cbi-section-table-row:has(.cbi-button-find, .cbi-button-add, .mf-luci-ico.is-lg):hover > .td {
+	background: var(--mf-card-subtle);
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td[data-name="_badge"] {
+	width: 1%;
+	white-space: nowrap;
+	text-align: center;
+	vertical-align: middle;
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td[data-name="_stat"] {
+	line-height: 1.65;
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+	color: var(--mf-ink);
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td[data-name="_stat"] :is(strong, b) {
+	color: var(--mf-muted);
+	font-weight: 550;
+	margin-right: 4px;
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions {
+	white-space: nowrap;
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions > div {
+	gap: 5px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions :is(.cbi-button, .btn) {
+	min-height: 29px;
+	padding: 4px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions :is(.cbi-button-positive, .cbi-button[aria-pressed="true"], .cbi-button[data-state="enabled"], .cbi-button.is-enabled) {
+	background: var(--mf-ok-bg);
+	color: var(--mf-ok-fg);
+	border-color: rgba(37, 184, 101, 0.28) !important;
+	box-shadow: none;
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions :is(.cbi-button-positive, .cbi-button[aria-pressed="true"], .cbi-button[data-state="enabled"], .cbi-button.is-enabled):hover {
+	background: var(--mf-green);
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(37, 184, 101, 0.24);
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions .cbi-button-find {
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	border-color: var(--mf-border) !important;
+}
+
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions .cbi-button-find:hover {
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+	border-color: var(--mf-accent) !important;
+}
+
+/* Scan results: give the five-column table enough breathing room without losing density. */
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) {
+	max-width: 860px;
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table {
+	width: 100%;
+	min-width: 0;
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.th, .td, th, td) {
+	padding: 8px 10px;
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):has(.ifacebadge),
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.th, .td, th, td)[data-name="signal"] {
+	width: 1%;
+	padding-left: 6px;
+	padding-right: 6px;
+	text-align: center;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):not(:has(.ifacebadge)):not(:has(.cbi-button-action)) {
+	line-height: 1.55;
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):not(:has(.ifacebadge)):not(:has(.cbi-button-action)) strong {
+	font-weight: 600;
+	color: var(--mf-ink);
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):not(:has(.ifacebadge)):not(:has(.cbi-button-action)) :is(small, em, .cbi-value-description) {
+	color: var(--mf-muted);
+	font-size: 11.5px;
+	font-weight: 500;
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):has(.cbi-button-action) {
+	width: 1%;
+	text-align: right;
+	white-space: nowrap;
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table .cbi-button-action {
+	min-height: 29px;
+	padding: 4px 10px;
+	border-radius: 8px;
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+	border-color: rgba(24, 163, 186, 0.28) !important;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table .cbi-button-action:hover {
+	background: var(--mf-accent);
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(24, 163, 186, 0.24);
+}
+
+/* ============================================================================
+ * Network → DHCP / DNS and Hostnames (N4)
+ * Compact address-entry tables with monospace only for machine identifiers.
+ * ============================================================================ */
+@media (min-width: 801px) {
+	body[data-page="admin-network-dhcp"] .table.cbi-section-table :is(.tr, tr) > :is(.th, .td, th, td) {
+		padding: 9px 8px;
+	}
+}
+
+body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) input[type="text"] {
+	height: 30px;
+	min-height: 30px;
+	padding: 4px 8px;
+	font-size: 12.5px;
+	border-radius: 8px;
+}
+
+body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) .mf-select.mf-select-cbi {
+	min-width: 92px;
+}
+
+body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) .mf-select.mf-select-cbi .mf-select-trigger {
+	height: 30px;
+	min-height: 30px;
+	padding: 0 8px 0 9px;
+	font-size: 12.5px;
+	border-radius: 8px;
+}
+
+body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) .cbi-dropdown:not(.btn):not(.cbi-button) {
+	min-height: 30px;
+	border-radius: 8px;
+	font-size: 12.5px;
+}
+
+body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) .td:is([data-name="mac"], [data-name="ip"], [data-name="duid"], [data-name="hostid"]) :is(input, .cbi-dropdown),
+body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) td:is([data-name="mac"], [data-name="ip"], [data-name="duid"], [data-name="hostid"]) :is(input, .cbi-dropdown) {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+body[data-page="admin-network-dhcp"] #cbi-dhcp-host .td[data-name="leasetime"] input[type="text"],
+body[data-page="admin-network-dhcp"] #cbi-dhcp-host td[data-name="leasetime"] input[type="text"] {
+	max-width: 100px;
+	font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 801px) and (max-width: 1280px) {
+	body[data-page="admin-network-dhcp"] #cbi-dhcp-host,
+	body[data-page="admin-network-dhcp"] #cbi-dhcp-host .cbi-section-node {
+		overflow-x: auto;
+	}
+}
+
+body[data-page="admin-network-hosts"] .table.cbi-section-table input[type="text"],
+body[data-page="admin-network-hosts"] table.table input[type="text"] {
+	height: 30px;
+	min-height: 30px;
+	padding: 4px 9px;
+	font-size: 12.5px;
+	border-radius: 8px;
+}
+
+body[data-page="admin-network-hosts"] .table.cbi-section-table .td[data-name="ip"] input[type="text"],
+body[data-page="admin-network-hosts"] table.table td[data-name="ip"] input[type="text"] {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+body[data-page="admin-network-hosts"] :is(.td, td).cbi-section-actions > div {
+	gap: 5px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+
+body[data-page="admin-network-hosts"] :is(.td, td).cbi-section-actions :is(.cbi-button, .btn, button) {
+	min-height: 29px;
+	padding: 4px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+}
+
+/* ============================================================================
  * Firewall Pages Unified Table Styling (Zones / Port Forwards / Rules / NAT / Status)
  * ============================================================================ */
 #cbi-firewall-zone .table.cbi-section-table .mf-select.mf-select-cbi {
@@ -4180,6 +4408,30 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	}
 	.assoclist .ifacebadge {
 		white-space: normal;
+	}
+	/* Phase 3.1: restore wireless and address tables to full-width cards */
+	body[data-page="admin-network-wireless"] .table.cbi-section-table .td[data-name="_badge"] {
+		width: auto !important;
+		white-space: normal;
+		text-align: left;
+	}
+	body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) {
+		width: calc(100vw - 20px);
+		max-width: calc(100vw - 20px);
+	}
+	:is(body[data-page="admin-network-dhcp"], body[data-page="admin-network-hosts"]) :is(.table, table)[data-mf-table="cards"] :is(input[type="text"], select, .cbi-select, .cbi-select.mf-select-host, .mf-select.mf-select-cbi, .cbi-dropdown:not(.btn):not(.cbi-button)) {
+		width: 100% !important;
+		max-width: none !important;
+		min-width: 0 !important;
+	}
+	:is(body[data-page="admin-network-dhcp"], body[data-page="admin-network-hosts"]) :is(.table, table)[data-mf-table="cards"] :is(.td, td)[data-title]::before {
+		font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+	}
+	body[data-page="admin-network-hosts"] :is(.table, table)[data-mf-table="cards"] :is(.td, td).cbi-section-actions :is(.cbi-button, .btn, button) {
+		min-height: 29px;
+		padding: 4px 10px;
+		font-size: 12px;
+		border-radius: 8px;
 	}
 	/* 2-column Key-Value tables (System / Memory / Storage on Overview) -> Clean Vertical Stack */
 	.table[data-mf-table="kv"],
