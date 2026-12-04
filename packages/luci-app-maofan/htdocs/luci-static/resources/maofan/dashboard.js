@@ -752,7 +752,7 @@ function mount(root, api) {
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-7';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-9';
 	document.head.appendChild(css);
 	root.classList.add('mf-dashboard');
 
@@ -918,6 +918,176 @@ function mount(root, api) {
 		}
 	}
 
+	var fallbackActiveSelect = null;
+
+	function closeAllSelects() {
+		if (window.mfSelect && typeof window.mfSelect.closeAll === 'function')
+			window.mfSelect.closeAll();
+		if (fallbackActiveSelect)
+			fallbackActiveSelect.close();
+	}
+
+	function createCustomSelect(opts) {
+		opts = opts || {};
+		if (window.mfSelect && typeof window.mfSelect.create === 'function')
+			return window.mfSelect.create(opts);
+
+		// Standalone custom select fallback (zero native <select>/<option>) when outside Maofan theme
+		var options = [];
+		var curVal = '';
+		var openState = false;
+		var disabled = !!opts.disabled;
+		var wrap = el('div', 'mf-select' + (opts.className ? (' ' + opts.className) : ''));
+		var trigger = el('button', 'mf-select-trigger');
+		trigger.type = 'button';
+		trigger.setAttribute('role', 'combobox');
+		trigger.setAttribute('aria-haspopup', 'listbox');
+		trigger.setAttribute('aria-expanded', 'false');
+		if (opts.ariaLabel)
+			trigger.setAttribute('aria-label', opts.ariaLabel);
+		var valSpan = el('span', 'mf-select-value', '');
+		var chev = svgNode('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'mf-select-chevron' });
+		chev.appendChild(svgNode('path', { d: 'M6 9l6 6 6-6' }));
+		add(trigger, [valSpan, chev]);
+		wrap.appendChild(trigger);
+
+		var menu = el('div', 'mf-select-menu');
+		menu.setAttribute('role', 'listbox');
+
+		function norm(list) {
+			return (list || []).map(function(it) {
+				return Array.isArray(it)
+					? { value: String(it[0] == null ? '' : it[0]), label: String(it[1] == null ? '' : it[1]), disabled: !!it[2] }
+					: { value: String(it.value == null ? '' : it.value), label: String(it.label == null ? '' : it.label), disabled: !!it.disabled };
+			});
+		}
+
+		function findIdx(v) {
+			for (var i = 0; i < options.length; i++) {
+				if (options[i].value === v)
+					return i;
+			}
+			return -1;
+		}
+
+		function updateTrigger() {
+			var idx = findIdx(curVal);
+			valSpan.textContent = idx !== -1 ? options[idx].label : (opts.placeholder || '请选择');
+			trigger.disabled = disabled;
+			wrap.classList.toggle('is-disabled', disabled);
+		}
+
+		function close() {
+			if (!openState)
+				return;
+			openState = false;
+			if (fallbackActiveSelect === ctrl)
+				fallbackActiveSelect = null;
+			wrap.classList.remove('is-open');
+			menu.classList.remove('is-open');
+			trigger.setAttribute('aria-expanded', 'false');
+			document.removeEventListener('mousedown', onDocDown, true);
+			setTimeout(function() {
+				if (!openState && menu.parentNode)
+					menu.parentNode.removeChild(menu);
+			}, 150);
+		}
+
+		function onDocDown(ev) {
+			if (!wrap.contains(ev.target) && !menu.contains(ev.target))
+				close();
+		}
+
+		function open() {
+			if (disabled || openState || !options.length)
+				return;
+			if (fallbackActiveSelect && fallbackActiveSelect !== ctrl)
+				fallbackActiveSelect.close();
+			openState = true;
+			fallbackActiveSelect = ctrl;
+			menu.replaceChildren();
+			options.forEach(function(item) {
+				var b = el('button', 'mf-select-opt' + (item.value === curVal ? ' is-selected' : ''));
+				b.type = 'button';
+				b.setAttribute('role', 'option');
+				b.setAttribute('aria-selected', String(item.value === curVal));
+				b.disabled = item.disabled;
+				var chk = svgNode('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'mf-select-check' });
+				chk.appendChild(svgNode('path', { d: 'M5 13l4 4L19 7' }));
+				add(b, [el('span', 'mf-select-opt-label', item.label), chk]);
+				b.onclick = function() {
+					var changed = item.value !== curVal;
+					curVal = item.value;
+					updateTrigger();
+					close();
+					if (changed) {
+						if (typeof opts.onChange === 'function')
+							opts.onChange(curVal, item);
+						if (typeof ctrl.onchange === 'function')
+							ctrl.onchange({ target: ctrl, value: curVal });
+					}
+				};
+				menu.appendChild(b);
+			});
+			document.body.appendChild(menu);
+			var rect = trigger.getBoundingClientRect();
+			menu.style.minWidth = rect.width + 'px';
+			menu.style.maxWidth = Math.min(window.innerWidth - 20, Math.max(rect.width, 400)) + 'px';
+			menu.style.maxHeight = '260px';
+			var mh = Math.min(menu.getBoundingClientRect().height, 260);
+			var flip = (window.innerHeight - rect.bottom - 16) < mh && rect.top > (window.innerHeight - rect.bottom);
+			menu.classList.toggle('is-up', flip);
+			menu.style.top = Math.round(flip ? Math.max(10, rect.top - mh - 6) : (rect.bottom + 6)) + 'px';
+			menu.style.left = Math.round(Math.max(10, Math.min(rect.left, window.innerWidth - rect.width - 10))) + 'px';
+			wrap.classList.add('is-open');
+			trigger.setAttribute('aria-expanded', 'true');
+			requestAnimationFrame(function() { if (openState) menu.classList.add('is-open'); });
+			document.addEventListener('mousedown', onDocDown, true);
+		}
+
+		trigger.onclick = function(ev) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			if (openState) close(); else open();
+		};
+
+		var ctrl = {
+			el: wrap,
+			trigger: trigger,
+			onchange: null,
+			open: open,
+			close: close,
+			setOptions: function(list, nextVal) {
+				options = norm(list);
+				if (arguments.length >= 2)
+					ctrl.value = nextVal;
+				else if (findIdx(curVal) === -1)
+					curVal = options.length ? options[0].value : '';
+				updateTrigger();
+			},
+			setDisabled: function(f) {
+				disabled = !!f;
+				if (disabled) close();
+				updateTrigger();
+			}
+		};
+		Object.defineProperty(ctrl, 'value', {
+			get: function() { return curVal; },
+			set: function(v) {
+				var s = v == null ? '' : String(v);
+				curVal = findIdx(s) !== -1 ? s : '';
+				updateTrigger();
+			}
+		});
+		options = norm(opts.options);
+		if (opts.value != null)
+			ctrl.value = opts.value;
+		else if (options.length)
+			curVal = options[0].value;
+		updateTrigger();
+		return ctrl;
+	}
+
 	function createUpdateModal() {
 		var openState = false;
 		var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
@@ -1065,7 +1235,10 @@ function mount(root, api) {
 			closeBtn
 		]);
 
-		var wanSelect = el('select', 'mf-set-input');
+		var wanSelect = createCustomSelect({
+			className: 'mf-set-select',
+			ariaLabel: '监控上联接口'
+		});
 		var wanCustomInput = el('input', 'mf-set-input mf-set-sub-input');
 		wanCustomInput.type = 'text';
 		wanCustomInput.placeholder = '例如：wan1,wan2 或 eth0 对应接口名';
@@ -1076,26 +1249,22 @@ function mount(root, api) {
 			wanCustomInput.style.display = wanSelect.value === '__custom__' ? '' : 'none';
 		};
 
-		var navSelect = el('select', 'mf-set-input');
-		[
-			['side', '左侧边栏（默认，支持 68px 折叠图标栏）'],
-			['top', '顶部导航栏（桌面端横排菜单，正文全宽展示）']
-		].forEach(function(opt) {
-			var o = document.createElement('option');
-			o.value = opt[0];
-			o.textContent = opt[1];
-			navSelect.appendChild(o);
+		var navSelect = createCustomSelect({
+			className: 'mf-set-select',
+			ariaLabel: '导航栏位置',
+			options: [
+				['side', '左侧边栏（默认，支持 68px 折叠图标栏）'],
+				['top', '顶部导航栏（桌面端横排菜单，正文全宽展示）']
+			]
 		});
 
-		var tempSelect = el('select', 'mf-set-input');
-		[
-			['grid', '双列并排（默认，紧凑单行）'],
-			['stack', '纵向对齐（与 CPU / 内存 / 存储等宽对齐）']
-		].forEach(function(opt) {
-			var o = document.createElement('option');
-			o.value = opt[0];
-			o.textContent = opt[1];
-			tempSelect.appendChild(o);
+		var tempSelect = createCustomSelect({
+			className: 'mf-set-select',
+			ariaLabel: '温度显示方式',
+			options: [
+				['grid', '双列并排（默认，紧凑单行）'],
+				['stack', '纵向对齐（与 CPU / 内存 / 存储等宽对齐）']
+			]
 		});
 
 		var brandInput = el('input', 'mf-set-input');
@@ -1103,16 +1272,14 @@ function mount(root, api) {
 		brandInput.maxLength = 48;
 		brandInput.placeholder = '留空自动读取系统固件名（如 OpenWrt / ImmortalWrt）';
 
-		var wpSelect = el('select', 'mf-set-input');
-		[
-			['bing', '必应每日 1080P 风景（默认）'],
-			['local', '本地目录轮播（/www/luci-static/maofan/background/）'],
-			['gradient', '内置纯流体渐变（零网络请求）']
-		].forEach(function(opt) {
-			var o = document.createElement('option');
-			o.value = opt[0];
-			o.textContent = opt[1];
-			wpSelect.appendChild(o);
+		var wpSelect = createCustomSelect({
+			className: 'mf-set-select',
+			ariaLabel: '登录页壁纸模式',
+			options: [
+				['bing', '必应每日 1080P 风景（默认）'],
+				['local', '本地目录轮播（/www/luci-static/maofan/background/）'],
+				['gradient', '内置纯流体渐变（零网络请求）']
+			]
 		});
 
 		var updCheck = document.createElement('input');
@@ -1134,11 +1301,11 @@ function mount(root, api) {
 		}
 
 		var body = add(el('div', 'mf-upd-body mf-set-body'), [
-			makeField('监控上联接口', [wanSelect, wanCustomInput, wanHint]),
-			makeField('导航栏位置', [navSelect]),
-			makeField('温度显示方式', [tempSelect]),
+			makeField('监控上联接口', [wanSelect.el, wanCustomInput, wanHint]),
+			makeField('导航栏位置', [navSelect.el]),
+			makeField('温度显示方式', [tempSelect.el]),
 			makeField('自定义品牌标题', [brandInput]),
-			makeField('登录页壁纸模式', [wpSelect]),
+			makeField('登录页壁纸模式', [wpSelect.el]),
 			updLabel,
 			msgEl
 		]);
@@ -1157,6 +1324,7 @@ function mount(root, api) {
 			if (!openState)
 				return;
 			openState = false;
+			closeAllSelects();
 			unlockPageScroll();
 			backdrop.classList.remove('is-open');
 			setTimeout(function() {
@@ -1166,16 +1334,13 @@ function mount(root, api) {
 		}
 
 		function populateWanOptions(curWan, ifaces) {
-			wanSelect.replaceChildren();
+			var optsList = [];
 			var known = {};
 			function addOpt(val, label) {
 				if (known[val])
 					return;
 				known[val] = true;
-				var o = document.createElement('option');
-				o.value = val;
-				o.textContent = label;
-				wanSelect.appendChild(o);
+				optsList.push([val, label]);
 			}
 			addOpt('auto', '自动识别（推荐：支持单/多 WAN 与旁路由）');
 			(ifaces || []).forEach(function(it) {
@@ -1192,11 +1357,11 @@ function mount(root, api) {
 
 			var val = String(curWan || 'auto').trim() || 'auto';
 			if (known[val] && val !== '__custom__') {
-				wanSelect.value = val;
+				wanSelect.setOptions(optsList, val);
 				wanCustomInput.value = '';
 				wanCustomInput.style.display = 'none';
 			} else {
-				wanSelect.value = '__custom__';
+				wanSelect.setOptions(optsList, '__custom__');
 				wanCustomInput.value = val;
 				wanCustomInput.style.display = '';
 			}
@@ -1790,7 +1955,9 @@ function mount(root, api) {
 			icon: icon,
 			guessIcon: guessDeviceIcon,
 			lockScroll: lockPageScroll,
-			unlockScroll: unlockPageScroll
+			unlockScroll: unlockPageScroll,
+			createSelect: createCustomSelect,
+			closeSelects: closeAllSelects
 		};
 		updateModal = createUpdateModal();
 		settingsModal = createSettingsModal();

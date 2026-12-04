@@ -705,6 +705,8 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		if (!isOpen)
 			return;
 		isOpen = false;
+		if (helpers && helpers.closeSelects)
+			helpers.closeSelects();
 		if (helpers && helpers.unlockScroll)
 			helpers.unlockScroll();
 		clearTimeout(timer);
@@ -955,28 +957,31 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	staticNameInput.maxLength = 48;
 	staticNameInput.placeholder = '可选，留空不修改';
 
-	var staticGwSelect = el('select', 'mf-dr-select');
+	var staticGwSelect = helpers.createSelect({
+		className: 'mf-dr-select',
+		ariaLabel: '指定网关',
+		options: [['inherit', '跟随主路由（不指定）']]
+	});
 	var staticGwRow = add(el('div', 'mf-dr-field'), [
 		el('label', 'mf-dr-edit-label', '指定网关'),
-		staticGwSelect
+		staticGwSelect.el
 	]);
 	staticGwRow.style.display = 'none';
 
-	var staticDnsSelect = el('select', 'mf-dr-select');
-	[
-		['inherit', '跟随默认'],
-		['ali', '阿里 DNS (223.5.5.5 / 223.6.6.6)'],
-		['tencent', '腾讯 DNS (119.29.29.29)'],
-		['114', '114 DNS (114.114.114.114)'],
-		['custom', '自定义 DNS']
-	].forEach(function(pair) {
-		var opt = el('option', '', pair[1]);
-		opt.value = pair[0];
-		staticDnsSelect.appendChild(opt);
+	var staticDnsSelect = helpers.createSelect({
+		className: 'mf-dr-select',
+		ariaLabel: '自定义 DNS',
+		options: [
+			['inherit', '跟随默认'],
+			['ali', '阿里 DNS (223.5.5.5 / 223.6.6.6)'],
+			['tencent', '腾讯 DNS (119.29.29.29)'],
+			['114', '114 DNS (114.114.114.114)'],
+			['custom', '自定义 DNS']
+		]
 	});
 	var staticDnsRow = add(el('div', 'mf-dr-field'), [
 		el('label', 'mf-dr-edit-label', '自定义 DNS'),
-		staticDnsSelect
+		staticDnsSelect.el
 	]);
 	staticDnsRow.style.display = 'none';
 
@@ -1157,14 +1162,11 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		if (isDg) {
 			staticGwRow.style.display = '';
 			staticDnsRow.style.display = '';
-			var gwOpts = [el('option', '', '跟随主路由（不指定）')];
-			gwOpts[0].value = 'inherit';
+			var gwOpts = [['inherit', '跟随主路由（不指定）']];
 			(info.presets || []).forEach(function(p) {
-				var o = el('option', '', p.label + ' (' + p.address + ')');
-				o.value = p.id;
-				gwOpts.push(o);
+				gwOpts.push([p.id, p.label + ' (' + p.address + ')']);
 			});
-			staticGwSelect.replaceChildren.apply(staticGwSelect, gwOpts);
+			staticGwSelect.setOptions(gwOpts);
 			var targetGw = b.gateway_mode || 'inherit';
 			staticGwSelect.value = targetGw;
 			if (staticGwSelect.value !== targetGw)
@@ -1223,6 +1225,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 
 	function toggleStaticPanel(show) {
 		staticOpen = !!show;
+		if (!staticOpen && helpers && helpers.closeSelects)
+			helpers.closeSelects();
 		if (staticOpen && editOpen)
 			toggleEdit(false);
 		staticIpPanel.style.display = staticOpen ? '' : 'none';
@@ -1541,6 +1545,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		if (!isOpen)
 			return;
 		isOpen = false;
+		if (helpers && helpers.closeSelects)
+			helpers.closeSelects();
 		if (helpers && helpers.unlockScroll)
 			helpers.unlockScroll();
 		currentMac = null;
