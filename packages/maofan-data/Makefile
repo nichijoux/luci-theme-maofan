@@ -1,6 +1,6 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=maofan-data
-PKG_VERSION:=1.2.5
+PKG_VERSION:=1.3.0
 PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
@@ -28,8 +28,13 @@ endef
 define Package/maofan-data/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
-rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
-/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+if command -v ubus >/dev/null 2>&1; then
+	if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"'; then
+		/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+	fi
+else
+	/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+fi
 /etc/init.d/maofan-collector enable >/dev/null 2>&1 || true
 /etc/init.d/maofan-collector restart >/dev/null 2>&1 || true
 exit 0

@@ -51,6 +51,14 @@ for req in [
 ]:
 	assert req in found_members[theme_pkg], f'Missing {req} in {theme_pkg}'
 
+app_pkg = next(k for k in found_members if k.startswith('luci-app-maofan_'))
+for req in [
+	'usr/share/rpcd/acl.d/luci-app-maofan.json',
+	'www/luci-static/resources/maofan/network_features.js',
+	'www/luci-static/resources/view/maofan/overview.js',
+]:
+	assert req in found_members[app_pkg], f'Missing {req} in {app_pkg}'
+
 data_pkg = next(k for k in found_members if k.startswith('maofan-data_'))
 for req in [
 	'usr/share/maofan/common.lua',
@@ -61,6 +69,7 @@ for req in [
 	'usr/share/maofan/connections.lua',
 	'usr/share/maofan/device_save.lua',
 	'usr/share/maofan/settings_save.lua',
+	'usr/share/maofan/network_features.lua',
 	'usr/share/maofan/static_ip.lua',
 	'usr/share/maofan/stun.lua',
 	'usr/share/maofan/wallpapers.lua',

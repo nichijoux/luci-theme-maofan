@@ -6,6 +6,7 @@
 'require maofan.icons as icons';
 'require maofan.charts as charts';
 'require maofan.dom as dom';
+'require maofan.network_features as networkFeatures';
 
 var el = dom.el;
 var add = dom.add;
@@ -13,7 +14,7 @@ var setText = dom.setText;
 var svgNode = dom.svgNode;
 var icon = icons.icon;
 
-var VERSION = '1.2.5';
+var VERSION = '1.3.0';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
 function button(text, fn, cls, iconName) {
@@ -208,7 +209,7 @@ function mount(root, api) {
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-1';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-2';
 	document.head.appendChild(css);
 	root.classList.add('mf-dashboard');
 
@@ -1356,7 +1357,16 @@ function mount(root, api) {
 			tempGrid
 		]);
 
-		var featuresWrap = el('div', 'mf-features-row');
+		var featureControls = networkFeatures.create(api, function(features) {
+			if (!features || stopped)
+				return;
+			settingsEpoch++;
+			if (latest)
+				latest.features = features;
+			featureControls.update(features);
+			if (!busy)
+				schedule(80);
+		});
 
 		add(hwCard, [
 			cardHeader('router', '路由器状态', ''),
@@ -1364,7 +1374,7 @@ function mount(root, api) {
 			hwMemRow,
 			hwStorageRow,
 			hwTempBlock,
-			featuresWrap
+			featureControls.el
 		]);
 
 		// Wireless Summary Card (auto falls back to Quick Links on wired/x86 routers)
@@ -1503,7 +1513,7 @@ function mount(root, api) {
 			storageValEl: storageValEl,
 			storageFill: storageFill,
 			tempGrid: tempGrid,
-			featuresWrap: featuresWrap,
+			featureControls: featureControls,
 			wifiCard: wifiCard,
 			wifiListEl: wifiListEl,
 			quickCard: quickCard
@@ -2286,35 +2296,7 @@ function mount(root, api) {
 		ui.tempGrid.className = 'mf-temp-grid' + (tempLayout === 'stack' ? ' is-stack' : (tempNodes.length <= 1 ? ' is-single' : ''));
 		ui.tempGrid.replaceChildren.apply(ui.tempGrid, tempNodes);
 
-		// 3-column Acceleration, Congestion Control & FullCone status tiles (hw=green, sw/sfe=yellow, off=dashed gray)
-		var feat = s.features || {};
-		function makeFeatTile(title, valueText, stateCls, tip) {
-			var tile = add(el('div', 'mf-feat-tile ' + stateCls), [
-				el('span', 'mf-feat-k', title),
-				add(el('div', 'mf-feat-v-row'), [
-					el('i', 'mf-feat-dot'),
-					el('span', 'mf-feat-v', valueText)
-				])
-			]);
-			if (tip) tile.title = tip;
-			return tile;
-		}
-		var off = feat.offload || {};
-		var offLabelMap = { hw: '硬件加速', sfe: 'SFE 加速', sw: '软件卸载' };
-		var offText = off.enabled ? (offLabelMap[off.mode] || off.label || '已开启') : '已关闭';
-		var offCls = !off.enabled ? 'is-off' : (off.mode === 'hw' ? 'is-on' : 'is-warn');
-		var cca = feat.congestion || {};
-		var ccaAlgo = cca.algo ? String(cca.algo).toUpperCase() : '未检测';
-		var ccaText = cca.enabled ? (ccaAlgo + ' 加速') : (ccaAlgo + ' 默认');
-		var fc = feat.fullcone || {};
-		var fcOn = !!fc.enabled;
-
-		ui.featuresWrap.replaceChildren(
-			makeFeatTile('流量加速', offText, offCls, off.mode === 'hw' ? '已开启硬件流量加速（最佳性能）' : (off.enabled ? ('当前为' + (off.label || offText) + '（软件加速，未开启硬件加速）') : '未开启硬件加速、SFE 或软件流量卸载')),
-			makeFeatTile('拥塞控制', ccaText, cca.enabled ? 'is-on' : 'is-off', cca.enabled ? ('已启用 ' + ccaAlgo + ' TCP 拥塞控制算法') : ('当前使用内核默认算法 ' + ccaAlgo + '，未开启 BBR')),
-			makeFeatTile('FullCone NAT', fcOn ? '已开启' : '已关闭', fcOn ? 'is-on' : 'is-off', fcOn ? '全锥形 NAT 已开启' : '全锥形 NAT 当前已关闭')
-		);
-		ui.featuresWrap.style.display = '';
+		ui.featureControls.update(s.features);
 
 		updateRadios(s.radios);
 	}

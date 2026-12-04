@@ -2657,16 +2657,24 @@ html.mf-scroll-lock body {
 	}
 	.mf-cm-search {
 		flex: 1 1 100%;
+		min-width: 0;
 	}
 }
 
 @media (max-width: 520px) {
+	.mf-modal {
+		width: 100%;
+		max-height: 88vh;
+		max-height: 88dvh;
+		border-radius: 15px;
+	}
 	.mf-drawer-backdrop {
 		align-items: flex-end;
 	}
 	.mf-drawer {
 		width: 100vw;
 		height: 88vh;
+		height: 88dvh;
 		border-left: 0;
 		border-top: 1px solid var(--mf-border);
 		border-radius: 18px 18px 0 0;
@@ -2675,11 +2683,25 @@ html.mf-scroll-lock body {
 	.mf-overlay-backdrop.is-open .mf-drawer {
 		transform: translateY(0);
 	}
+	.mf-drawer-top {
+		padding: 14px 16px;
+	}
+	.mf-drawer-body {
+		padding: 14px 16px 18px;
+	}
+	.mf-dr-name {
+		max-width: 100%;
+	}
+	.mf-copy-chip {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
 	.mf-icon-picker {
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 	}
 	.mf-drawer-foot {
 		grid-template-columns: 1fr;
+		padding: 12px 16px max(12px, env(safe-area-inset-bottom));
 	}
 }
 
@@ -2798,7 +2820,7 @@ html.mf-scroll-lock body {
 	flex: 1 0 auto;
 }
 
-.mf-row-bottom.is-aligned .mf-hw-card .mf-features-row {
+.mf-row-bottom.is-aligned .mf-hw-card .mf-network-features {
 	margin-top: auto;
 }
 
@@ -3374,32 +3396,121 @@ html.mf-scroll-lock body {
 	padding-top: 11px;
 }
 
-.mf-feat-tile {
+.mf-dashboard .mf-feat-tile {
 	display: flex;
 	flex-direction: column;
+	align-items: stretch;
 	gap: 4px;
 	padding: 7px 9px;
 	border-radius: 10px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
 	min-width: 0;
+	min-height: 48px;
+	text-align: start;
+	cursor: pointer;
 	transition: border-color 0.16s ease, background 0.16s ease;
 }
 
-.mf-feat-tile.is-on {
+.mf-dashboard .mf-feat-tile.is-on {
 	background: var(--mf-ok-bg);
 	border-color: rgba(37, 184, 101, 0.34);
 }
 
-.mf-feat-tile.is-warn {
+.mf-dashboard .mf-feat-tile.is-warn {
 	background: var(--mf-warn-bg);
 	border-color: rgba(212, 136, 6, 0.34);
 }
 
-.mf-feat-tile.is-off {
+.mf-dashboard .mf-feat-tile.is-off {
 	background: transparent;
 	border-style: dashed;
 	border-color: var(--mf-border);
+}
+
+.mf-dashboard .mf-feat-tile:hover:not(:disabled),
+.mf-dashboard .mf-feat-tile[aria-expanded="true"] {
+	border-color: var(--mf-muted);
+	border-style: solid;
+}
+
+.mf-dashboard .mf-feat-tile:focus-visible {
+	outline: 2px solid var(--mf-accent);
+	outline-offset: 2px;
+}
+
+.mf-feature-label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+}
+
+.mf-feature-arrow {
+	width: 5px;
+	height: 5px;
+	margin-inline-end: 2px;
+	flex: none;
+	color: var(--mf-muted);
+	border-right: 1px solid currentColor;
+	border-bottom: 1px solid currentColor;
+	transform: rotate(45deg);
+}
+
+.mf-feat-tile[aria-expanded="true"] .mf-feature-arrow {
+	transform: rotate(225deg);
+}
+
+.mf-feature-editor {
+	margin: 9px 0 0;
+	padding: 11px 12px;
+	border: 1px solid var(--mf-border);
+	border-radius: 10px;
+	background: var(--mf-card-subtle);
+}
+
+.mf-feature-controls {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.mf-feature-controls .mf-set-input {
+	flex: 1 1 150px;
+	min-width: 0;
+	color: var(--mf-ink);
+}
+
+.mf-feature-controls .mf-set-input option {
+	color: var(--mf-ink);
+	background: var(--mf-card);
+}
+
+.mf-feature-actions {
+	display: flex;
+	gap: 6px;
+	margin-inline-start: auto;
+}
+
+.mf-feature-editor [hidden] {
+	display: none !important;
+}
+
+.mf-feature-feedback {
+	margin: 8px 0 0;
+	color: var(--mf-muted);
+	font-size: 12px;
+}
+
+.mf-feature-feedback:empty {
+	margin: 0;
+}
+
+.mf-feature-feedback.is-error {
+	color: var(--mf-danger);
 }
 
 .mf-feat-k {
@@ -3449,6 +3560,10 @@ html.mf-scroll-lock body {
 	border: 1.5px solid var(--mf-muted);
 	background: transparent;
 	opacity: 0.65;
+}
+
+.mf-feat-tile.is-neutral .mf-feat-dot {
+	background: var(--mf-muted);
 }
 
 .mf-feat-v {
@@ -3507,19 +3622,26 @@ html.mf-scroll-lock body {
 @media (max-width: 520px) {
 	/* Top bar: balanced model title & compact reboot button */
 	.mf-top {
-		gap: 10px;
+		gap: 8px 10px;
 		margin-bottom: 10px;
+	}
+	.mf-top-left {
+		flex: 1 1 0;
+		min-width: 0;
+		gap: 6px;
 	}
 	.mf-model {
 		font-size: 16px;
 		line-height: 1.3;
 		min-width: 0;
+		flex: 0 1 auto;
+		max-width: 100%;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.mf-reboot-btn {
-		padding: 5px 10px;
+		padding: 6px 10px;
 		font-size: 12px;
 		border-radius: 9px;
 		gap: 5px;
@@ -3531,32 +3653,40 @@ html.mf-scroll-lock body {
 		height: 13px;
 	}
 
-	/* 2x2 KPI cards: prevent NAT & Connections crowding */
+	/* 2x2 KPI cards: prevent NAT & Connections crowding and text clipping */
 	.mf-kpi {
 		padding: 12px;
-		min-height: 108px;
+		min-height: 112px;
 	}
 	.mf-kpi-head {
-		gap: 5px;
+		gap: 4px;
 		margin-bottom: 8px;
+		flex-wrap: nowrap;
+		min-width: 0;
 	}
 	.mf-kpi-ico {
 		width: 14px;
 		height: 14px;
+		flex: none;
 	}
 	.mf-kpi-title {
 		font-size: 12px;
 		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		min-width: 0;
 	}
 	.mf-kpi-link {
 		font-size: 11px;
 		white-space: nowrap;
+		flex: none;
 	}
 	.mf-btn-xs {
-		padding: 3px 7px;
+		padding: 3px 6px;
 		font-size: 11px;
 		border-radius: 7px;
 		white-space: nowrap;
+		flex: none;
 	}
 	.mf-kpi-val {
 		margin: 0 0 6px;
@@ -3571,23 +3701,28 @@ html.mf-scroll-lock body {
 		font-size: 12px;
 		padding: 3px 9px;
 		white-space: nowrap;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.mf-nat-foot {
 		flex-direction: row;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 4px;
+		gap: 5px 6px;
 	}
 	.mf-nat-foot .mf-note {
-		font-size: 10.5px;
-		line-height: 1.3;
+		font-size: 11px;
+		line-height: 1.35;
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		flex: 1 1 auto;
+		white-space: normal;
+		overflow: visible;
+		text-overflow: clip;
 	}
 	.mf-kpi-ext-link {
-		padding: 2px 7px;
+		padding: 3px 8px;
 		font-size: 10.5px;
 		flex: none;
 	}
@@ -3596,6 +3731,10 @@ html.mf-scroll-lock body {
 	.mf-card-head {
 		gap: 8px;
 		margin-bottom: 12px;
+	}
+	.mf-card-title-left {
+		flex-wrap: wrap;
+		gap: 6px;
 	}
 	.mf-traffic-tools {
 		width: 100%;
@@ -3606,13 +3745,16 @@ html.mf-scroll-lock body {
 		min-height: 170px;
 	}
 
-	/* DNS chips compact on narrow phones */
+	/* DNS chips compact & safe wrapping for long IPv6 addresses */
 	.mf-dns-chip {
 		font-size: 11px;
 		padding: 2px 8px;
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
-	/* Clients card header & table fit 375px screen without horizontal overflow */
+	/* Clients card header & table fit narrow phones without horizontal overflow */
 	.mf-client-tabs {
 		margin-left: 2px;
 	}
@@ -3644,13 +3786,13 @@ html.mf-scroll-lock body {
 		font-size: 11px;
 	}
 
-	/* Router hardware status: avoid memory text clipping & align rows cleanly on mobile */
+	/* Router hardware status: avoid 100%/memory text clipping & align rows cleanly on mobile */
 	.mf-hw-metric-grid {
-		grid-template-columns: 30px 34px minmax(42px, 1fr) 98px;
+		grid-template-columns: 30px 38px minmax(36px, 1fr) 98px;
 		gap: 6px;
 	}
 	.mf-hw-card.is-temp-stack .mf-hw-metric-grid {
-		grid-template-columns: 30px 46px minmax(42px, 1fr) 98px;
+		grid-template-columns: 30px 46px minmax(36px, 1fr) 98px;
 	}
 	.mf-hw-metric-grid .mf-hw-pct,
 	.mf-temp-grid.is-stack .mf-temp-v {
@@ -3661,7 +3803,7 @@ html.mf-scroll-lock body {
 		gap: 6px;
 	}
 	.mf-temp-grid.is-stack .mf-temp-gauge {
-		grid-template-columns: 46px minmax(42px, 1fr) 98px;
+		grid-template-columns: 46px minmax(36px, 1fr) 98px;
 		gap: 6px;
 	}
 	.mf-hw-right {
@@ -3674,7 +3816,7 @@ html.mf-scroll-lock body {
 	.mf-features-row {
 		gap: 6px;
 	}
-	.mf-feat-tile {
+	.mf-dashboard .mf-feat-tile {
 		padding: 6px 7px;
 		gap: 3px;
 	}
@@ -3686,7 +3828,15 @@ html.mf-scroll-lock body {
 		height: 6px;
 	}
 
-	/* Physical ports: clean 4-column grid instead of ragged flex wrap */
+	/* Physical ports: clean 2-col wide grid & 4-col compact grid on narrow phones */
+	.mf-hwports-row.is-wide .mf-eth-strip {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.mf-hwports-row.is-wide .mf-port-item.is-wide {
+		padding: 8px 10px;
+		gap: 8px;
+	}
 	.mf-hwports-row:not(.is-wide) .mf-eth-strip,
 	.mf-hwports-row:not(.is-wide) .mf-usb-strip {
 		display: grid;

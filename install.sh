@@ -4,7 +4,7 @@
 
 set -eu
 
-DEFAULT_VER="1.2.5-r1"
+DEFAULT_VER="1.3.0-r1"
 MANIFEST_FILE="/etc/maofan/installed-files.list"
 
 ACTION="install"
@@ -242,13 +242,19 @@ else
 	install_packages "$PKG_DATA" "$PKG_APP" "$PKG_THEME"
 fi
 
-# 清理 Lua LuCI 模板与索引缓存
-rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
-
-if [ -x /etc/init.d/rpcd ]; then
-	/etc/init.d/rpcd reload >/dev/null 2>&1 || true
-	if [ "$THEME_ONLY" -eq 0 ] && command -v ubus >/dev/null 2>&1 && ! ubus list maofan >/dev/null 2>&1; then
-		/etc/init.d/rpcd restart >/dev/null 2>&1 || true
+# 清理 Lua LuCI 模板与索引缓存，补注册缺失的 ubus 接口
+if [ "$THEME_ONLY" -eq 1 ]; then
+	rm -rf /tmp/luci-modulecache
+else
+	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
+	if [ -x /etc/init.d/rpcd ] && command -v ubus >/dev/null 2>&1; then
+		if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"'; then
+			/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+			sleep 1
+			if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"'; then
+				/etc/init.d/rpcd restart >/dev/null 2>&1 || true
+			fi
+		fi
 	fi
 fi
 

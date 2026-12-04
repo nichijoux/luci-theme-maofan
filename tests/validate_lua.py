@@ -117,7 +117,7 @@ def check_lua_tokens(tokens, fname):
 
 def main():
 	lua_files = sorted(ROOT.glob('packages/maofan-data/root/usr/share/maofan/*.lua'))
-	assert len(lua_files) == 11, len(lua_files)
+	assert len(lua_files) == 12, len(lua_files)
 	for f in lua_files:
 		src = f.read_text(encoding='utf-8')
 		assert '\r\n' not in src, f'{f}: has CRLF'

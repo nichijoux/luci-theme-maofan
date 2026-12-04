@@ -114,8 +114,8 @@ function M.writefile(path, content)
 		return false
 	end
 	local ok = f:write(content)
-	f:close()
-	return ok ~= nil
+	local closed = f:close()
+	return ok ~= nil and closed == true
 end
 
 function M.writefile_atomic(path, tmp_path, content)

@@ -1,6 +1,6 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-theme-maofan
-PKG_VERSION:=1.2.5
+PKG_VERSION:=1.3.0
 PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
@@ -29,8 +29,7 @@ define Package/luci-theme-maofan/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
 /etc/uci-defaults/30-luci-theme-maofan
-rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
-/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+rm -rf /tmp/luci-modulecache
 exit 0
 endef
 

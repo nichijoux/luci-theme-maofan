@@ -2,7 +2,7 @@
 	'use strict';
 
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.2.5';
+	var THEME_VER = '1.3.0-5';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -1560,6 +1560,12 @@
 			if (/\.(?:bin|img|gz|tar|ipk|zip|tgz|conf|log)$/i.test(url.pathname))
 				return;
 
+			try {
+				var navHdr = document.querySelector('body > header');
+				if (navHdr && window.innerWidth > 800)
+					sessionStorage.setItem('mf-sidebar-scroll', String(Math.round(navHdr.scrollTop)));
+			} catch (e) {}
+
 			closeActiveSelect(false);
 			startProgress();
 
@@ -1612,7 +1618,7 @@
 			loaded = true;
 			var base = getMediaBase();
 			var start = function() {
-				loadScript(base + '/realtime-charts.js?v=1.2.5');
+				loadScript(base + '/realtime-charts.js?v=1.3.0-5');
 			};
 			if (window.Chart)
 				start();
@@ -1653,37 +1659,79 @@
 	/* ============================================================================
 	 * Mobile Card-Table Annotator for Native LuCI Tables (Zero Horizontal Scroll)
 	 * Auto-hydrates data-title, data-mf-table="cards|kv", and data-mf-span="full"
+	 * Supports div.table, HTML table > tbody > tr, and JS E('table') direct table > tr
 	 * ============================================================================ */
+	function setAttrIfChanged(el, name, val) {
+		if (el.getAttribute(name) !== val)
+			el.setAttribute(name, val);
+	}
+
+	function removeAttrIfPresent(el, name) {
+		if (el.hasAttribute(name))
+			el.removeAttribute(name);
+	}
+
+	function isTableHeaderRow(row) {
+		if (!row || !row.children || !row.children.length)
+			return false;
+		if (row.classList.contains('table-titles') || row.classList.contains('cbi-section-table-titles'))
+			return true;
+		var hasTh = false;
+		for (var i = 0; i < row.children.length; i++) {
+			var c = row.children[i];
+			if (c.tagName === 'TH' || (c.classList && c.classList.contains('th'))) {
+				hasTh = true;
+			} else if (c.tagName === 'TD' || (c.classList && c.classList.contains('td'))) {
+				return false;
+			}
+		}
+		return hasTh;
+	}
+
 	function annotateLuciTable(tbl) {
 		if (!tbl || tbl.nodeType !== 1)
 			return;
 		if (tbl.classList.contains('mf-table') || tbl.closest('.mf-dashboard'))
 			return;
 		if (tbl.classList.contains('mf-rt-stats')) {
-			tbl.setAttribute('data-mf-table', 'rt-stats');
+			setAttrIfChanged(tbl, 'data-mf-table', 'rt-stats');
 			return;
 		}
 
 		var isHtmlTable = tbl.tagName === 'TABLE';
+		var allRows = isHtmlTable
+			? Array.from(tbl.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr'))
+			: Array.from(tbl.querySelectorAll(':scope > .tr'));
+
 		var titleRow = isHtmlTable
-			? (tbl.querySelector(':scope > thead > tr') || tbl.querySelector(':scope > tbody > tr.table-titles, :scope > tbody > tr.cbi-section-table-titles'))
+			? (tbl.querySelector(':scope > thead > tr')
+				|| tbl.querySelector(':scope > tbody > tr.table-titles, :scope > tbody > tr.cbi-section-table-titles, :scope > tr.table-titles, :scope > tr.cbi-section-table-titles'))
 			: tbl.querySelector(':scope > .tr.table-titles, :scope > .tr.cbi-section-table-titles');
 
-		var dataRows = isHtmlTable
-			? Array.from(tbl.querySelectorAll(':scope > tbody > tr, :scope > tr')).filter(function(r) {
-				return r !== titleRow && !r.classList.contains('table-titles') && !r.classList.contains('cbi-section-table-titles') && !r.classList.contains('cbi-section-table-descr');
-			})
-			: Array.from(tbl.querySelectorAll(':scope > .tr')).filter(function(r) {
-				return !r.classList.contains('table-titles') && !r.classList.contains('cbi-section-table-titles') && !r.classList.contains('cbi-section-table-descr');
-			});
+		if (!titleRow && allRows.length && isTableHeaderRow(allRows[0]))
+			titleRow = allRows[0];
+
+		var dataRows = allRows.filter(function(r) {
+			if (r === titleRow)
+				return false;
+			if (r.parentNode && r.parentNode.tagName === 'THEAD')
+				return false;
+			return !r.classList.contains('table-titles')
+				&& !r.classList.contains('cbi-section-table-titles')
+				&& !r.classList.contains('cbi-section-table-descr');
+		});
 
 		if (titleRow) {
 			var headers = Array.from(titleRow.children).map(function(cell) {
 				return (cell.textContent || '').replace(/\s+/g, ' ').trim();
 			});
 			if (headers.length >= 2) {
-				tbl.setAttribute('data-mf-table', 'cards');
-				var isLeases6 = tbl.id === 'leases6_status_table';
+				setAttrIfChanged(tbl, 'data-mf-table', 'cards');
+				setAttrIfChanged(titleRow, 'data-mf-table-head', '1');
+				var isLeases = tbl.id === 'lease_status_table'
+					|| tbl.id === 'lease6_status_table'
+					|| tbl.id === 'leases6_status_table';
+				var isLeases6 = tbl.id === 'lease6_status_table' || tbl.id === 'leases6_status_table';
 				var isAssoc = tbl.classList.contains('assoclist') || tbl.id === 'wifi_assoclist_table';
 
 				dataRows.forEach(function(row) {
@@ -1691,7 +1739,7 @@
 						return;
 					var cells = Array.from(row.children);
 					if (cells.length === 1) {
-						cells[0].setAttribute('data-mf-span', 'full');
+						setAttrIfChanged(cells[0], 'data-mf-span', 'full');
 						return;
 					}
 					cells.forEach(function(cell, idx) {
@@ -1699,22 +1747,24 @@
 						if (hdr && !cell.getAttribute('data-title'))
 							cell.setAttribute('data-title', hdr);
 
-						var txt = (cell.textContent || '').trim();
+						var txt = (cell.textContent || '').replace(/\s+/g, ' ').trim();
 						var hasAction = cell.classList.contains('cbi-section-actions')
 							|| cell.getAttribute('data-widget') === 'button'
 							|| !!cell.querySelector('button, .btn, .cbi-button');
 						var hasComplexWidget = !!cell.querySelector('.ifacebox, .zone-forwards, .cbi-progressbar, input[type="text"], input[type="password"], select, .mf-select, .cbi-dropdown, .cbi-dynlist, textarea');
-						var isLongUnbroken = txt.length > 26 && !/\s/.test(txt);
+						var isAssocRate = isAssoc && (idx === 4 || idx === 5);
+						var isLongText = !isAssocRate && txt.length > 24;
 						var forceFull = hasAction
 							|| hasComplexWidget
-							|| isLongUnbroken
+							|| isLongText
+							|| (isLeases && idx === 0)
 							|| (isLeases6 && (idx === 1 || idx === 2))
-							|| (isAssoc && (idx === 0 || idx === 4 || idx === 5));
+							|| (isAssoc && (idx === 0 || idx === 2));
 
 						if (forceFull)
-							cell.setAttribute('data-mf-span', 'full');
+							setAttrIfChanged(cell, 'data-mf-span', 'full');
 						else
-							cell.removeAttribute('data-mf-span');
+							removeAttrIfPresent(cell, 'data-mf-span');
 					});
 				});
 				return;
@@ -1727,7 +1777,7 @@
 				return r.classList.contains('placeholder') || r.children.length === 2;
 			});
 			if (allTwoCol)
-				tbl.setAttribute('data-mf-table', 'kv');
+				setAttrIfChanged(tbl, 'data-mf-table', 'kv');
 		}
 	}
 
@@ -1892,7 +1942,39 @@
 		input.classList.add('mf-native-file-hidden');
 		input.tabIndex = -1;
 		input.setAttribute('aria-hidden', 'true');
-		input.parentNode.insertBefore(zone, input.nextSibling);
+
+		var modal = input.closest('.modal');
+		var isLuciUploadModal = !!(modal && !input.closest('.cbi-value, .cbi-section'));
+		if (isLuciUploadModal) {
+			modal.classList.add('mf-upload-modal');
+			zone.classList.add('mf-upload-dropzone');
+			var rowContainer = input.parentNode;
+			while (rowContainer && rowContainer.parentNode && rowContainer.parentNode !== modal)
+				rowContainer = rowContainer.parentNode;
+
+			if (rowContainer && rowContainer.parentNode === modal) {
+				var rowBtns = rowContainer.querySelectorAll('button, .btn');
+				if (input.parentNode !== rowContainer && input.parentNode.parentNode === rowContainer && rowContainer.children.length >= 2) {
+					// Stock LuCI ui.uploadFile() layout: <div style="display:flex"><div class="left"><input><button Browse></div><div class="right"><Cancel><Upload></div></div>
+					modal.insertBefore(zone, rowContainer);
+					input.parentNode.classList.add('mf-upload-native-browse-hide');
+					rowContainer.classList.add('mf-upload-footer');
+				} else if (input.parentNode === rowContainer && rowBtns.length >= 2) {
+					// Flat button-row layout: [input, Browse, Cancel, Upload]
+					modal.insertBefore(zone, rowContainer);
+					var nextEl = input.nextElementSibling;
+					if (nextEl && nextEl.tagName === 'BUTTON' && rowBtns.length >= 3)
+						nextEl.classList.add('mf-upload-native-browse-hide');
+					rowContainer.classList.add('mf-upload-footer');
+				} else {
+					input.parentNode.insertBefore(zone, input.nextSibling);
+				}
+			} else {
+				input.parentNode.insertBefore(zone, input.nextSibling);
+			}
+		} else {
+			input.parentNode.insertBefore(zone, input.nextSibling);
+		}
 
 		function showError(msg) {
 			if (!msg) {
@@ -1905,7 +1987,9 @@
 		}
 
 		function syncState() {
-			var hidden = input.hidden || input.style.display === 'none' || input.classList.contains('hidden');
+			var hidden = isLuciUploadModal
+				? false
+				: (input.hidden || input.style.display === 'none' || input.classList.contains('hidden'));
 			zone.style.display = hidden ? 'none' : '';
 			zone.classList.toggle('is-disabled', !!input.disabled);
 			zone.setAttribute('tabindex', input.disabled ? '-1' : '0');
@@ -2064,8 +2148,7 @@
 		zone._mfAssignFiles = assignDroppedFiles;
 		zone._mfSetDrag = setDragActive;
 
-		// If inside a LuCI modal, allow dropping anywhere onto the modal dialog cleanly
-		var modal = zone.closest('.modal');
+		// If inside a LuCI modal, allow dropping anywhere onto the modal dialog or backdrop overlay cleanly
 		if (modal && !modal._mfModalDropBound) {
 			modal._mfModalDropBound = true;
 			modal.addEventListener('dragover', function(ev) {
@@ -2087,6 +2170,38 @@
 			});
 			modal.addEventListener('drop', function(ev) {
 				var dz = modal.querySelector('.mf-dropzone');
+				if (!dz || dz.style.display === 'none' || dz.classList.contains('is-disabled'))
+					return;
+				ev.preventDefault();
+				if (dz._mfSetDrag)
+					dz._mfSetDrag(false);
+				if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length && dz._mfAssignFiles)
+					dz._mfAssignFiles(ev.dataTransfer.files);
+			});
+		}
+
+		var overlay = modal ? modal.closest('#modal_overlay') : null;
+		if (overlay && !overlay._mfUploadOverlayBound) {
+			overlay._mfUploadOverlayBound = true;
+			overlay.addEventListener('dragover', function(ev) {
+				var dz = overlay.querySelector('.modal .mf-dropzone');
+				if (!dz || dz.style.display === 'none' || dz.classList.contains('is-disabled'))
+					return;
+				ev.preventDefault();
+				if (ev.dataTransfer)
+					ev.dataTransfer.dropEffect = 'copy';
+				if (dz._mfSetDrag)
+					dz._mfSetDrag(true);
+			});
+			overlay.addEventListener('dragleave', function(ev) {
+				if (!overlay.contains(ev.relatedTarget)) {
+					var dz = overlay.querySelector('.modal .mf-dropzone');
+					if (dz && dz._mfSetDrag)
+						dz._mfSetDrag(false);
+				}
+			});
+			overlay.addEventListener('drop', function(ev) {
+				var dz = overlay.querySelector('.modal .mf-dropzone');
 				if (!dz || dz.style.display === 'none' || dz.classList.contains('is-disabled'))
 					return;
 				ev.preventDefault();
@@ -2842,7 +2957,49 @@
 		}[label]) || identify(a);
 	}
 
+	function dedupeTopMenu() {
+		var topItems = Array.from(nav.children).filter(function(n) { return n.tagName === 'LI'; });
+		if (topItems.length < 2)
+			return;
+
+		// Guard against an older browser-cached menu-maofan.js appending a duplicate
+		// copy of the menu below the SSR items rendered by header.htm.
+		if (nav.getAttribute('data-mf-ssr') === '1' && nav.getAttribute('data-mf-rebuilt') !== '1') {
+			var hasSsrItem = topItems.some(function(li) {
+				return li.getAttribute('data-mf-ssr-item') === '1';
+			});
+			if (hasSsrItem) {
+				topItems.forEach(function(li) {
+					if (li.getAttribute('data-mf-ssr-item') !== '1' && li.parentNode === nav)
+						nav.removeChild(li);
+				});
+				topItems = Array.from(nav.children).filter(function(n) { return n.tagName === 'LI'; });
+			}
+		}
+
+		var seen = {};
+		topItems.forEach(function(li) {
+			var a = direct(li, 'A');
+			if (!a)
+				return;
+			var sub = direct(li, 'UL');
+			var lblNode = a.querySelector('.mf-nav-label');
+			var lbl = (lblNode ? lblNode.textContent : a.textContent).replace(/&darr;|↓/g, '').replace(/\s+/g, ' ').trim();
+			var href = sub ? '#' : (a.getAttribute('href') || '').replace(/\/+$/, '');
+			var key = (sub ? 'B:' : 'L:' + href + ':') + lbl;
+			if (!lbl)
+				return;
+			if (seen[key]) {
+				if (li.parentNode === nav)
+					nav.removeChild(li);
+			} else {
+				seen[key] = true;
+			}
+		});
+	}
+
 	function decorate() {
+		dedupeTopMenu();
 		Array.from(nav.querySelectorAll('li')).forEach(function(li, index) {
 			var a = direct(li, 'A');
 			var list = direct(li, 'UL');
@@ -2872,7 +3029,9 @@
 				a.appendChild(arrow);
 				var current = Array.from(list.querySelectorAll('a[href]')).some(function(child) {
 					try {
-						return new URL(child.href).pathname === location.pathname;
+						var childPath = new URL(child.href).pathname.replace(/\/+$/, '');
+						var nowPath = location.pathname.replace(/\/+$/, '');
+						return childPath === nowPath || (childPath && nowPath.indexOf(childPath + '/') === 0);
 					} catch (e) {
 						return false;
 					}
@@ -2886,7 +3045,8 @@
 					var targetPath = new URL(a.href).pathname.replace(/\/+$/, '');
 					var curPath = location.pathname.replace(/\/+$/, '');
 					var isHomeRoot = /\/dashboard$/.test(targetPath) && (curPath === '' || /\/cgi-bin\/luci(\/admin)?$/.test(curPath));
-					if (targetPath === curPath || isHomeRoot) {
+					var isSubPath = targetPath && curPath.indexOf(targetPath + '/') === 0;
+					if (targetPath === curPath || isHomeRoot || isSubPath) {
 						li.classList.add('mf-current');
 						a.setAttribute('aria-current', 'page');
 					}
@@ -3043,6 +3203,26 @@
 			var open = nav.classList.toggle('mf-mobile-open');
 			mobile.setAttribute('aria-expanded', String(open));
 		};
+	}
+
+	var sidebarHeader = document.querySelector('body > header');
+	if (sidebarHeader) {
+		var saveSidebarScroll = function() {
+			try {
+				if (window.innerWidth > 800)
+					sessionStorage.setItem('mf-sidebar-scroll', String(Math.round(sidebarHeader.scrollTop)));
+			} catch (e) {}
+		};
+		var scrollTimer = null;
+		sidebarHeader.addEventListener('scroll', function() {
+			if (scrollTimer)
+				return;
+			scrollTimer = setTimeout(function() {
+				scrollTimer = null;
+				saveSidebarScroll();
+			}, 120);
+		}, { passive: true });
+		window.addEventListener('pagehide', saveSidebarScroll);
 	}
 
 	decorate();

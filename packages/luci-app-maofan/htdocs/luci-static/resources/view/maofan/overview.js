@@ -46,6 +46,22 @@ var settingsSave = rpc.declare({
 	expect: {}
 });
 
+var networkGet = rpc.declare({
+	object: 'maofan',
+	method: 'network_get',
+	params: ['key'],
+	expect: {},
+	raise: true
+});
+
+var networkSave = rpc.declare({
+	object: 'maofan',
+	method: 'network_save',
+	params: ['key', 'value', 'previous'],
+	expect: {},
+	raise: true
+});
+
 var nat = rpc.declare({
 	object: 'maofan',
 	method: 'nat_start',
@@ -136,6 +152,8 @@ return view.extend({
 					opts.update_check !== false
 				);
 			},
+			networkGet: networkGet,
+			networkSave: networkSave,
 			dhcpUrl: resolveMenuUrl(menuTree, ['admin/network/dhcp'], 'admin/network/dhcp'),
 			deviceGatewayUrl: resolveMenuUrl(menuTree, ['admin/network/device-gateway'], 'admin/network/device-gateway'),
 			urls: {

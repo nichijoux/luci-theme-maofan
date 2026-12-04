@@ -71,6 +71,8 @@
 		var s = String(text || '').trim();
 		if (!s)
 			return null;
+		// Strip secondary unit in parentheses, e.g. "75.00 kbit/s (9.38 kB/s)"
+		s = s.replace(/\s*\([^)]*\)\s*$/, '').trim();
 		var m = s.match(/^([+-]?\d+(?:\.\d+)?)\s*(.*)$/);
 		if (!m)
 			return null;
@@ -79,8 +81,8 @@
 			return null;
 		var unit = (m[2] || '').trim();
 
-		// Bitrate units (bit/s, kbit/s, Mbit/s, Gbit/s)
-		var bitMatch = unit.match(/^([kMGT]?)(?:bit|b)\/s$/i);
+		// Bitrate units (bit/s, kbit/s, Mbit/s, Gbit/s, bps, Kbps, Mbps, Gbps)
+		var bitMatch = unit.match(/^([kMGT]?)(?:bit\/s|b\/s|bps)$/i);
 		if (bitMatch && !/^B\/s$/.test(unit)) {
 			var bp = bitMatch[1].toLowerCase();
 			var bMul = bp === 'k' ? 1e3 : (bp === 'm' ? 1e6 : (bp === 'g' ? 1e9 : (bp === 't' ? 1e12 : 1)));
@@ -436,16 +438,15 @@
 		var statsTable = findSiblingStatsTable(box);
 		var scaleNote = findScaleNote(box);
 
-		// Restyle container into sleek MaoFan card while keeping LuCI's SVG live for exact offsetWidth/Height math
-		box.classList.add('mf-rt-card');
+		// Keep ALL LuCI DOM invariants 100% intact:
+		// - box stays unmoved (tab.firstElementChild / nextElementSibling untouched)
+		// - svg stays in-place as box.firstChild & box.firstElementChild (svg.parentNode === box)
+		// - overlay (header + Chart.js canvas) is appended AFTER svg inside box
+		box.classList.add('mf-rt-stage-box');
+		svg.classList.add('mf-rt-svg-live');
 
-		// Wrap SVG in hidden measurement layer matching canvas area
-		var stage = document.createElement('div');
-		stage.className = 'mf-rt-stage';
-
-		var svgLayer = document.createElement('div');
-		svgLayer.className = 'mf-rt-svg-source';
-		svgLayer.setAttribute('aria-hidden', 'true');
+		var overlay = document.createElement('div');
+		overlay.className = 'mf-rt-overlay';
 
 		var canvasWrap = document.createElement('div');
 		canvasWrap.className = 'mf-rt-canvas-wrap';
@@ -472,12 +473,9 @@
 		if (scaleNote && scaleNote.wrap)
 			scaleNote.wrap.classList.add('mf-rt-scale-hidden');
 
-		// Move SVG into svgLayer without removing it from layout measurements
-		box.insertBefore(head, svg);
-		box.insertBefore(stage, svg);
-		svgLayer.appendChild(svg);
-		stage.appendChild(svgLayer);
-		stage.appendChild(canvasWrap);
+		overlay.appendChild(head);
+		overlay.appendChild(canvasWrap);
+		box.appendChild(overlay);
 
 		var dark = isDark();
 		var labelMap = extractLabelsAndStyleTable(statsTable, seriesIds, dark);
@@ -541,7 +539,7 @@
 			options: {
 				responsive: true,
 				maintainAspectRatio: false,
-				animation: { duration: 260, easing: 'easeOutQuart' },
+				animation: false,
 				interaction: { mode: 'index', intersect: false },
 				layout: { padding: { top: 6, right: 6, bottom: 0, left: 0 } },
 				plugins: {
@@ -653,12 +651,46 @@
 
 		var hasFirstRender = false;
 		var pendingFrame = null;
+		var lastSvgSig = '';
+
+		function getSvgSignature() {
+			var parts = [];
+			for (var i = 0; i < polylines.length; i++)
+				parts.push(polylines[i].getAttribute('points') || '');
+			var l75 = svg.querySelector('#label_75');
+			var l50 = svg.querySelector('#label_50');
+			var l25 = svg.querySelector('#label_25');
+			parts.push(l75 ? l75.textContent : '');
+			parts.push(l50 ? l50.textContent : '');
+			parts.push(l25 ? l25.textContent : '');
+			if (scaleNote && scaleNote.el)
+				parts.push(scaleNote.el.textContent || '');
+			return parts.join('|');
+		}
+
+		function detectBaselineHeight(fallbackH) {
+			for (var i = 0; i < polylines.length; i++) {
+				var s = (polylines[i].getAttribute('points') || '').trim();
+				if (!s)
+					continue;
+				var first = s.split(/\s+/, 1)[0];
+				var parts = first ? first.split(',') : [];
+				if (parts.length >= 2) {
+					var x0 = parseFloat(parts[0]);
+					var y0 = parseFloat(parts[1]);
+					if (x0 === 0 && Number.isFinite(y0) && y0 >= 100 && y0 <= 1000)
+						return y0;
+				}
+			}
+			return fallbackH;
+		}
 
 		function syncFromSvg() {
 			pendingFrame = null;
 			var rect = svg.getBoundingClientRect();
-			var svgW = Math.max(100, (svg.clientWidth || rect.width || stage.clientWidth || 600) - 2);
-			var svgH = Math.max(100, (svg.clientHeight || rect.height || stage.clientHeight || 300) - 2);
+			var svgW = Math.max(100, (box.offsetWidth || rect.width || svg.clientWidth || 600) - 2);
+			var svgH = detectBaselineHeight(298);
+			lastSvgSig = getSvgSignature();
 
 			var captionTxt = scaleNote ? scaleNote.el.textContent.trim() : '';
 			if (captionTxt)
@@ -719,7 +751,7 @@
 				chart.data.datasets[idx].pointRadius = mapped.length <= 2 ? 3 : 0;
 			});
 
-			chart.update(hasFirstRender ? 'none' : undefined);
+			chart.update('none');
 			if (hasPoints)
 				hasFirstRender = true;
 		}
@@ -727,17 +759,30 @@
 		function scheduleSync() {
 			if (pendingFrame)
 				return;
-			pendingFrame = requestAnimationFrame(syncFromSvg);
+			pendingFrame = setTimeout(syncFromSvg, 16);
 		}
 
 		var svgObserver = new MutationObserver(scheduleSync);
 		svgObserver.observe(svg, {
 			attributes: true,
-			attributeFilter: ['points'],
+			attributeFilter: ['points', 'd'],
 			childList: true,
 			characterData: true,
 			subtree: true
 		});
+
+		// Lightweight fallback poll in case any browser/LuCI update bypasses MutationObserver
+		var fallbackTimer = setInterval(function() {
+			if (!document.body.contains(svg)) {
+				clearInterval(fallbackTimer);
+				return;
+			}
+			if (box.offsetWidth <= 0)
+				return;
+			var sig = getSvgSignature();
+			if (sig !== lastSvgSig)
+				scheduleSync();
+		}, 1500);
 
 		if (scaleNote && scaleNote.el) {
 			new MutationObserver(scheduleSync).observe(scaleNote.el, {
@@ -780,11 +825,11 @@
 		// Re-resize cleanly when hidden cbi-tabmenu tab becomes visible
 		if (typeof ResizeObserver === 'function') {
 			new ResizeObserver(function() {
-				if (stage.offsetWidth > 0) {
+				if (box.offsetWidth > 0) {
 					chart.resize();
 					scheduleSync();
 				}
-			}).observe(stage);
+			}).observe(box);
 		}
 
 		instances.push({

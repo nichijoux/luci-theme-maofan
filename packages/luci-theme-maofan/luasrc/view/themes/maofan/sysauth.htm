@@ -23,7 +23,11 @@
 	if type(custom_brand) == "string" and util.trim(custom_brand) ~= "" then
 		brand_title = util.striptags(util.trim(custom_brand))
 	else
-		brand_title = util.striptags(ver.distname or "ImmortalWrt")
+		local fallback_brand = util.trim(util.striptags(ver.distname or ""))
+		if fallback_brand == "" then
+			fallback_brand = util.trim(util.striptags(boardinfo.hostname or ""))
+		end
+		brand_title = (fallback_brand ~= "") and fallback_brand or "ImmortalWrt"
 	end
 
 	-- Three-layer wallpaper pool:
@@ -125,7 +129,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="<%=media%>/login.css?v=1.2.5">
+		<link rel="stylesheet" href="<%=media%>/login.css?v=1.3.0-5">
 	</head>
 	<body class="mf-login-body" data-gradient="0">
 		<div class="mf-login-bg" aria-hidden="true">

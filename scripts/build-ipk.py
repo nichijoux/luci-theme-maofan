@@ -9,7 +9,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist'
 OUT.mkdir(exist_ok=True)
-VERSION = '1.2.5-r1'
+VERSION = '1.3.0-r1'
 BUILD_MTIME = int(time.time())
 
 DEPS = {
@@ -108,9 +108,19 @@ for pkg, deps in DEPS.items():
 	post = '#!/bin/sh\n[ -n "${IPKG_INSTROOT:-}" ] && exit 0\n'
 	if pkg == 'luci-theme-maofan':
 		post += '/etc/uci-defaults/30-luci-theme-maofan\n'
-	post += 'rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache\n'
-	post += '/etc/init.d/rpcd reload >/dev/null 2>&1 || true\n'
-	if pkg == 'maofan-data':
+		post += 'rm -rf /tmp/luci-modulecache\n'
+	elif pkg == 'luci-app-maofan':
+		post += 'rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache\n'
+	elif pkg == 'maofan-data':
+		post += (
+			'if command -v ubus >/dev/null 2>&1; then\n'
+			'  if ! ubus -v list maofan 2>/dev/null | grep -q \'"network_save"\'; then\n'
+			'    /etc/init.d/rpcd reload >/dev/null 2>&1 || true\n'
+			'  fi\n'
+			'else\n'
+			'  /etc/init.d/rpcd reload >/dev/null 2>&1 || true\n'
+			'fi\n'
+		)
 		post += '/etc/init.d/maofan-collector enable >/dev/null 2>&1 || true\n'
 		post += '/etc/init.d/maofan-collector restart >/dev/null 2>&1 || true\n'
 	post += 'exit 0\n'

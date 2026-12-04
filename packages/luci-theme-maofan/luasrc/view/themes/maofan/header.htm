@@ -33,7 +33,11 @@
 		if type(custom_brand) == "string" and util.trim(custom_brand) ~= "" then
 			brand_title = util.striptags(util.trim(custom_brand))
 		else
-			brand_title = util.striptags(ver.distname or "ImmortalWrt")
+			local fallback_brand = util.trim(util.striptags(ver.distname or ""))
+			if fallback_brand == "" then
+				fallback_brand = util.trim(util.striptags(boardinfo.hostname or ""))
+			end
+			brand_title = (fallback_brand ~= "") and fallback_brand or "ImmortalWrt"
 		end
 
 		local wp_mode = (uci:get("maofan", "main", "wallpaper_mode") or "bing"):gsub("^%s+", ""):gsub("%s+$", ""):lower()
@@ -105,7 +109,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="<%=media%>/login.css?v=1.2.5">
+		<link rel="stylesheet" href="<%=media%>/login.css?v=1.3.0-5">
 	</head>
 	<body class="mf-login-body" data-gradient="0">
 		<div class="mf-login-bg" aria-hidden="true">
@@ -347,13 +351,17 @@
 	if type(custom_brand) == "string" and util.trim(custom_brand) ~= "" then
 		brand_title = util.striptags(util.trim(custom_brand))
 	else
-		brand_title = util.striptags(ver.distname or "ImmortalWrt")
+		local fallback_brand = util.trim(util.striptags(ver.distname or ""))
+		if fallback_brand == "" then
+			fallback_brand = util.trim(util.striptags(boardinfo.hostname or ""))
+		end
+		brand_title = (fallback_brand ~= "") and fallback_brand or "ImmortalWrt"
 	end
 
 	local raw_nav = (uci:get("maofan", "main", "nav_layout") or "side"):gsub("^%s+", ""):gsub("%s+$", ""):lower()
 	local nav_layout = (raw_nav == "top") and "top" or "side"
 
-	local menu = disp.menu_json(disp.context.authacl)
+	local menu = disp.menu_json(disp.context.authacl) or {}
 	local admin = menu.children and menu.children.admin
 	local dashboard = admin and admin.children and admin.children.dashboard
 	local has_dashboard = dashboard and dashboard.satisfied and dashboard.action
@@ -362,6 +370,104 @@
 	local page_title = util.striptags((boardinfo.hostname or "?") .. (node and node.title and (" - " .. translate(node.title)) or ""))
 	local body_node_class = pcdata(util.striptags(node and node.title and translate(node.title) or ""))
 	local data_page = pcdata(table.concat(request, "-"))
+
+	-- Server-side render main navigation so the sidebar is complete before first paint
+	-- and stays visually continuous across page navigations / View Transitions.
+	local mf_nav_icons = {
+		home     = "M3 10l9-7 9 7M5 9v12h14V9M9 21v-7h6v7",
+		status   = "M3 12h4l3-7 4 14 3-7h4",
+		system   = "M5 4h14v5H5zM5 15h14v5H5zM8 6.5h.1M8 17.5h.1",
+		services = "M12 3l3 5 6 1-4 5 1 7-6-3-6 3 1-7-4-5 6-1z",
+		network  = "M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3",
+		nas      = "M4 3h16v18H4zM4 9h16M4 15h16M8 6h.1M8 12h.1M8 18h.1",
+		vpn      = "M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM9 12l2 2 4-4",
+		store    = "M3 8h18l-2 5H5zM5 13v8h14v-8M7 3h10l4 5",
+		logout   = "M9 4H4v16h5M10 12h11M17 8l4 4-4 4",
+		generic  = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"
+	}
+	local mf_label_icons = {
+		["总览"] = "home", ["主页"] = "home", ["状态"] = "status", ["系统"] = "system",
+		["服务"] = "services", ["网络"] = "network", ["NAS"] = "nas", ["VPN"] = "vpn",
+		["iStore"] = "store", ["退出"] = "logout"
+	}
+	local function mf_icon_key(name, label, href)
+		if mf_label_icons[label] then return mf_label_icons[label] end
+		if name == "logout" or (href and href:find("logout", 1, true)) then return "logout" end
+		if name == "dashboard" or (href and (href:find("maofan", 1, true) or href:find("dashboard", 1, true))) then return "home" end
+		for _, k in ipairs({"status", "system", "services", "network", "nas", "vpn", "store"}) do
+			if name == k or (href and href:find("/" .. k, 1, true)) then return k end
+		end
+		return "generic"
+	end
+	local function mf_menu_children(parent, is_top)
+		local list = {}
+		if type(parent) ~= "table" or type(parent.children) ~= "table" then return list end
+		for k, v in pairs(parent.children) do
+			if type(v) == "table" and v.satisfied and type(v.title) == "string" then
+				list[#list + 1] = { name = k, node = v }
+			end
+		end
+		table.sort(list, function(a, b)
+			local wA, wB
+			if is_top then
+				wA = (a.name == "dashboard") and -1 or (type(a.node.order) == "number" and a.node.order or 1000)
+				wB = (b.name == "dashboard") and -1 or (type(b.node.order) == "number" and b.node.order or 1000)
+			else
+				wA = (type(a.node.order) == "number" and a.node.order ~= 0) and a.node.order or 1000
+				wB = (type(b.node.order) == "number" and b.node.order ~= 0) and b.node.order or 1000
+			end
+			if wA ~= wB then return wA < wB end
+			return a.name < b.name
+		end)
+		return list
+	end
+	local ssr_mode_name = request[1]
+	local ssr_mode_node = (ssr_mode_name and menu and menu.children) and menu.children[ssr_mode_name] or nil
+	if not ssr_mode_node then
+		local modes = mf_menu_children(menu, false)
+		if #modes > 0 then
+			ssr_mode_name = modes[1].name
+			ssr_mode_node = modes[1].node
+		end
+	end
+	local ssr_nav_items = {}
+	if disp.context.authsession and ssr_mode_node and ssr_mode_name then
+		local top_list = mf_menu_children(ssr_mode_node, true)
+		local cur_l1 = request[2]
+		local cur_l2 = request[3]
+		for idx, entry in ipairs(top_list) do
+			local sub_list = mf_menu_children(entry.node, false)
+			local label = util.trim((translate(entry.node.title) or entry.node.title):gsub("&darr;", ""):gsub("↓", ""))
+			local href = (#sub_list > 0) and "#" or disp.build_url(ssr_mode_name, entry.name)
+			local icon_path = mf_nav_icons[mf_icon_key(entry.name, label, href)] or mf_nav_icons.generic
+			local subs = {}
+			local is_cur_branch = false
+			for _, sub in ipairs(sub_list) do
+				local sub_label = util.trim((translate(sub.node.title) or sub.node.title):gsub("&darr;", ""):gsub("↓", ""))
+				local sub_href = disp.build_url(ssr_mode_name, entry.name, sub.name)
+				local sub_cur = (cur_l1 == entry.name and cur_l2 == sub.name)
+				if sub_cur then is_cur_branch = true end
+				subs[#subs + 1] = { label = sub_label, href = sub_href, current = sub_cur }
+			end
+			if #subs > 0 and not is_cur_branch and cur_l1 == entry.name then
+				is_cur_branch = true
+			end
+			local is_cur_leaf = (#subs == 0) and (
+				cur_l1 == entry.name or
+				(entry.name == "dashboard" and (cur_l1 == nil or cur_l1 == ""))
+			)
+			ssr_nav_items[#ssr_nav_items + 1] = {
+				id = "mf-submenu-" .. tostring(idx - 1),
+				label = label,
+				href = href,
+				icon = icon_path,
+				subs = subs,
+				current = is_cur_leaf,
+				current_branch = is_cur_branch,
+				open = is_cur_branch and (nav_layout ~= "top")
+			}
+		end
+	end
 
 	local no_passwd = false
 	if disp.context.authuser == "root" then
@@ -378,7 +484,7 @@
 	<head>
 		<meta charset="utf-8">
 		<title><%=page_title%> - LuCI</title>
-		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 		<script>
 			(function() {
 				try {
@@ -390,7 +496,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.2.5">
+		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.3.0-5">
 		<link rel="icon" href="<%=media%>/cat-logo.svg" type="image/svg+xml">
 		<% if node and node.css then %>
 		<link rel="stylesheet" href="<%=resource%>/<%=node.css%>">
@@ -414,7 +520,30 @@
 				</span>
 			</a>
 			<button type="button" id="mf-menu-toggle" class="btn" aria-controls="topmenu" aria-expanded="false">菜单</button>
+			<% if #ssr_nav_items > 0 then %>
+			<ul class="nav" id="topmenu" data-mf-ssr="1">
+				<% for _, item in ipairs(ssr_nav_items) do
+					local has_sub = #item.subs > 0
+					local li_cls = has_sub and "dropdown mf-branch" or ""
+					if item.current then li_cls = (li_cls ~= "" and (li_cls .. " ") or "") .. "mf-current" end
+					if item.current_branch then li_cls = (li_cls ~= "" and (li_cls .. " ") or "") .. "mf-current-branch" end
+					if item.open then li_cls = (li_cls ~= "" and (li_cls .. " ") or "") .. "mf-open" end
+				%>
+				<li data-mf-ssr-item="1"<%= li_cls ~= "" and (' class="' .. li_cls .. '"') or "" %>>
+					<a<%= has_sub and ' class="menu"' or "" %> href="<%=pcdata(item.href)%>" data-mf-nav="1"<%= item.label ~= "" and (' title="' .. pcdata(item.label) .. '"') or "" %><%= has_sub and (' role="button" aria-controls="' .. item.id .. '" aria-expanded="' .. (item.open and "true" or "false") .. '"') or (item.current and ' aria-current="page"' or "") %>><svg viewBox="0 0 24 24" aria-hidden="true" class="mf-nav-icon"><path d="<%=item.icon%>"></path></svg><span class="mf-nav-label"><%=pcdata(item.label)%></span><% if has_sub then %><span class="mf-nav-chevron" aria-hidden="true">›</span><% end %></a>
+					<% if has_sub then %>
+					<ul class="dropdown-menu" id="<%=item.id%>">
+						<% for _, sub in ipairs(item.subs) do %>
+						<li<%= sub.current and ' class="mf-current"' or "" %>><a href="<%=pcdata(sub.href)%>" data-mf-nav="1"<%= sub.current and ' aria-current="page"' or "" %>><span class="mf-nav-label"><%=pcdata(sub.label)%></span></a></li>
+						<% end %>
+					</ul>
+					<% end %>
+				</li>
+				<% end %>
+			</ul>
+			<% else %>
 			<ul class="nav" id="topmenu" style="display:none"></ul>
+			<% end %>
 			<div id="indicators" class="pull-right"></div>
 			<div class="mf-sidebar-foot">
 				<div id="mf-theme-toggle" class="mf-mode-switch" role="group" aria-label="深浅模式切换">
@@ -437,6 +566,24 @@
 				</div>
 			</div>
 		</header>
+		<script>
+			(function() {
+				try {
+					var hdr = document.querySelector('body > header');
+					if (!hdr) return;
+					var sy = parseInt(sessionStorage.getItem('mf-sidebar-scroll') || '0', 10);
+					if (sy > 0 && window.innerWidth > 800) hdr.scrollTop = sy;
+					if (document.documentElement.getAttribute('data-nav') === 'top' && window.innerWidth <= 800) {
+						var br = hdr.querySelector('#topmenu > li.mf-current-branch');
+						if (br) {
+							br.classList.add('mf-open');
+							var a = br.querySelector('a');
+							if (a) a.setAttribute('aria-expanded', 'true');
+						}
+					}
+				} catch (e) {}
+			})();
+		</script>
 
 		<div id="maincontent" class="container">
 			<% if no_passwd then %>
