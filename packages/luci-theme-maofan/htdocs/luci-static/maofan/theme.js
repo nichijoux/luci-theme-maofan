@@ -2595,6 +2595,187 @@
 
 	initLogViewerToolbar();
 
+	/* ============================================================================
+	 * Status → Routes: neighbor states and interface pills
+	 * Page gated: no table queries or observers outside the routes page
+	 * ============================================================================ */
+	function initStatusRoutesPills() {
+		if (!document.body || document.body.getAttribute('data-page') !== 'admin-status-routes')
+			return;
+
+		var STATE_TONES = {
+			REACHABLE: 'tone-ok',
+			STALE: 'tone-warn',
+			DELAY: 'tone-warn',
+			PROBE: 'tone-warn',
+			FAILED: 'tone-danger',
+			INCOMPLETE: 'tone-danger',
+			PERMANENT: 'tone-info',
+			NOARP: 'tone-info'
+		};
+		var INTERFACE_HEADER = /接口|interface|设备|device/i;
+		var INTERFACE_NAME = /^[a-zA-Z0-9_.:-]{1,24}$/;
+
+		function rowCells(row) {
+			var cells = [];
+			for (var i = 0; i < row.children.length; i++) {
+				var cell = row.children[i];
+				if (cell.tagName === 'TD' || cell.tagName === 'TH' ||
+					(cell.classList && (cell.classList.contains('td') || cell.classList.contains('th'))))
+					cells.push(cell);
+			}
+			return cells;
+		}
+
+		function setPill(cell, text, tone) {
+			var pill = document.createElement('span');
+			pill.className = 'mf-pill is-mono ' + tone;
+			pill.textContent = text;
+			cell.textContent = '';
+			cell.appendChild(pill);
+			cell.dataset.mfRoutePill = text;
+		}
+
+		function decorateTable(table) {
+			var rows = table.querySelectorAll('.tr, tr');
+			var headerLabels = [];
+			for (var r = 0; r < rows.length; r++) {
+				var cells = rowCells(rows[r]);
+				if (!cells.length)
+					continue;
+				var isHeader = false;
+				for (var h = 0; h < cells.length; h++) {
+					if (cells[h].tagName === 'TH' || (cells[h].classList && cells[h].classList.contains('th'))) {
+						isHeader = true;
+						break;
+					}
+				}
+				if (isHeader) {
+					headerLabels = cells.map(function(cell) { return cell.textContent.trim(); });
+					continue;
+				}
+
+				for (var c = 0; c < cells.length; c++) {
+					var cell = cells[c];
+					if (cell.children.length)
+						continue;
+					var text = String(cell.textContent || '').trim();
+					if (!text)
+						continue;
+
+					var state = text.toUpperCase();
+					var tone = Object.prototype.hasOwnProperty.call(STATE_TONES, state) ? STATE_TONES[state] : '';
+					if (tone) {
+						setPill(cell, text, tone);
+						continue;
+					}
+
+					var label = cell.getAttribute('data-title') || headerLabels[c] || '';
+					if (INTERFACE_HEADER.test(label) && text !== '-' && INTERFACE_NAME.test(text))
+						setPill(cell, text, 'tone-muted');
+				}
+			}
+		}
+
+		function scan(container) {
+			if (!container || container.nodeType !== 1)
+				return;
+			if (container.matches && container.matches('.table, table.table'))
+				decorateTable(container);
+			var tables = container.querySelectorAll('.table, table.table');
+			for (var i = 0; i < tables.length; i++)
+				decorateTable(tables[i]);
+		}
+
+		observeLuciContainers(function(target) {
+			scan(target);
+			if (typeof MutationObserver !== 'function')
+				return;
+			var pending = false;
+			new MutationObserver(function() {
+				if (pending)
+					return;
+				pending = true;
+				requestAnimationFrame(function() {
+					pending = false;
+					scan(target);
+				});
+			}).observe(target, { childList: true, subtree: true });
+		});
+	}
+
+	initStatusRoutesPills();
+
+	/* ============================================================================
+	 * Status → Realtime Connections: protocol pills
+	 * Page gated: no table queries or observers outside the connections page
+	 * ============================================================================ */
+	function initRealtimeConnectionPills() {
+		if (!document.body || document.body.getAttribute('data-page') !== 'admin-status-realtime-connections')
+			return;
+
+		var PROTOCOL_TONES = {
+			TCP: 'tone-info',
+			UDP: 'tone-ok',
+			ICMP: 'tone-warn',
+			ICMPV6: 'tone-warn',
+			IPV4: 'tone-muted',
+			IPV6: 'tone-muted'
+		};
+
+		function decorateTable(table) {
+			var cells = table.querySelectorAll('.td, td');
+			for (var i = 0; i < cells.length; i++) {
+				var cell = cells[i];
+				if (cell.children.length)
+					continue;
+				var rawText = String(cell.textContent || '').trim();
+				if (!rawText)
+					continue;
+
+				var protocol = rawText.toUpperCase();
+				var tone = Object.prototype.hasOwnProperty.call(PROTOCOL_TONES, protocol) ? PROTOCOL_TONES[protocol] : '';
+				if (!tone)
+					continue;
+
+				var pill = document.createElement('span');
+				pill.className = 'mf-pill is-mono ' + tone;
+				pill.textContent = protocol;
+				cell.textContent = '';
+				cell.appendChild(pill);
+				cell.dataset.mfRealtimePill = protocol;
+			}
+		}
+
+		function scan(container) {
+			if (!container || container.nodeType !== 1)
+				return;
+			if (container.matches && container.matches('.table:not(.mf-rt-stats), #connections'))
+				decorateTable(container);
+			var tables = container.querySelectorAll('.table:not(.mf-rt-stats), #connections');
+			for (var i = 0; i < tables.length; i++)
+				decorateTable(tables[i]);
+		}
+
+		observeLuciContainers(function(target) {
+			scan(target);
+			if (typeof MutationObserver !== 'function')
+				return;
+			var pending = false;
+			new MutationObserver(function() {
+				if (pending)
+					return;
+				pending = true;
+				requestAnimationFrame(function() {
+					pending = false;
+					scan(target);
+				});
+			}).observe(target, { childList: true, subtree: true });
+		});
+	}
+
+	initRealtimeConnectionPills();
+
 	if (!nav)
 		return;
 
