@@ -1482,7 +1482,88 @@ input[type="radio"]::after {
 	padding: 6px 16px;
 }
 
+/* Modernized Legacy LuCI Vector Icons */
+img.mf-legacy-icon-hidden {
+	display: none !important;
+}
+
+.mf-luci-ico {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	vertical-align: middle;
+	line-height: 1;
+	color: var(--mf-muted);
+}
+
+.mf-luci-svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.85;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.mf-luci-ico.is-sig .mf-luci-svg {
+	width: 17px;
+	height: 14px;
+}
+
+.mf-luci-ico.is-lg .mf-luci-svg {
+	width: 20px;
+	height: 20px;
+}
+
+.mf-luci-svg.mf-luci-sig rect.is-on {
+	fill: currentColor;
+	stroke: none;
+}
+
+.mf-luci-svg.mf-luci-sig rect.is-off {
+	fill: currentColor;
+	stroke: none;
+	opacity: 0.22;
+}
+
+.mf-luci-ico.tone-ok {
+	color: var(--mf-ok-fg);
+}
+
+.mf-luci-ico.tone-warn {
+	color: var(--mf-warn-fg);
+}
+
+.mf-luci-ico.tone-danger {
+	color: var(--mf-danger-fg);
+}
+
+.mf-luci-ico.tone-info {
+	color: var(--mf-accent);
+}
+
+.mf-luci-ico.tone-muted {
+	color: var(--mf-muted);
+}
+
+.mf-luci-spin {
+	animation: mf-luci-spin 0.85s linear infinite;
+}
+
+@keyframes mf-luci-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
 /* Network Interfaces & Wireless Boxes */
+.network-status-table {
+	gap: 12px;
+}
+
 .ifacebox {
 	border: 1px solid var(--mf-border);
 	border-radius: 12px;
@@ -1495,18 +1576,37 @@ input[type="radio"]::after {
 	max-width: 240px;
 }
 
+.network-status-table .ifacebox {
+	margin: 0;
+	max-width: none;
+	border-radius: 14px;
+}
+
 .ifacebox .ifacebox-head {
-	padding: 5px 10px;
+	padding: 6px 12px;
 	font-size: 12px;
 	font-weight: 650;
+	background: var(--mf-card);
+	color: var(--mf-ink);
 	border-bottom: 1px solid var(--mf-border);
 	border-radius: 0;
 	text-shadow: none;
 }
 
+.network-status-table .ifacebox .ifacebox-head {
+	padding: 8px 14px;
+	font-size: 13px;
+	text-align: left;
+}
+
+.ifacebox .ifacebox-head.active {
+	background: var(--mf-primary);
+	color: var(--mf-primary-fg);
+}
+
 .ifacebox .ifacebox-head[style] {
 	text-shadow: none;
-	filter: saturate(0.75) brightness(1.03);
+	filter: saturate(0.72) brightness(1.03);
 }
 
 html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
@@ -1520,43 +1620,245 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 	white-space: normal;
 }
 
+.network-status-table .ifacebox-body {
+	padding: 12px 14px;
+	gap: 8px;
+}
+
+.network-status-table .ifacebox-body > * {
+	margin: 0;
+}
+
+.network-status-table .ifacebox-body > div {
+	margin: 0;
+	gap: 8px;
+}
+
 #cbi-network-interface .ifacebox-body {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 5px;
+	gap: 6px;
+	padding: 10px;
 }
 
 .ifacebadge {
 	display: inline-flex;
+	flex-direction: row;
 	align-items: center;
-	gap: 4px;
-	padding: 2px 6px;
-	border-radius: 7px;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 9px;
 	border: 1px solid var(--mf-border);
-	background: var(--mf-card);
+	background: var(--mf-card-subtle);
 	background-image: none;
 	color: var(--mf-ink);
 	text-shadow: none;
 	box-shadow: none;
-	font-size: 11px;
+	font-size: 12px;
+	font-weight: 550;
+	line-height: 1.4;
 	margin: 2px;
+	vertical-align: middle;
+	transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ifacebadge > *,
+.ifacebadge.large > * {
+	margin: 0;
+}
+
+.ifacebadge-active {
+	border-color: rgba(24, 163, 186, 0.36);
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+	font-weight: 600;
+}
+
+.ifacebadge[data-mf-disabled="true"]:not(.large) {
+	opacity: 0.72;
+	color: var(--mf-muted);
+}
+
+.ifacebadge[data-mf-badge="signal"]:not(.large) {
+	border-radius: 999px;
+	padding: 3px 10px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.ifacebadge[data-mf-badge="signal"][data-mf-tone="ok"]:not(.large) {
+	background: var(--mf-ok-bg);
+	border-color: rgba(37, 184, 101, 0.22);
+	color: var(--mf-ok-fg);
+}
+
+.ifacebadge[data-mf-badge="signal"][data-mf-tone="warn"]:not(.large) {
+	background: var(--mf-warn-bg);
+	border-color: rgba(212, 136, 6, 0.22);
+	color: var(--mf-warn-fg);
+}
+
+.ifacebadge[data-mf-badge="signal"][data-mf-tone="danger"]:not(.large) {
+	background: var(--mf-danger-bg);
+	border-color: rgba(217, 48, 54, 0.22);
+	color: var(--mf-danger-fg);
+}
+
+.ifacebadge[data-mf-badge="signal"][data-mf-tone="muted"]:not(.large) {
+	background: var(--mf-muted-bg);
+	border-color: var(--mf-border);
+	color: var(--mf-muted);
+}
+
+/* Associated Stations / Wireless inline chips (override Bootstrap vertical stacking) */
+.assoclist .ifacebadge {
+	display: inline-flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 7px;
+	padding: 5px 11px;
+	border-radius: 10px;
+	white-space: nowrap;
+	text-align: left;
+	max-width: 100%;
+}
+
+.assoclist .ifacebadge[data-mf-badge="signal"] {
+	border-radius: 999px;
+	padding: 4px 11px;
+	gap: 6px;
+}
+
+.assoclist .ifacebadge > img,
+.assoclist .ifacebadge > .mf-luci-ico {
+	margin: 0;
+}
+
+.assoclist .ifacebadge br {
+	display: none;
+}
+
+/* Large status & wireless detail cards inside ifacebox / status overview */
+.ifacebadge.large,
+.network-status-table .ifacebox-body .ifacebadge {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 12px;
+	border-radius: 11px;
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	color: var(--mf-ink);
+	font-size: 12.5px;
+	font-weight: 450;
+	line-height: 1.5;
+	margin: 0;
+	text-align: left;
+	white-space: normal;
+}
+
+.ifacebadge.large > .mf-luci-ico,
+.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico {
+	width: 34px;
+	height: 34px;
+	border-radius: 9px;
+	background: var(--mf-card-subtle);
+	border: 1px solid var(--mf-border);
+}
+
+.ifacebadge.large > .mf-luci-ico .mf-luci-svg,
+.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico .mf-luci-svg {
+	width: 18px;
+	height: 18px;
+}
+
+.ifacebadge.large > .mf-luci-ico.is-sig .mf-luci-svg,
+.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.is-sig .mf-luci-svg {
+	width: 19px;
+	height: 15px;
+}
+
+.ifacebadge.large > .mf-luci-ico.tone-ok,
+.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.tone-ok {
+	background: var(--mf-ok-bg);
+	border-color: rgba(37, 184, 101, 0.22);
+}
+
+.ifacebadge.large > .mf-luci-ico.tone-warn,
+.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.tone-warn {
+	background: var(--mf-warn-bg);
+	border-color: rgba(212, 136, 6, 0.22);
+}
+
+.ifacebadge.large > .mf-luci-ico.tone-danger,
+.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.tone-danger {
+	background: var(--mf-danger-bg);
+	border-color: rgba(217, 48, 54, 0.22);
+}
+
+.ifacebadge.large > .mf-luci-ico.tone-info,
+.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.tone-info {
+	background: var(--mf-info-bg);
+	border-color: rgba(24, 163, 186, 0.22);
 }
 
 .ifacebadge img,
 .ifacebox-body img {
-	width: 22px;
-	height: 22px;
+	width: 20px;
+	height: 20px;
 	object-fit: contain;
 	vertical-align: middle;
 }
 
 .zonebadge {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
 	border-radius: 8px;
 	padding: 3px 9px;
 	font-size: 12px;
 	font-weight: 600;
+	text-shadow: none;
 	border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.zonebadge > .ifacebadge {
+	padding: 2px 7px;
+	font-size: 11px;
+	border-radius: 6px;
+	margin: 0;
+}
+
+.zonebadge-empty {
+	border: 1px dashed var(--border-color-high);
+	color: var(--mf-muted);
+	background: transparent;
+}
+
+.cbi-tooltip {
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	border: 1px solid var(--mf-border);
+	border-radius: 9px;
+	padding: 5px 9px;
+	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+	font-size: 12px;
+}
+
+div.cbi-value var,
+.td.cbi-value-field var {
+	color: var(--mf-accent);
+	font-style: normal;
+	font-weight: 600;
+}
+
+.spinning::before,
+html[data-darkmode="true"] .spinning::before {
+	background: var(--mf-accent);
 }
 
 /* Alerts, Modals & Progress Bars */
@@ -1620,11 +1922,22 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 }
 
 .cbi-progressbar {
-	height: 18px;
+	height: 10px;
+	margin: 22px 0 4px;
 	border-radius: 999px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
-	overflow: hidden;
+	overflow: visible;
+}
+
+.cbi-progressbar::before {
+	top: -21px;
+	left: 0;
+	max-width: 100%;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.4;
+	color: var(--mf-muted);
 }
 
 .cbi-progressbar > div {
@@ -1827,6 +2140,9 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 		max-width: calc(100vw - 20px);
 		padding: 14px 16px;
 		border-radius: 14px;
+	}
+	.assoclist .ifacebadge {
+		white-space: normal;
 	}
 }
 
