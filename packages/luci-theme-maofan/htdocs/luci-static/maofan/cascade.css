@@ -4080,3 +4080,382 @@ html.mf-page-entering #maincontent,
 		animation: none !important;
 	}
 }
+
+/* ============================================================================
+ * MaoFan package manager (OpenWrt 21.02 opkg.js)
+ * Keep these page-specific overrides stronger than the later-loaded opkg.css.
+ * ============================================================================ */
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) {
+	box-sizing: border-box;
+	width: 100%;
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	border-radius: 16px;
+	padding: 16px 20px;
+	margin: 0 0 14px;
+	box-shadow: var(--mf-shadow);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 14px 20px;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) > div {
+	box-sizing: border-box;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) label {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--mf-muted);
+	margin: 0 0 6px;
+	display: block;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group {
+	display: inline-flex;
+	flex-direction: row;
+	align-items: stretch;
+	gap: 0;
+	max-width: 100%;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group > :is(input, select, .cbi-select, .mf-select, .cbi-dropdown):first-child {
+	border-radius: 9px 0 0 9px;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group > :is(button, .btn, .cbi-button):last-child {
+	margin-left: -1px;
+	border-radius: 0 9px 9px 0;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group > :only-child {
+	margin-left: 0;
+	border-radius: 9px;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) :is(.actions, .action-group, .btn-group, [data-name="actions"]),
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) > div:has(> .cbi-button, > .btn, > button),
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) > div > span:not(.control-group):has(button, .btn, .cbi-button),
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) > div > div:not(.control-group):not(.cbi-progressbar):has(button, .btn, .cbi-button) {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) :is(.actions, .action-group, .btn-group, [data-name="actions"]) label {
+	flex: 0 0 100%;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) > div:has(.cbi-progressbar) {
+	flex: 1 1 100%;
+	width: 100%;
+	min-width: 240px;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .cbi-progressbar {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	margin: 22px 0 4px;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent ul.cbi-tabmenu.mode {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin: 0 0 12px;
+	padding: 4px;
+	list-style: none;
+	background: var(--mf-card);
+	background-image: none;
+	border: 1px solid var(--mf-border);
+	border-radius: 12px;
+	box-shadow: var(--mf-shadow);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent ul.cbi-tabmenu.mode > li {
+	height: auto;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	background-image: none;
+	color: var(--mf-muted);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent ul.cbi-tabmenu.mode > li:not(.cbi-tab):hover {
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent ul.cbi-tabmenu.mode > li.cbi-tab {
+	background: var(--mf-primary);
+	color: var(--mf-primary-fg);
+	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent ul.cbi-tabmenu.mode > li > a {
+	display: inline-flex;
+	align-items: center;
+	padding: 6px 14px;
+	border-radius: 8px;
+	color: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
+	text-decoration: none;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:has(> .pager) {
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0 0 12px;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:has(> .pager) > .pager {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	background: transparent;
+	border: 0;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .pager :is(.prev, .next) {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 34px;
+	min-height: 34px;
+	height: 34px;
+	padding: 0 9px;
+	border: 1px solid var(--mf-border);
+	border-radius: 9px;
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	text-align: center;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .pager .text {
+	padding: 0 12px;
+	color: var(--mf-muted);
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	padding: 14px 16px;
+	margin: 0 0 14px;
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	border-radius: 16px;
+	box-shadow: var(--mf-shadow);
+	border-collapse: separate;
+	border-spacing: 0;
+	color: var(--mf-ink);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .cbi-section #packages {
+	padding: 0;
+	margin: 0;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(th, .th),
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td) {
+	box-sizing: border-box;
+	border-color: var(--mf-border);
+	color: var(--mf-ink);
+	vertical-align: top;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(th, .th) {
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td):first-child {
+	color: var(--mf-ink);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td):nth-child(2) {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	color: var(--mf-muted);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(th, .th):nth-child(3),
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td):nth-child(3) {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: var(--mf-muted);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td):nth-child(4) {
+	max-width: 520px;
+	color: var(--mf-muted);
+	line-height: 1.55;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td).cbi-section-actions,
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td):last-child {
+	white-space: nowrap;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(.cbi-section-actions, td:last-child, .td:last-child) :is(.cbi-button, .btn, button) {
+	box-sizing: border-box;
+	min-height: 30px;
+	padding: 4px 12px;
+	border-radius: 8px;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(.cbi-button-action, .cbi-button-positive) {
+	background: var(--mf-info-bg);
+	background-image: none;
+	border-color: rgba(24, 163, 186, 0.28) !important;
+	color: var(--mf-info-fg);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(.cbi-button-action, .cbi-button-positive):hover {
+	background: var(--mf-accent);
+	border-color: transparent !important;
+	color: #ffffff;
+	box-shadow: 0 2px 8px rgba(24, 163, 186, 0.24);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(.cbi-button-negative, .cbi-button-remove) {
+	background: var(--mf-danger-bg);
+	background-image: none;
+	border-color: rgba(217, 48, 54, 0.24) !important;
+	color: var(--mf-danger-fg);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(.cbi-button-negative, .cbi-button-remove):hover {
+	background: var(--mf-danger);
+	border-color: transparent !important;
+	color: #ffffff;
+	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #modal_overlay .modal :is(pre.stdout, pre.stderr, pre, textarea) {
+	box-sizing: border-box;
+	max-width: 100%;
+	max-height: 55vh;
+	margin: 10px 0;
+	padding: 12px 14px;
+	overflow: auto;
+	border: 1px solid var(--mf-border);
+	border-radius: 12px;
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	line-height: 1.6;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #modal_overlay .modal pre.stderr {
+	background: var(--mf-danger-bg);
+	border-color: rgba(217, 48, 54, 0.28);
+	color: var(--mf-danger-fg);
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #modal_overlay .modal textarea {
+	width: 100%;
+	min-height: 180px;
+	resize: vertical;
+}
+
+:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #modal_overlay .modal :is(.right, .button-row) {
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px solid var(--mf-border);
+}
+
+@media (max-width: 800px) {
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) {
+		align-items: stretch;
+		gap: 12px;
+		padding: 14px;
+	}
+
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) > div {
+		flex: 1 1 100%;
+		width: 100%;
+		min-width: 0;
+	}
+
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group,
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group > select {
+		width: 100%;
+		min-width: 0;
+	}
+
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group > input {
+		flex: 1 1 auto;
+		width: auto;
+	}
+
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) > div:has(.cbi-progressbar) {
+		min-width: 0;
+	}
+
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages {
+		padding: 10px;
+		overflow: hidden;
+	}
+
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td):first-child {
+		white-space: normal;
+		text-align: left;
+		overflow-wrap: anywhere;
+		word-break: break-word;
+	}
+
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td):nth-child(3) {
+		text-align: left;
+	}
+
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent #packages :is(td, .td):nth-child(4) {
+		max-width: none;
+	}
+}
+
+@media (max-width: 640px) {
+	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group > input {
+		width: auto;
+	}
+}
