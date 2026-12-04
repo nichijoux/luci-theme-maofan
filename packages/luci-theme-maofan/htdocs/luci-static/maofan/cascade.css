@@ -5873,3 +5873,197 @@ body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section)) :is(button, 
 	font-size: 13.5px;
 	font-weight: 600;
 }
+
+/* ============================================================================
+ * Network → Static routes and diagnostics (N5)
+ * ============================================================================ */
+body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) .td:is([data-name="target"], [data-name="netmask"], [data-name="gateway"], [data-name="metric"], [data-name="mtu"]) input[type="text"] {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 801px) {
+	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) :is(.td, .th) {
+		padding: 9px 7px;
+	}
+
+	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) input[type="text"] {
+		height: 30px;
+		min-height: 30px;
+		padding: 4px 8px;
+		font-size: 12px;
+		border-radius: 8px;
+	}
+
+	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) .mf-select.mf-select-cbi {
+		min-width: 86px;
+	}
+
+	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) .mf-select-trigger {
+		height: 30px;
+		min-height: 30px;
+		font-size: 12px;
+		border-radius: 8px;
+	}
+
+	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) .td:is([data-name="metric"], [data-name="mtu"]) input[type="text"] {
+		max-width: 78px;
+		text-align: center;
+	}
+}
+
+@media (min-width: 801px) and (max-width: 1280px) {
+	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6, .cbi-section-node) {
+		overflow-x: auto;
+	}
+}
+
+body[data-page="admin-network-diagnostics"] .cbi-section :is(div[style*="width:30%"], div[style*="width: 30%"], div.left, .table .td) {
+	box-sizing: border-box;
+	min-width: 0;
+	padding: 12px;
+	vertical-align: top;
+}
+
+body[data-page="admin-network-diagnostics"] .cbi-section .control-group {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: stretch;
+	width: 100%;
+	margin-top: 8px;
+}
+
+body[data-page="admin-network-diagnostics"] .cbi-section :is(input[type="text"], select, .mf-select-trigger, button, .btn, .cbi-button) {
+	box-sizing: border-box;
+	height: 34px;
+	min-height: 34px;
+	max-width: 100%;
+}
+
+body[data-page="admin-network-diagnostics"] .cbi-section input[type="text"] {
+	flex: 1 1 auto;
+	width: 100%;
+	min-width: 0;
+	padding: 6px 10px;
+}
+
+body[data-page="admin-network-diagnostics"] .cbi-section .control-group > :is(select, .mf-select) {
+	flex: 0 1 92px;
+	min-width: 78px;
+	max-width: 120px;
+}
+
+body[data-page="admin-network-diagnostics"] :is(pre, textarea, .command-output) {
+	width: 100%;
+	box-sizing: border-box;
+	margin-top: 14px;
+	padding: 14px 16px;
+	min-height: 220px;
+	max-height: 62vh;
+	overflow: auto;
+	border-radius: 12px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	line-height: 1.65;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) [data-mf-table="cards"] :is(input, .mf-select),
+	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6)[data-mf-table="cards"] :is(input, .mf-select) {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		max-width: none;
+		text-align: left;
+	}
+
+	body[data-page="admin-network-routes"] [data-mf-table="cards"] :is(td, .td)[data-title]::before {
+		font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+	}
+
+	body[data-page="admin-network-diagnostics"] .cbi-section :is(div[style*="width:30%"], div[style*="width: 30%"], div.left, .table .td) {
+		display: block;
+		width: 100% !important;
+		float: none !important;
+		margin: 0 0 12px !important;
+		max-width: 100%;
+	}
+
+	body[data-page="admin-network-diagnostics"] .cbi-section :is(.table, .table .tr) {
+		display: block;
+		width: 100%;
+		min-width: 0;
+		max-width: 100%;
+	}
+}
+
+/* ============================================================================
+ * Network → Firewall modal forms and custom rules (N6)
+ * ============================================================================ */
+body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal ul.cbi-tabmenu {
+	margin-bottom: 14px;
+}
+
+body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-value {
+	padding: 10px 0;
+}
+
+body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-value-field {
+	min-width: 0;
+	max-width: 100%;
+}
+
+body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-value-field :is(input, select, .mf-select, .cbi-dropdown, .cbi-dynlist) {
+	box-sizing: border-box;
+	max-width: 100%;
+}
+
+body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-dynlist {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-dropdown li {
+	align-items: center;
+	gap: 6px;
+}
+
+body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-dropdown .zonebadge {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 3px 4px;
+	vertical-align: middle;
+	border-radius: 999px;
+}
+
+body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal > :is(.right, .button-row) {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 8px;
+	margin-top: 14px;
+	padding-top: 14px;
+	border-top: 1px solid var(--mf-border);
+}
+
+body[data-page="admin-network-firewall-custom"] :is(#cbi-firewall-custom textarea, textarea) {
+	width: 100%;
+	box-sizing: border-box;
+	min-height: 360px;
+	padding: 14px 16px;
+	border-radius: 12px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12.5px;
+	line-height: 1.65;
+}
