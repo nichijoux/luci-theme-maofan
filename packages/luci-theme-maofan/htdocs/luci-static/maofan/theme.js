@@ -1315,6 +1315,77 @@
 
 	initPageTransitions();
 
+	/* ============================================================================
+	 * Lazy-load Chart.js + Realtime Graph Enhancer on LuCI Realtime Graph Pages
+	 * Zero network overhead on non-chart pages
+	 * ============================================================================ */
+	function initRealtimeChartsLoader() {
+		var loaded = false;
+
+		function getMediaBase() {
+			var scripts = document.getElementsByTagName('script');
+			for (var i = scripts.length - 1; i >= 0; i--) {
+				var s = scripts[i].getAttribute('src') || '';
+				var m = s.match(/^(.*)\/theme\.js(?:[?#].*)?$/);
+				if (m)
+					return m[1];
+			}
+			return '/luci-static/maofan';
+		}
+
+		function loadScript(src, onload) {
+			var el = document.createElement('script');
+			el.src = src;
+			el.async = false;
+			if (onload)
+				el.onload = onload;
+			document.head.appendChild(el);
+		}
+
+		function triggerLoad() {
+			if (loaded)
+				return;
+			loaded = true;
+			var base = getMediaBase();
+			var start = function() {
+				loadScript(base + '/realtime-charts.js?v=1.1.0-2102r7');
+			};
+			if (window.Chart)
+				start();
+			else
+				loadScript(base + '/vendor/chart.umd.min.js?v=4.4.7', start);
+		}
+
+		var page = (document.body && document.body.getAttribute('data-page')) || '';
+		if (/^admin-status-realtime/.test(page)) {
+			triggerLoad();
+			return;
+		}
+
+		var main = document.getElementById('maincontent');
+		if (!main)
+			return;
+
+		var hasGraph = function() {
+			return !!main.querySelector('svg polyline[id]');
+		};
+		if (hasGraph()) {
+			triggerLoad();
+			return;
+		}
+		if (typeof MutationObserver === 'function') {
+			var obs = new MutationObserver(function() {
+				if (hasGraph()) {
+					obs.disconnect();
+					triggerLoad();
+				}
+			});
+			obs.observe(main, { childList: true, subtree: true });
+		}
+	}
+
+	initRealtimeChartsLoader();
+
 	if (!nav)
 		return;
 

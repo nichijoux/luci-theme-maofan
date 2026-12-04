@@ -2409,6 +2409,169 @@ html[data-darkmode="true"] .spinning::before {
 	.assoclist .ifacebadge {
 		white-space: normal;
 	}
+	.mf-rt-card {
+		padding: 12px 12px 10px !important;
+		border-radius: 14px !important;
+	}
+	.mf-rt-stage {
+		height: 230px;
+	}
+}
+
+/* ============================================================================
+ * Modernized LuCI Realtime Charts (Chart.js Canvas Card + Harmonized Stats)
+ * ============================================================================ */
+.mf-rt-card {
+	position: relative !important;
+	width: 100% !important;
+	height: auto !important;
+	box-sizing: border-box !important;
+	background: var(--mf-card) !important;
+	border: 1px solid var(--mf-border) !important;
+	border-radius: 16px !important;
+	box-shadow: var(--mf-shadow) !important;
+	padding: 16px 18px 14px !important;
+	margin: 0 0 14px !important;
+	overflow: hidden;
+}
+
+.mf-rt-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 14px;
+	flex-wrap: wrap;
+	margin: 0 0 12px;
+}
+
+.mf-rt-legend {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	flex-wrap: wrap;
+}
+
+.mf-rt-leg-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 11px;
+	min-height: 28px;
+	border-radius: 999px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.3;
+	cursor: pointer;
+	box-shadow: none;
+	transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.mf-rt-leg-btn:hover {
+	border-color: var(--border-color-high);
+	background: var(--mf-card);
+}
+
+.mf-rt-leg-btn.is-off {
+	opacity: 0.42;
+	text-decoration: line-through;
+}
+
+.mf-rt-leg-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: none;
+}
+
+.mf-rt-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 11.5px;
+	color: var(--mf-muted);
+}
+
+.mf-rt-live-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #25b865;
+	box-shadow: 0 0 0 3px rgba(37, 184, 101, 0.22);
+	flex: none;
+}
+
+.mf-rt-stage {
+	position: relative;
+	width: 100%;
+	height: 292px;
+}
+
+.mf-rt-svg-source {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	pointer-events: none;
+	z-index: 0;
+	overflow: hidden;
+}
+
+.mf-rt-svg-source > svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.mf-rt-canvas-wrap {
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+}
+
+.mf-rt-scale-hidden {
+	display: none !important;
+}
+
+.table.mf-rt-stats,
+table.mf-rt-stats {
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	border-radius: 16px;
+	box-shadow: var(--mf-shadow);
+	padding: 6px 14px;
+	margin: 0 0 18px;
+	width: 100%;
+	box-sizing: border-box;
+	font-variant-numeric: tabular-nums;
+}
+
+.mf-rt-stats .tr:last-child > .td,
+.mf-rt-stats tr:last-child > td {
+	border-bottom: 0 !important;
+}
+
+.mf-rt-stat-label {
+	border-bottom: 0 !important;
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-weight: 600;
+	color: var(--mf-ink);
+}
+
+.mf-rt-stat-label::before {
+	content: "";
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--mf-rt-dot, var(--mf-accent));
+	flex: none;
 }
 
 @keyframes mf-menu-reveal {

@@ -5,3 +5,4 @@ Copyright 2012 David Menting <david@nut-bolt.nl>
 Copyright 2008-2022 Jo-Philipp Wich <jo@mein.io>
 See retained source headers for additional Bootstrap CSS author notices.
 OpenWrt marks remain property of their respective owners.
+Includes Chart.js v4.4.7 (MIT License), Copyright (c) 2014-2024 Chart.js Contributors.
