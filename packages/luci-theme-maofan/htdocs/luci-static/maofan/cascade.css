@@ -6252,3 +6252,190 @@ body[data-page^="admin-status-realtime"] :is(.tabs, ul.cbi-tabmenu, .mf-rt-card)
 		text-align: left;
 	}
 }
+
+/* Phase 4.2 — System utilities, mount points and VPN subpages */
+body[data-page="admin-system-system"] .cbi-value-field {
+	overflow-wrap: anywhere;
+}
+
+body[data-page="admin-system-system"] .cbi-value-field > .cbi-button,
+body[data-page="admin-system-system"] .cbi-value-field > div:not(.control-group):not(.add-item):not(.cbi-dynlist) > .cbi-button {
+	vertical-align: middle;
+	margin: 2px 6px 2px 0;
+}
+
+body[data-page="admin-system-system"] .cbi-value-field :is(input, select) {
+	max-width: 100%;
+	vertical-align: middle;
+}
+
+body:is([data-page="admin-system-admin"], [data-page="admin-system-admin-sshkeys"]) .cbi-dynlist {
+	max-width: none;
+	width: 100%;
+	min-width: 0;
+}
+
+body:is([data-page="admin-system-admin"], [data-page="admin-system-admin-sshkeys"]) .cbi-dynlist > .item {
+	max-width: 100%;
+	white-space: normal;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+body:is([data-page="admin-system-admin"], [data-page="admin-system-admin-sshkeys"]) .cbi-dynlist > .add-item {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	min-width: 0;
+}
+
+body:is([data-page="admin-system-admin"], [data-page="admin-system-admin-sshkeys"]) .cbi-dynlist > .add-item > input:not(.cbi-button) {
+	flex: 1 1 auto;
+	width: 100%;
+	min-width: 0;
+}
+
+body:is([data-page="admin-system-admin"], [data-page="admin-system-admin-sshkeys"]) .control-group {
+	max-width: 100%;
+	min-width: 0;
+}
+
+body:is([data-page="admin-system-admin"], [data-page="admin-system-admin-sshkeys"]) .control-group > input:not(.cbi-button) {
+	min-width: 0;
+}
+
+body[data-page="admin-system-crontab"] textarea,
+body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(textarea.cbi-input-textarea, .cbi-section textarea) {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: none;
+	min-height: 220px;
+	padding: 14px 16px;
+	border: 1px solid var(--mf-border);
+	border-radius: 12px;
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12.5px;
+	line-height: 1.6;
+	resize: vertical;
+}
+
+body[data-page="admin-system-crontab"] textarea {
+	min-height: 300px;
+	line-height: 1.65;
+}
+
+body[data-page="admin-system-crontab"] textarea:focus,
+body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(textarea.cbi-input-textarea, .cbi-section textarea):focus {
+	border-color: var(--mf-ink);
+	box-shadow: 0 0 0 3px var(--mf-focus-ring);
+	background: var(--mf-card);
+}
+
+body:is([data-page="admin-system-leds"], [data-page="admin-system-mounts"], [data-page="admin-system-fstab"], [data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td) {
+	vertical-align: middle;
+}
+
+body[data-page="admin-system-leds"] :is(.table, table.table) :is(.tr, tr) > :is(.td, td) :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+	min-height: 32px;
+}
+
+body[data-page="admin-system-leds"] :is(.table, table.table) :is(.tr, tr) > :is(.td, td):is([data-title*="延迟"], [data-title*="Delay" i], [data-title*="端口"], [data-title*="Port" i]) {
+	font-variant-numeric: tabular-nums;
+}
+
+body:is([data-page="admin-system-leds"], [data-page="admin-system-mounts"], [data-page="admin-system-fstab"], [data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) .cbi-button {
+	white-space: nowrap;
+}
+
+body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td).cbi-section-actions > div,
+body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.cbi-button-group, .btn-group) {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	max-width: 100%;
+}
+
+@media (min-width: 801px) {
+	body:is([data-page="admin-system-mounts"], [data-page="admin-system-fstab"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td):is(
+		[data-title*="设备"], [data-title*="Device" i],
+		[data-title*="挂载点"], [data-title*="Mount" i],
+		[data-title*="文件系统"], [data-title*="Filesystem" i],
+		[data-title*="UUID" i], [data-title*="标签"], [data-title*="Label" i],
+		[data-title*="目标"], [data-title*="Target" i]
+	),
+	body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td):is(
+		[data-title*="公钥"], [data-title*="Public Key" i], [data-title*="Key" i],
+		[data-title*="端点"], [data-title*="Endpoint" i],
+		[data-title*="允许的 IP"], [data-title*="Allowed" i],
+		[data-title*="接口"], [data-title*="Interface" i], [data-title*="IP" i],
+		[data-title*="端口"], [data-title*="Port" i], [data-title*="监听"], [data-title*="Listen" i]
+	) {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
+	}
+
+	body:is([data-page="admin-system-mounts"], [data-page="admin-system-fstab"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td):is(
+		[data-title*="可用"], [data-title*="Avail" i],
+		[data-title*="大小"], [data-title*="Size" i],
+		[data-title*="已用"], [data-title*="Used" i]
+	):not(:has(.cbi-progressbar)) {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	body:is([data-page="admin-system-mounts"], [data-page="admin-system-fstab"]) .cbi-progressbar {
+		min-width: 110px;
+		max-width: 220px;
+		vertical-align: middle;
+	}
+
+	body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td):is(
+		[data-title*="流量"], [data-title*="Traffic" i],
+		[data-title*="接收"], [data-title*="发送"], [data-title*="Transfer" i],
+		[data-title*="握手"], [data-title*="Handshake" i],
+		[data-title*="RX" i], [data-title*="TX" i],
+		[data-title*="时长"], [data-title*="Duration" i]
+	) {
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+}
+
+@media (max-width: 800px) {
+	body:is([data-page="admin-system-mounts"], [data-page="admin-system-fstab"], [data-page="admin-system-leds"], [data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(td, .td)[data-title]::before {
+		font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+	}
+
+	body:is([data-page="admin-system-mounts"], [data-page="admin-system-fstab"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td):is(
+		[data-title*="可用"], [data-title*="Avail" i],
+		[data-title*="大小"], [data-title*="Size" i],
+		[data-title*="已用"], [data-title*="Used" i]
+	),
+	body[data-page="admin-system-leds"] :is(.table, table.table) :is(.tr, tr) > :is(.td, td):is(
+		[data-title*="延迟"], [data-title*="Delay" i], [data-title*="端口"], [data-title*="Port" i]
+	),
+	body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td):is(
+		[data-title*="流量"], [data-title*="Traffic" i],
+		[data-title*="接收"], [data-title*="发送"], [data-title*="Transfer" i],
+		[data-title*="握手"], [data-title*="Handshake" i],
+		[data-title*="RX" i], [data-title*="TX" i],
+		[data-title*="时长"], [data-title*="Duration" i],
+		[data-title*="端口"], [data-title*="Port" i], [data-title*="监听"], [data-title*="Listen" i]
+	) {
+		text-align: left;
+	}
+
+	body[data-page="admin-system-crontab"] textarea,
+	body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(textarea.cbi-input-textarea, .cbi-section textarea) {
+		min-height: 200px;
+		padding: 12px;
+	}
+}
