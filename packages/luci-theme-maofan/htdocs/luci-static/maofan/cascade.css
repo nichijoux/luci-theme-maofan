@@ -1434,13 +1434,59 @@ table.table tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.pl
 	color: var(--mf-muted);
 	font-size: 12px;
 	line-height: 1.55;
-	margin-top: 6px;
+	margin: 6px 0 0;
+	position: relative;
+}
+
+.cbi-value-description:not(:empty) {
+	padding-left: 20px;
+}
+
+.cbi-value-description:not(:empty)::before {
+	left: 0;
+	top: 3px;
+	width: 14px;
+	height: 14px;
+	margin-right: 0;
+	background: var(--mf-muted);
+	opacity: 0.72;
 }
 
 .cbi-value-description .cbi-tooltip-icon,
 .cbi-value-description img {
 	opacity: 0.72;
 	vertical-align: -2px;
+}
+
+/* Optional-parameter strip at the bottom of CBI cards */
+.cbi-optionals {
+	margin-top: 12px;
+	padding: 10px 14px;
+	border-radius: 11px;
+	border: 1px dashed var(--mf-border);
+	background: var(--mf-card-subtle);
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.cbi-optionals > label {
+	margin: 0;
+	color: var(--mf-muted);
+	font-size: 12px;
+}
+
+.cbi-optionals select,
+.cbi-optionals .mf-select {
+	margin: 0;
+	min-height: 32px;
+}
+
+.cbi-optionals .mf-select.mf-select-cbi .mf-select-trigger {
+	min-height: 32px;
+	height: 32px;
+	font-size: 12.5px;
 }
 
 /* Unified Form Controls */
@@ -3582,9 +3628,161 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	color: var(--mf-ink);
 }
 
+.modal > p {
+	margin: 0 0 10px;
+	font-size: 13px;
+	line-height: 1.6;
+	color: var(--mf-muted);
+}
+
+.modal > pre,
+.modal > textarea {
+	box-sizing: border-box;
+	max-width: 100%;
+	max-height: 55vh;
+	margin: 10px 0;
+	padding: 12px 14px;
+	overflow: auto;
+	border: 1px solid var(--mf-border);
+	border-radius: 12px;
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.modal > .button-row,
+.modal > .right:last-child {
+	margin-top: 16px;
+	padding-top: 14px;
+	border-top: 1px solid var(--mf-border);
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.modal > .button-row > button:first-of-type {
+	margin-right: auto;
+}
+
+.modal > .right:last-child {
+	justify-content: flex-end;
+}
+
+/* UCI unsaved-change dialog (diff list + legend) */
+#modal_overlay > .modal.uci-dialog {
+	max-width: 900px;
+}
+
+.uci-change-list {
+	margin: 10px 0;
+	padding: 10px 12px;
+	border-radius: 12px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	max-height: 50vh;
+	overflow: auto;
+	font-size: 12px;
+	line-height: 1.65;
+}
+
+.uci-dialog div > del,
+.uci-dialog div > ins,
+.uci-dialog div > var {
+	margin-bottom: 3px;
+	padding: 4px 8px;
+	border-radius: 7px;
+	border: 1px solid var(--mf-border);
+	line-height: 1.55;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	position: relative;
+	background: var(--mf-card);
+	color: var(--mf-ink);
+}
+
+.uci-dialog div > var {
+	background: var(--mf-card);
+	border-color: var(--mf-border);
+	color: var(--mf-ink);
+}
+
+.uci-dialog div > ins {
+	background: var(--mf-ok-bg);
+	border-color: rgba(37, 184, 101, 0.28);
+	color: var(--mf-ok-fg);
+}
+
+.uci-dialog div > del {
+	background: var(--mf-danger-bg);
+	border-color: rgba(217, 48, 54, 0.28);
+	color: var(--mf-danger-fg);
+}
+
+.uci-dialog var > ins,
+.uci-dialog var > del {
+	border-radius: 4px;
+	padding: 1px 4px;
+}
+
+.uci-dialog var > ins {
+	background: var(--mf-ok-bg);
+	color: var(--mf-ok-fg);
+}
+
+.uci-dialog var > del {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+}
+
+.uci-change-legend {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	margin: 6px 0 2px;
+	padding: 8px 10px;
+	border-radius: 11px;
+	border: 1px dashed var(--mf-border);
+	background: var(--mf-card-subtle);
+	font-size: 12px;
+	color: var(--mf-muted);
+}
+
+.uci-change-legend-label {
+	flex: 0 1 auto;
+	margin: 0;
+	gap: 6px;
+	align-items: center;
+	color: var(--mf-muted);
+}
+
+.uci-change-legend-label > ins,
+.uci-change-legend-label > del,
+.uci-change-legend-label > var {
+	margin-right: 0;
+	width: 16px;
+	height: 16px;
+	border-radius: 5px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+}
+
+.uci-change-legend-label > ins {
+	background: var(--mf-ok-bg);
+	border-color: rgba(37, 184, 101, 0.35);
+}
+
+.uci-change-legend-label > del {
+	background: var(--mf-danger-bg);
+	border-color: rgba(217, 48, 54, 0.35);
+}
+
+/* Semantic Progress Bars (accent -> amber -> red, mirrors dashboard status ring) */
 .cbi-progressbar {
-	height: 10px;
-	margin: 22px 0 4px;
+	height: 8px;
+	margin: 22px 0 6px;
 	border-radius: 999px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
@@ -3596,22 +3794,84 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	left: 0;
 	max-width: 100%;
 	font-size: 12px;
-	font-weight: 500;
+	font-weight: 550;
 	line-height: 1.4;
 	color: var(--mf-muted);
+	font-variant-numeric: tabular-nums;
 }
 
 .cbi-progressbar > div {
 	background: var(--mf-accent);
 	border-radius: 999px;
+	transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+
+.cbi-progressbar[data-mf-level="ok"] > div {
+	background: var(--mf-accent);
+}
+
+.cbi-progressbar[data-mf-level="warn"] > div {
+	background: var(--mf-down);
+}
+
+.cbi-progressbar[data-mf-level="danger"] > div {
+	background: var(--mf-danger);
+}
+
+/* Dynamic List Items (UIDynamicList) aligned with dashboard tag strips */
+.cbi-dynlist {
+	gap: 6px;
 }
 
 .cbi-dynlist > .item {
+	min-height: 32px;
+	margin-bottom: 0;
+	padding: 5px 34px 5px 11px;
 	border-radius: 9px;
-	border-color: var(--mf-border);
+	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
 	color: var(--mf-ink);
+	font-size: 13px;
+	line-height: 1.45;
 	box-shadow: none;
+	transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.cbi-dynlist > .item:hover {
+	border-color: var(--border-color-high);
+	background: var(--mf-card);
+}
+
+.cbi-dynlist > .item::after {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 28px;
+	padding: 0;
+	border: 0;
+	border-left: 1px solid var(--mf-border);
+	border-radius: 0 8px 8px 0;
+	color: var(--mf-muted);
+	font-size: 15px;
+	font-weight: 500;
+	transition: background 0.14s ease, color 0.14s ease;
+}
+
+.cbi-dynlist > .item:hover::after {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+	border-color: var(--mf-border) !important;
+	box-shadow: none;
+}
+
+.cbi-dynlist > .item.drag-over,
+.cbi-dynlist > .add-item > .cbi-input-text.drag-over,
+.cbi-dynlist > .add-item > .cbi-button-add.drag-over {
+	border-top: 2px solid var(--mf-accent);
 }
 
 /* Mobile Responsive Shell */
@@ -4464,7 +4724,7 @@ html.mf-page-entering #maincontent,
 	box-sizing: border-box;
 	width: 100%;
 	min-width: 0;
-	margin: 22px 0 4px;
+	margin: 22px 0 6px;
 }
 
 :is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent ul.cbi-tabmenu.mode {

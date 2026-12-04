@@ -2145,6 +2145,97 @@
 
 	initFileDropzones();
 
+	/* ============================================================================
+	 * Semantic Progress Bar Levels (cbi-progressbar: ok / warn / danger)
+	 * Mirrors the dashboard "router status" accent -> amber -> red hierarchy
+	 * ============================================================================ */
+	function progressInnerDiv(bar) {
+		var kids = bar.children || [];
+		for (var i = 0; i < kids.length; i++) {
+			if (kids[i].tagName === 'DIV')
+				return kids[i];
+		}
+		return null;
+	}
+
+	function parseProgressPercent(bar) {
+		var pct = null;
+		var inner = progressInnerDiv(bar);
+		if (inner && inner.style && inner.style.width) {
+			var m = String(inner.style.width).match(/(\d+(?:\.\d+)?)\s*%/);
+			if (m)
+				pct = parseFloat(m[1]);
+		}
+		if (pct === null) {
+			var tm = String(bar.getAttribute('title') || '').match(/(\d+(?:\.\d+)?)\s*%/);
+			if (tm)
+				pct = parseFloat(tm[1]);
+		}
+		return pct;
+	}
+
+	function applyProgressLevel(bar) {
+		if (!bar || !bar.classList || !bar.classList.contains('cbi-progressbar'))
+			return;
+		var pct = parseProgressPercent(bar);
+		var level = 'ok';
+		if (pct !== null && pct >= 90)
+			level = 'danger';
+		else if (pct !== null && pct >= 75)
+			level = 'warn';
+		/* Only write on change to avoid observer feedback loops */
+		if (bar.getAttribute('data-mf-level') !== level)
+			bar.setAttribute('data-mf-level', level);
+	}
+
+	function enhanceProgressBarsIn(container) {
+		if (!container || container.nodeType !== 1)
+			return;
+		applyProgressLevel(container);
+		if (!container.querySelectorAll)
+			return;
+		var list = container.querySelectorAll('.cbi-progressbar');
+		for (var i = 0; i < list.length; i++)
+			applyProgressLevel(list[i]);
+	}
+
+	function initProgressBarLevels() {
+		observeLuciContainers(function(target) {
+			enhanceProgressBarsIn(target);
+			if (typeof MutationObserver !== 'function')
+				return;
+			new MutationObserver(function(mutations) {
+				for (var i = 0; i < mutations.length; i++) {
+					var mut = mutations[i];
+					if (mut.type === 'attributes') {
+						var t = mut.target;
+						if (!t || !t.classList)
+							continue;
+						if (t.classList.contains('cbi-progressbar'))
+							applyProgressLevel(t);
+						else if (t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('cbi-progressbar'))
+							applyProgressLevel(t.parentNode);
+						continue;
+					}
+					if (mut.addedNodes && mut.addedNodes.length) {
+						for (var j = 0; j < mut.addedNodes.length; j++) {
+							var n = mut.addedNodes[j];
+							if (n && n.nodeType === 1)
+								enhanceProgressBarsIn(n);
+						}
+					}
+				}
+			}).observe(target, {
+				childList: true,
+				subtree: true,
+				attributes: true,
+				attributeFilter: ['style', 'title']
+			});
+		});
+	}
+
+	initProgressBarLevels();
+
 	if (!nav)
 		return;
 
