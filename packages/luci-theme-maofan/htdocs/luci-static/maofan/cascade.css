@@ -3006,6 +3006,280 @@ html[data-darkmode="true"] .zonebadge[data-mf-zone="custom"] {
 }
 
 /* ============================================================================
+ * Network → Interfaces (admin-network-network)
+ * Compact interface overview, tidy device table and soft status labels.
+ * ============================================================================ */
+/* Left column: tightened iface box with centered icon and mono device text */
+body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacebox"] {
+	width: 1%;
+	white-space: nowrap;
+	padding-right: 6px;
+	vertical-align: middle;
+}
+
+body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacebox"] .ifacebox {
+	min-width: 112px;
+	max-width: 168px;
+	margin: 0;
+}
+
+body[data-page="admin-network-network"] #cbi-network-interface .ifacebox .ifacebox-head {
+	padding: 6px 8px;
+	font-size: 11.5px;
+	text-align: center;
+}
+
+body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body {
+	align-items: center;
+	justify-content: center;
+	line-height: 1.4;
+	text-align: center;
+}
+
+body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body,
+body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > div,
+body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > span:not(.mf-luci-ico),
+body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > strong,
+body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > em,
+body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > var {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 11.5px;
+}
+
+/* Middle column: muted labels + dark tabular values, mirroring the dashboard rows */
+body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacestat"],
+body[data-page="admin-network-network"] .network-status-table .ifacebadge.large {
+	line-height: 1.65;
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+	color: var(--mf-ink);
+}
+
+body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacestat"] .ifacebadge.large > span,
+body[data-page="admin-network-network"] .network-status-table .ifacebadge.large > span {
+	font-variant-numeric: tabular-nums;
+	line-height: 1.65;
+}
+
+body[data-page="admin-network-network"] .td[data-name="_ifacestat"] strong,
+body[data-page="admin-network-network"] .ifacebadge.large > span strong {
+	color: var(--mf-muted);
+	font-weight: 550;
+	margin-right: 4px;
+}
+
+/* Right column: compact vertical-safe action buttons (reboot / stop / edit / delete) */
+body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions {
+	white-space: nowrap;
+}
+
+body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions > div {
+	gap: 5px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+
+body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions .cbi-button,
+body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions .btn {
+	min-height: 29px;
+	padding: 4px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+}
+
+/* Device tab & auxiliary network tables: bold mono name, soft mono details */
+body[data-page="admin-network-network"] #cbi-network-device .tr.cbi-section-table-row > .td:first-child,
+body[data-page="admin-network-network"] #cbi-network-device .td[data-name="name"] {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12.5px;
+	font-weight: 650;
+	color: var(--mf-ink);
+	word-break: break-word;
+}
+
+body[data-page="admin-network-network"] #cbi-network-device .tr.cbi-section-table-row > .td:not(:first-child):not(.cbi-section-actions),
+body[data-page="admin-network-network"] #cbi-network-device .td[data-name="type"],
+body[data-page="admin-network-network"] #cbi-network-device .td[data-name="bridge"] {
+	font-size: 12.5px;
+	color: var(--mf-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+body[data-page="admin-network-network"] #cbi-network-device .td[data-name="macaddr"],
+body[data-page="admin-network-network"] #cbi-network-device .td[data-name="mtu"] {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	color: var(--mf-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+body[data-page="admin-network-network"] #cbi-network-device .td .ifacebadge {
+	font-size: 11.5px;
+}
+
+body[data-page="admin-network-network"] #cbi-network-device .td em {
+	font-style: normal;
+	font-size: 12px;
+	color: var(--mf-muted);
+}
+
+body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions > div {
+	gap: 5px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+
+body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions .cbi-button,
+body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions .btn {
+	min-height: 29px;
+	padding: 4px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+}
+
+/* ============================================================================
+ * Network → Switch (admin-network-switch / swconfig VLAN matrix)
+ * Compact multi-port columns that stay inside the card, plus status chips.
+ * ============================================================================ */
+body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th, td, .th, .td),
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, td, .th, .td) {
+	padding: 9px 7px;
+}
+
+body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th, td, .th, .td):first-child,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, td, .th, .td):first-child {
+	padding-left: 10px;
+}
+
+body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th, td, .th, .td):last-child,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, td, .th, .td):last-child {
+	padding-right: 10px;
+}
+
+/* Port columns centered, VLAN ID input and port selects kept narrow */
+body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th, td, .th, .td):nth-child(n+2):not(.cbi-section-actions),
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, td, .th, .td):nth-child(n+2):not(.cbi-section-actions) {
+	text-align: center;
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table input[type="text"],
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan input[type="text"] {
+	min-width: 54px;
+	max-width: 72px;
+	height: 30px;
+	min-height: 30px;
+	padding: 4px 8px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .mf-select.mf-select-cbi,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan .mf-select.mf-select-cbi {
+	min-width: 72px;
+	max-width: 108px;
+}
+
+body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .mf-select.mf-select-cbi .mf-select-trigger,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan .mf-select.mf-select-cbi .mf-select-trigger {
+	min-height: 30px;
+	height: 30px;
+	padding: 0 7px 0 9px;
+	font-size: 12px;
+	border-radius: 8px;
+	gap: 4px;
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table .td.cbi-section-actions > div,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan .td.cbi-section-actions > div {
+	gap: 5px;
+	justify-content: flex-end;
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table .td.cbi-section-actions .cbi-button,
+body[data-page="admin-network-switch"] .table.cbi-section-table .td.cbi-section-actions .btn,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan .td.cbi-section-actions .cbi-button,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan .td.cbi-section-actions .btn {
+	min-height: 29px;
+	padding: 4px 9px;
+	font-size: 12px;
+	border-radius: 8px;
+}
+
+/* Port link status row (port_up / port_down) styled like dashboard physical ports */
+body[data-page="admin-network-switch"] .table.cbi-section-table .tr.cbi-section-table-descr > .th,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan .tr.cbi-section-table-descr > .th {
+	text-align: center;
+	vertical-align: middle;
+	line-height: 1.45;
+	padding: 8px 6px;
+	font-size: 11px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	color: var(--mf-muted);
+	white-space: normal;
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico {
+	width: 22px;
+	height: 22px;
+	border-radius: 7px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-muted-bg);
+	color: var(--mf-muted);
+	margin: 0 2px;
+	vertical-align: middle;
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico .mf-luci-svg,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico .mf-luci-svg {
+	width: 14px;
+	height: 14px;
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-ok,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-ok {
+	background: var(--mf-ok-bg);
+	border-color: rgba(37, 184, 101, 0.22);
+	color: var(--mf-ok-fg);
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-warn,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-warn {
+	background: var(--mf-warn-bg);
+	border-color: rgba(212, 136, 6, 0.22);
+	color: var(--mf-warn-fg);
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-danger,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-danger {
+	background: var(--mf-danger-bg);
+	border-color: rgba(217, 48, 54, 0.22);
+	color: var(--mf-danger-fg);
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-info,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-info {
+	background: var(--mf-info-bg);
+	border-color: rgba(24, 163, 186, 0.22);
+	color: var(--mf-info-fg);
+}
+
+body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-muted,
+body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-muted {
+	background: var(--mf-muted-bg);
+	border-color: var(--mf-border);
+	color: var(--mf-muted);
+}
+
+/* Desktop narrow screens: last-resort horizontal scroll instead of card blowout */
+@media (min-width: 801px) and (max-width: 1180px) {
+	body[data-page="admin-network-switch"] .cbi-section-node,
+	body[data-page="admin-network-switch"] #cbi-network-switch_vlan {
+		overflow-x: auto;
+	}
+}
+
+/* ============================================================================
  * Firewall Pages Unified Table Styling (Zones / Port Forwards / Rules / NAT / Status)
  * ============================================================================ */
 #cbi-firewall-zone .table.cbi-section-table .mf-select.mf-select-cbi {
@@ -3504,6 +3778,32 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 		max-width: 100%;
 		white-space: normal;
 		overflow-wrap: anywhere;
+	}
+	/* Network → Interfaces: iface boxes span the full card width again */
+	body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacebox"] {
+		width: auto;
+		white-space: normal;
+		padding-right: 0;
+	}
+	body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacebox"] .ifacebox {
+		width: 100%;
+		min-width: 0;
+		max-width: 100%;
+		margin: 0;
+	}
+	/* Network → Switch: inputs and port selects fill the card, no horizontal scroll */
+	body[data-page="admin-network-switch"] .table[data-mf-table="cards"].cbi-section-table input[type="text"],
+	body[data-page="admin-network-switch"] #cbi-network-switch_vlan input[type="text"] {
+		width: 100%;
+		min-width: 0;
+		max-width: none;
+		text-align: left;
+	}
+	body[data-page="admin-network-switch"] .table[data-mf-table="cards"].cbi-section-table .mf-select.mf-select-cbi,
+	body[data-page="admin-network-switch"] #cbi-network-switch_vlan .mf-select.mf-select-cbi {
+		width: 100%;
+		min-width: 0;
+		max-width: none;
 	}
 	/* Multi-column LuCI tables (DHCP leases, Assoclist, Firewall, Startup, Processes, etc.) -> Zero-scroll Card List */
 	.table[data-mf-table="cards"],
