@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -752,7 +752,7 @@ function mount(root, api) {
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-9';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-1';
 	document.head.appendChild(css);
 	root.classList.add('mf-dashboard');
 
