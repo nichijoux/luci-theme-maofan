@@ -194,6 +194,50 @@
 	}
 
 	/* ============================================================================
+	 * Shared LuCI Container Observer (#maincontent + dynamically created #modal_overlay)
+	 * ============================================================================ */
+	var luciContainerListeners = [];
+	var luciContainerBodyObserved = false;
+
+	function observeLuciContainers(attachFn) {
+		var attached = [];
+		function tryAttach(el) {
+			if (!el || attached.indexOf(el) !== -1)
+				return;
+			attached.push(el);
+			attachFn(el);
+		}
+
+		var mc = document.getElementById('maincontent');
+		var mo = document.getElementById('modal_overlay');
+		if (mc)
+			tryAttach(mc);
+		if (mo)
+			tryAttach(mo);
+		if (!mc && !mo && document.body)
+			tryAttach(document.body);
+
+		luciContainerListeners.push(tryAttach);
+		if (!luciContainerBodyObserved && document.body && typeof MutationObserver === 'function') {
+			luciContainerBodyObserved = true;
+			new MutationObserver(function(mutations) {
+				for (var i = 0; i < mutations.length; i++) {
+					var added = mutations[i].addedNodes;
+					if (!added || !added.length)
+						continue;
+					for (var j = 0; j < added.length; j++) {
+						var n = added[j];
+						if (n && n.nodeType === 1 && (n.id === 'modal_overlay' || n.id === 'maincontent')) {
+							for (var k = 0; k < luciContainerListeners.length; k++)
+								luciContainerListeners[k](n);
+						}
+					}
+				}
+			}).observe(document.body, { childList: true });
+		}
+	}
+
+	/* ============================================================================
 	 * Legacy LuCI Bitmap Icon Modernizer (Zero package conflict, Light/Dark aware)
 	 * Replaces stock 21.02 /icons/*.png & /cbi/*.gif with crisp MaoFan vector SVGs
 	 * ============================================================================ */
@@ -251,10 +295,10 @@
 		return svg;
 	}
 
-	function resolveLegacyIcon(src) {
+	function resolveLegacyIcon(src, img) {
 		if (!src)
 			return null;
-		var m = String(src).match(/\/(icons|cbi)\/([^/?#]+)\.(png|gif|svg)(?:[?#].*)?$/i);
+		var m = String(src).match(/(?:^|\/)(icons|cbi)\/([^/?#]+)\.(png|gif|svg)(?:[?#].*)?$/i);
 		if (!m)
 			return null;
 		var dir = m[1].toLowerCase();
@@ -274,9 +318,9 @@
 			if (raw === 'signal-none')
 				return { kind: 'signal', bars: 0, tone: 'muted', badge: 'signal' };
 
-			var disabled = /_disabled$/.test(raw);
-			var big = /_big(?:_disabled)?$/.test(raw);
-			var base = raw.replace(/_disabled$/, '').replace(/_big$/, '');
+			var disabled = /(?:_disabled|_down)$/.test(raw);
+			var big = /_big(?:_disabled|_down)?$/.test(raw);
+			var base = raw.replace(/(?:_disabled|_down|_up)$/, '').replace(/_big$/, '');
 
 			if (base === 'wifi') {
 				return {
@@ -291,18 +335,28 @@
 					circles: [{ cx: 12, cy: 19.6, r: 1.25, fill: 'currentColor', stroke: 'none' }]
 				};
 			}
-			if (base === 'ethernet' || raw === 'port_up' || raw === 'port_down') {
-				var isDown = disabled || raw === 'port_down';
+			if (base === 'ethernet' || base === 'port') {
+				var isPortUp = raw === 'port_up' || raw === 'ethernet_up';
 				return {
 					kind: 'line',
 					badge: 'net',
-					tone: raw === 'port_up' ? 'ok' : (isDown ? 'muted' : 'info'),
-					disabled: isDown,
+					tone: isPortUp ? 'ok' : (disabled ? 'muted' : 'info'),
+					disabled: disabled,
 					large: big,
 					paths: ['M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10.5a1.5 1.5 0 0 1-1.5 1.5H15l-1 2.2h-4L9 17.5H5.5A1.5 1.5 0 0 1 4 16z', 'M8.5 4v4', 'M12 4v4', 'M15.5 4v4']
 				};
 			}
-			if (base === 'bridge') {
+			if (base === 'switch_vlan') {
+				return {
+					kind: 'line',
+					badge: 'net',
+					tone: disabled ? 'muted' : 'info',
+					disabled: disabled,
+					large: big,
+					paths: ['M3 6.5A2 2 0 0 1 5 4.5h14a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M7 9.25h.01', 'M10.35 9.25h.01', 'M13.65 9.25h.01', 'M17 9.25h.01', 'M7.5 14v2.5a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2V14', 'M12 18.5V21']
+				};
+			}
+			if (base === 'bridge' || base === 'bond' || base === 'bonding' || base === 'batadv') {
 				return {
 					kind: 'line',
 					badge: 'net',
@@ -312,7 +366,7 @@
 					paths: ['M9 3h6v5H9z', 'M3 16h6v5H3z', 'M15 16h6v5h-6z', 'M12 8v4', 'M6 16v-4h12v4']
 				};
 			}
-			if (base === 'vlan') {
+			if (base === 'vlan' || base === '8021q' || base === '8021ad' || base === 'macvlan' || base === 'ipvlan' || base === 'veth' || base === 'vrf') {
 				return {
 					kind: 'line',
 					badge: 'net',
@@ -332,7 +386,7 @@
 					paths: ['M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M7 12h.01', 'M10.5 12h.01', 'M14 12h.01', 'M17.5 12h.01']
 				};
 			}
-			if (base === 'tunnel' || base === 'wireguard' || base === 'openvpn' || base === 'gre' || base === '6in4' || base === '6to4' || base === 'dslite' || base === 'l2tp' || base === 'pptp') {
+			if (base === 'tunnel' || base === 'wireguard' || base === 'wg' || base === 'openvpn' || base === 'gre' || base === 'gretap' || base === 'ipip' || base === 'sit' || base === '6in4' || base === '6to4' || base === '6rd' || base === 'dslite' || base === 'l2tp' || base === 'pptp' || base === 'xfrm' || base === 'ipsec' || base === 'vxlan' || base === 'tun' || base === 'tap' || base === 'zerotier' || base === 'tailscale') {
 				return {
 					kind: 'line',
 					badge: 'net',
@@ -342,7 +396,7 @@
 					paths: ['M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z', 'M9 12l2 2 4-4']
 				};
 			}
-			if (base === 'alias') {
+			if (base === 'alias' || base === 'loopback' || base === 'lo' || base === 'dummy') {
 				return {
 					kind: 'line',
 					badge: 'net',
@@ -352,7 +406,7 @@
 					paths: ['M10 13a4.5 4.5 0 0 0 6.4 0l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4L11 5.6', 'M14 11a4.5 4.5 0 0 0-6.4 0L5 13.6a4.5 4.5 0 0 0 6.4 6.4L13 18.4']
 				};
 			}
-			if (base === 'cellular' || base === 'mobile' || base === 'modem' || base === 'wwan') {
+			if (base === 'cellular' || base === 'mobile' || base === 'modem' || base === 'wwan' || base === 'qmi' || base === 'ncm' || base === 'mbim' || base === '3g' || base === '4g' || base === '5g' || base === 'lte' || base === 'usb') {
 				return {
 					kind: 'line',
 					badge: 'net',
@@ -363,7 +417,7 @@
 					circles: [{ cx: 12, cy: 11, r: 1.4, fill: 'currentColor', stroke: 'none' }]
 				};
 			}
-			if (base === 'ppp' || base === 'dhcp' || base === 'static' || base === 'wan' || base === 'unknown') {
+			if (base === 'ppp' || base === 'pppoe' || base === 'dhcp' || base === 'dhcpv6' || base === 'static' || base === 'wan' || base === 'lan' || base === 'unknown') {
 				return {
 					kind: 'line',
 					badge: 'net',
@@ -374,7 +428,7 @@
 					paths: ['M3 12h18', 'M12 3a13.5 13.5 0 0 1 0 18', 'M12 3a13.5 13.5 0 0 0 0 18']
 				};
 			}
-			if (raw === 'loading') {
+			if (raw === 'loading' || raw === 'spinner') {
 				return {
 					kind: 'line',
 					tone: 'info',
@@ -391,6 +445,47 @@
 					paths: ['M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.1-2.5 3.6', 'M12 17.5h.01']
 				};
 			}
+			if (raw === 'info') {
+				return {
+					kind: 'line',
+					tone: 'info',
+					circles: [{ cx: 12, cy: 12, r: 9 }],
+					paths: ['M12 16v-4', 'M12 8h.01']
+				};
+			}
+			if (raw === 'warning') {
+				return {
+					kind: 'line',
+					tone: 'warn',
+					paths: ['M12 3L2.5 19.5h19L12 3z', 'M12 9.5v4.5', 'M12 17h.01']
+				};
+			}
+			if (raw === 'error') {
+				return {
+					kind: 'line',
+					tone: 'danger',
+					circles: [{ cx: 12, cy: 12, r: 9 }],
+					paths: ['M15 9l-6 6', 'M9 9l6 6']
+				};
+			}
+			if (raw === 'ok' || raw === 'check') {
+				return {
+					kind: 'line',
+					tone: 'ok',
+					circles: [{ cx: 12, cy: 12, r: 9 }],
+					paths: ['M8.5 12.5l2.3 2.3 4.7-5']
+				};
+			}
+			if (img && img.closest && img.closest('.ifacebadge, .ifacebox-body')) {
+				return {
+					kind: 'line',
+					badge: 'net',
+					tone: disabled ? 'muted' : 'info',
+					disabled: disabled,
+					large: big,
+					paths: ['M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10.5a1.5 1.5 0 0 1-1.5 1.5H15l-1 2.2h-4L9 17.5H5.5A1.5 1.5 0 0 1 4 16z', 'M8.5 4v4', 'M12 4v4', 'M15.5 4v4']
+				};
+			}
 		}
 
 		if (dir === 'cbi') {
@@ -404,7 +499,7 @@
 			}
 			if (raw === 'add' || raw === 'fieldadd')
 				return { kind: 'line', tone: 'info', paths: ['M12 5v14', 'M5 12h14'] };
-			if (raw === 'remove')
+			if (raw === 'remove' || raw === 'delete')
 				return { kind: 'line', tone: 'danger', paths: ['M6 6l12 12', 'M18 6L6 18'] };
 			if (raw === 'edit')
 				return { kind: 'line', tone: 'info', paths: ['M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z', 'M13.5 6.5l4 4'] };
@@ -414,14 +509,28 @@
 				return { kind: 'line', tone: 'muted', paths: ['M12 5v14', 'M6 13l6 6 6-6'] };
 			if (raw === 'reload' || raw === 'reset')
 				return { kind: 'line', tone: 'info', paths: ['M21 12a9 9 0 1 1-2.64-6.36', 'M21 3v6h-6'] };
+			if (raw === 'apply' || raw === 'save')
+				return { kind: 'line', tone: 'ok', paths: ['M5 13l4 4L19 7'] };
 			if (raw === 'find')
 				return { kind: 'line', tone: 'info', paths: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-4.2-4.2'] };
 			if (raw === 'download')
 				return { kind: 'line', tone: 'info', paths: ['M12 3v12', 'M7 10l5 5 5-5', 'M5 20h14'] };
+			if (raw === 'upload')
+				return { kind: 'line', tone: 'info', paths: ['M12 16V4', 'M7 9l5-5 5 5', 'M5 20h14'] };
 			if (raw === 'link')
 				return { kind: 'line', tone: 'info', paths: ['M10 13a4.5 4.5 0 0 0 6.4 0l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4L11 5.6', 'M14 11a4.5 4.5 0 0 0-6.4 0L5 13.6a4.5 4.5 0 0 0 6.4 6.4L13 18.4'] };
 			if (raw === 'arrow')
 				return { kind: 'line', tone: 'muted', paths: ['M5 12h14', 'M13 6l6 6-6 6'] };
+			if (raw === 'folder')
+				return { kind: 'line', tone: 'info', paths: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'] };
+			if (raw === 'file')
+				return { kind: 'line', tone: 'muted', paths: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5'] };
+			if (raw === 'key')
+				return { kind: 'line', tone: 'warn', circles: [{ cx: 8, cy: 15, r: 4 }], paths: ['M11 12l9-9', 'M17 6l2.5 2.5', 'M14.5 8.5l2 2'] };
+			if (raw === 'user')
+				return { kind: 'line', tone: 'muted', circles: [{ cx: 12, cy: 8, r: 4 }], paths: ['M4.5 20a7.5 7.5 0 0 1 15 0'] };
+			if (raw === 'network')
+				return { kind: 'line', tone: 'info', circles: [{ cx: 12, cy: 12, r: 9 }], paths: ['M3 12h18', 'M12 3a13.5 13.5 0 0 1 0 18', 'M12 3a13.5 13.5 0 0 0 0 18'] };
 		}
 
 		return null;
@@ -431,7 +540,7 @@
 		if (!img || img.tagName !== 'IMG')
 			return;
 		var src = img.getAttribute('src') || '';
-		var spec = resolveLegacyIcon(src);
+		var spec = resolveLegacyIcon(src, img);
 		var existing = img._mfIconNode;
 
 		if (!spec) {
@@ -490,16 +599,13 @@
 			upgradeLegacyImg(container);
 			return;
 		}
-		var imgs = container.querySelectorAll('img[src*="/icons/"], img[src*="/cbi/"]');
+		var imgs = container.querySelectorAll('img[src*="icons/"], img[src*="cbi/"]');
 		for (var i = 0; i < imgs.length; i++)
 			upgradeLegacyImg(imgs[i]);
 	}
 
 	function initLegacyIconModernizer() {
-		var targets = [document.getElementById('maincontent'), document.getElementById('modal_overlay')].filter(Boolean);
-		if (!targets.length && document.body)
-			targets = [document.body];
-		targets.forEach(function(target) {
+		observeLuciContainers(function(target) {
 			upgradeLegacyIconsIn(target);
 			if (typeof MutationObserver === 'function') {
 				new MutationObserver(function(mutations) {
@@ -526,6 +632,167 @@
 	}
 
 	initLegacyIconModernizer();
+
+	/* ============================================================================
+	 * Firewall Zone Badges, Forwarding Arrows & Sortable Drag-Handle Modernizer
+	 * Harmonizes inline legacy zone colors (#90f090/#f09090/etc.) in Light & Dark
+	 * ============================================================================ */
+	function parseZoneRgb(el) {
+		if (!el || !el.style)
+			return null;
+		var varVal = el.style.getPropertyValue('--zone-color-rgb');
+		if (varVal) {
+			var vm = varVal.match(/(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/);
+			if (vm)
+				return [Number(vm[1]), Number(vm[2]), Number(vm[3])];
+		}
+		var bg = el.style.backgroundColor || '';
+		if (!bg) {
+			var rawStyle = el.getAttribute('style') || '';
+			var sm = rawStyle.match(/background(?:-color)?\s*:\s*([^;]+)/i);
+			if (sm)
+				bg = sm[1].trim();
+		}
+		if (!bg)
+			return null;
+		var rgbm = bg.match(/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i);
+		if (rgbm)
+			return [Number(rgbm[1]), Number(rgbm[2]), Number(rgbm[3])];
+		var hexm = bg.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+		if (hexm) {
+			var h = hexm[1];
+			if (h.length === 3)
+				return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
+			return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+		}
+		return null;
+	}
+
+	function harmonizeZoneElement(el) {
+		if (!el || el.nodeType !== 1)
+			return;
+		if (el.classList.contains('zonebadge-empty')) {
+			el.setAttribute('data-mf-zone', 'muted');
+			return;
+		}
+		var rgb = parseZoneRgb(el);
+		if (!rgb)
+			return;
+		var r = rgb[0];
+		var g = rgb[1];
+		var b = rgb[2];
+		var spread = Math.max(r, g, b) - Math.min(r, g, b);
+		var tone = 'custom';
+		if (spread <= 18) {
+			tone = 'muted';
+		} else if (g >= r + 35 && g >= b + 35) {
+			tone = 'ok';
+		} else if (r >= g + 35 && r >= b + 35) {
+			tone = 'danger';
+		}
+		el.setAttribute('data-mf-zone', tone);
+		if (tone === 'custom') {
+			el.style.setProperty('--mf-zone-rgb', r + ', ' + g + ', ' + b);
+			// Deepen pastel custom RGB slightly for crisp readable foreground text in light mode
+			var fgR = Math.max(20, Math.round(r * 0.56));
+			var fgG = Math.max(20, Math.round(g * 0.56));
+			var fgB = Math.max(20, Math.round(b * 0.56));
+			el.style.setProperty('--mf-zone-fg-rgb', fgR + ', ' + fgG + ', ' + fgB);
+		}
+	}
+
+	function upgradeZoneArrow(span) {
+		if (!span || span.nodeType !== 1 || span.dataset.mfArrow)
+			return;
+		var txt = (span.textContent || '').trim();
+		if (txt !== '⇒' && txt !== '=>' && txt !== '→' && txt !== '->')
+			return;
+		span.dataset.mfArrow = '1';
+		span.classList.add('mf-zone-arrow');
+		span.setAttribute('aria-label', '转发至');
+		var svg = createSvgEl('svg', {
+			viewBox: '0 0 24 24',
+			'aria-hidden': 'true',
+			'class': 'mf-zone-arrow-svg'
+		});
+		svg.appendChild(createSvgEl('path', { d: 'M5 12h14' }));
+		svg.appendChild(createSvgEl('path', { d: 'M13 6l6 6-6 6' }));
+		span.textContent = '';
+		span.appendChild(svg);
+	}
+
+	function upgradeDragHandle(handle) {
+		if (!handle || handle.nodeType !== 1 || handle.dataset.mfGrip)
+			return;
+		handle.dataset.mfGrip = '1';
+		handle.classList.add('mf-drag-handle');
+		if (!handle.getAttribute('title'))
+			handle.setAttribute('title', '拖拽排序');
+		var svg = createSvgEl('svg', {
+			viewBox: '0 0 24 24',
+			'aria-hidden': 'true',
+			'class': 'mf-grip-svg'
+		});
+		[
+			{ cx: 9, cy: 6, r: 1.45 },
+			{ cx: 15, cy: 6, r: 1.45 },
+			{ cx: 9, cy: 12, r: 1.45 },
+			{ cx: 15, cy: 12, r: 1.45 },
+			{ cx: 9, cy: 18, r: 1.45 },
+			{ cx: 15, cy: 18, r: 1.45 }
+		].forEach(function(c) {
+			svg.appendChild(createSvgEl('circle', {
+				cx: c.cx,
+				cy: c.cy,
+				r: c.r,
+				fill: 'currentColor',
+				stroke: 'none'
+			}));
+		});
+		handle.textContent = '';
+		handle.appendChild(svg);
+	}
+
+	function enhanceFirewallUiIn(container) {
+		if (!container || container.nodeType !== 1)
+			return;
+		if (container.classList && (container.classList.contains('zonebadge') || container.classList.contains('ifacebox-head')))
+			harmonizeZoneElement(container);
+		if (container.classList && container.classList.contains('drag-handle'))
+			upgradeDragHandle(container);
+
+		var zones = container.querySelectorAll('.zonebadge, .ifacebox-head[style]');
+		for (var i = 0; i < zones.length; i++)
+			harmonizeZoneElement(zones[i]);
+
+		var arrows = container.querySelectorAll('.zone-forwards > span');
+		for (var j = 0; j < arrows.length; j++)
+			upgradeZoneArrow(arrows[j]);
+
+		var handles = container.querySelectorAll('.drag-handle');
+		for (var k = 0; k < handles.length; k++)
+			upgradeDragHandle(handles[k]);
+	}
+
+	function initFirewallUiEnhancer() {
+		observeLuciContainers(function(target) {
+			enhanceFirewallUiIn(target);
+			if (typeof MutationObserver === 'function') {
+				var pending = false;
+				new MutationObserver(function() {
+					if (pending)
+						return;
+					pending = true;
+					requestAnimationFrame(function() {
+						pending = false;
+						enhanceFirewallUiIn(target);
+					});
+				}).observe(target, { childList: true, subtree: true });
+			}
+		});
+	}
+
+	initFirewallUiEnhancer();
 
 	/* ============================================================================
 	 * Unified Custom Select Component (window.mfSelect) + Native LuCI <select> Upgrader
@@ -1144,10 +1411,7 @@
 	};
 
 	function initNativeSelectUpgrader() {
-		var targets = [document.getElementById('maincontent'), document.getElementById('modal_overlay')].filter(Boolean);
-		if (!targets.length && document.body)
-			targets = [document.body];
-		targets.forEach(function(target) {
+		observeLuciContainers(function(target) {
 			enhanceNativeSelectsIn(target);
 			if (typeof MutationObserver === 'function') {
 				new MutationObserver(function(mutations) {
@@ -1439,7 +1703,7 @@
 						var hasAction = cell.classList.contains('cbi-section-actions')
 							|| cell.getAttribute('data-widget') === 'button'
 							|| !!cell.querySelector('button, .btn, .cbi-button');
-						var hasComplexWidget = !!cell.querySelector('.ifacebox, .cbi-progressbar, input[type="text"], input[type="password"], select, .mf-select, .cbi-dropdown, .cbi-dynlist, textarea');
+						var hasComplexWidget = !!cell.querySelector('.ifacebox, .zone-forwards, .cbi-progressbar, input[type="text"], input[type="password"], select, .mf-select, .cbi-dropdown, .cbi-dynlist, textarea');
 						var isLongUnbroken = txt.length > 26 && !/\s/.test(txt);
 						var forceFull = hasAction
 							|| hasComplexWidget
@@ -1478,10 +1742,7 @@
 	}
 
 	function initMobileTableAnnotator() {
-		var targets = [document.getElementById('maincontent'), document.getElementById('modal_overlay')].filter(Boolean);
-		if (!targets.length && document.body)
-			targets = [document.body];
-		targets.forEach(function(target) {
+		observeLuciContainers(function(target) {
 			annotateLuciTablesIn(target);
 			if (typeof MutationObserver === 'function') {
 				var pending = false;
@@ -1863,10 +2124,7 @@
 	}
 
 	function initFileDropzones() {
-		var targets = [document.getElementById('maincontent'), document.getElementById('modal_overlay')].filter(Boolean);
-		if (!targets.length && document.body)
-			targets = [document.body];
-		targets.forEach(function(target) {
+		observeLuciContainers(function(target) {
 			enhanceFileInputsIn(target);
 			if (typeof MutationObserver === 'function') {
 				new MutationObserver(function(mutations) {

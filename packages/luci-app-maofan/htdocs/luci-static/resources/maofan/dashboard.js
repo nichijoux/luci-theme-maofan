@@ -1,81 +1,20 @@
 'use strict';
 'require baseclass';
 'require maofan.core as core';
-'require maofan.overlays as overlays';
+'require maofan.connections as connections';
+'require maofan.drawer as drawer';
+'require maofan.icons as icons';
+'require maofan.charts as charts';
+'require maofan.dom as dom';
+
+var el = dom.el;
+var add = dom.add;
+var setText = dom.setText;
+var svgNode = dom.svgNode;
+var icon = icons.icon;
 
 var VERSION = '1.2.0';
-var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
-
-var ICONS = {
-	down: 'M12 5v14M6 13l6 6 6-6',
-	up: 'M12 19V5M6 11l6-6 6 6',
-	link: 'M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.2M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 0 0 7.07 7.07l1.4-1.4',
-	nat: 'M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM19 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM10.5 7.5L6.5 16M13.5 7.5l4 8.5',
-	refresh: 'M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16M16 16h5v5',
-	reboot: 'M12 3v7M6.8 6.2a8 8 0 1 0 10.4 0',
-	chart: 'M4 19V11M9.5 19V6M15 19v-8M20.5 19V4',
-	globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18',
-	devices: 'M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v9A1.5 1.5 0 0 1 19.5 16h-15A1.5 1.5 0 0 1 3 14.5v-9zM8 20h8M12 16v4',
-	router: 'M4 14h16a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zM7 17h.01M11 17h.01M16 14V6M12 14V9M8 14v-3',
-	clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',
-	wifi: 'M5 12.5a10 10 0 0 1 14 0M8.2 15.8a5.5 5.5 0 0 1 7.6 0M12 19h.01',
-	wired: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
-	tv: 'M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v9A1.5 1.5 0 0 1 19.5 17h-15A1.5 1.5 0 0 1 3 15.5v-9zM8 20h8',
-	laptop: 'M4 6a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 6v9H4V6zM2 18h20',
-	phone: 'M7.5 3h9A1.5 1.5 0 0 1 18 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3zM12 17.5h.01',
-	tablet: 'M5.5 3.5h13A1.5 1.5 0 0 1 20 5v14a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19V5a1.5 1.5 0 0 1 1.5-1.5zM12 17.5h.01',
-	nas: 'M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01',
-	speaker: 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM12 7.5h.01M12 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
-	thermometer: 'M14 14.8V5a2 2 0 0 0-4 0v9.8a3.5 3.5 0 1 0 4 0z',
-	disk: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 15h16M8 17.5h.01',
-	check: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 12.5l2.3 2.3 4.7-4.8',
-	alert: 'M12 3L2.5 19.5h19L12 3zM12 9.5v4.5M12 17h.01',
-	info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
-	settings: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
-};
-
-function el(tag, cls, text) {
-	var n = document.createElement(tag);
-	if (cls)
-		n.className = cls;
-	if (text != null)
-		n.textContent = String(text);
-	return n;
-}
-
-function add(parent, children) {
-	children.forEach(function(n) {
-		if (n)
-			parent.appendChild(n);
-	});
-	return parent;
-}
-
-function setText(node, value) {
-	var text = value == null ? '—' : String(value);
-	if (node.textContent !== text)
-		node.textContent = text;
-}
-
-function svgNode(tag, attrs) {
-	var n = document.createElementNS(SVG_NS, tag);
-	Object.keys(attrs || {}).forEach(function(k) {
-		n.setAttribute(k, attrs[k]);
-	});
-	return n;
-}
-
-function icon(name, cls) {
-	var svg = svgNode('svg', {
-		viewBox: '0 0 24 24',
-		'aria-hidden': 'true',
-		class: 'mf-ico' + (cls ? ' ' + cls : '')
-	});
-	var d = ICONS[name] || (overlays.EXTRA_ICONS && overlays.EXTRA_ICONS[name]) || ICONS.info;
-	svg.appendChild(svgNode('path', { d: d }));
-	return svg;
-}
 
 function button(text, fn, cls, iconName) {
 	var b = el('button', cls || 'mf-btn');
@@ -107,16 +46,6 @@ function formatUptime(v) {
 	if (d > 0)
 		return d + ' 天 ' + h + ' 小时';
 	return h + ' 小时 ' + m + ' 分钟';
-}
-
-function formatClock(unixSec, withSeconds) {
-	var d = new Date(unixSec * 1000);
-	var hh = String(d.getHours()).padStart(2, '0');
-	var mm = String(d.getMinutes()).padStart(2, '0');
-	if (!withSeconds)
-		return hh + ':' + mm;
-	var ss = String(d.getSeconds()).padStart(2, '0');
-	return hh + ':' + mm + ':' + ss;
 }
 
 function formatLastSeen(ts, nowSec) {
@@ -235,42 +164,6 @@ function createPortSvg(media) {
 	return svg;
 }
 
-function createSparkline(values, colorVar) {
-	var w = 60, h = 17;
-	var svg = svgNode('svg', { viewBox: '0 0 ' + w + ' ' + h, 'aria-hidden': 'true', class: 'mf-spark' });
-	var pts = (values || []).filter(function(v) { return v != null && Number.isFinite(v); });
-	if (pts.length < 2) {
-		svg.appendChild(svgNode('line', {
-			x1: 2,
-			x2: w - 2,
-			y1: h - 3,
-			y2: h - 3,
-			stroke: 'var(--mf-border)',
-			'stroke-width': 1.4,
-			'stroke-linecap': 'round'
-		}));
-		return svg;
-	}
-	var max = Math.max.apply(null, pts);
-	if (max <= 0)
-		max = 1;
-	var d = '';
-	pts.forEach(function(v, idx) {
-		var x = 2 + (idx / (pts.length - 1)) * (w - 4);
-		var y = (h - 2.5) - (v / max) * (h - 5);
-		d += (idx === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
-	});
-	svg.appendChild(svgNode('path', {
-		d: d,
-		fill: 'none',
-		stroke: colorVar,
-		'stroke-width': 1.6,
-		'stroke-linecap': 'round',
-		'stroke-linejoin': 'round'
-	}));
-	return svg;
-}
-
 function buildDetailText(client) {
 	var parts = ['MAC ' + client.mac, '状态 ' + client.state];
 	if (client.ipv6 && client.ipv6 !== client.ip)
@@ -279,443 +172,6 @@ function buildDetailText(client) {
 		parts.push('无线信号 ' + client.signal + ' dBm');
 	parts.push('速率按 30 秒周期估算，受硬件加速影响');
 	return parts.join('　·　');
-}
-
-function createTrafficChart(container) {
-	var state = { mode: 'line', samples: [], seconds: 300, start: 0, end: 0, max: 10, hoverX: null, barSig: null };
-	var svg = svgNode('svg', { viewBox: '0 0 720 218', role: 'img', class: 'mf-chart-svg' });
-	var tooltip = el('div', 'mf-chart-tip');
-	tooltip.style.display = 'none';
-	add(container, [svg, tooltip]);
-
-	var X0 = 58, X1 = 706, W = X1 - X0, Y0 = 18, Y1 = 178, H = Y1 - Y0;
-	function setAxisLeft(val) {
-		X0 = val;
-		W = X1 - X0;
-	}
-
-	// Build reusable defs & layers
-	var defs = svgNode('defs');
-	var gDown = svgNode('linearGradient', { id: 'mf-grad-down', x1: '0', y1: '0', x2: '0', y2: '1' });
-	gDown.appendChild(svgNode('stop', { offset: '0%', 'stop-color': 'var(--mf-down)', 'stop-opacity': '0.26' }));
-	gDown.appendChild(svgNode('stop', { offset: '100%', 'stop-color': 'var(--mf-down)', 'stop-opacity': '0.01' }));
-	var gUp = svgNode('linearGradient', { id: 'mf-grad-up', x1: '0', y1: '0', x2: '0', y2: '1' });
-	gUp.appendChild(svgNode('stop', { offset: '0%', 'stop-color': 'var(--mf-up)', 'stop-opacity': '0.16' }));
-	gUp.appendChild(svgNode('stop', { offset: '100%', 'stop-color': 'var(--mf-up)', 'stop-opacity': '0.01' }));
-	defs.appendChild(gDown);
-	defs.appendChild(gUp);
-
-	var gridLayer = svgNode('g');
-	var areaLayer = svgNode('g');
-	var lineLayer = svgNode('g');
-	var axisLayer = svgNode('g');
-	var hoverLayer = svgNode('g');
-
-	var hoverLine = svgNode('line', { y1: Y0, y2: Y1, stroke: 'var(--mf-muted)', 'stroke-width': 1, 'stroke-dasharray': '3,3', opacity: '0.65' });
-	var dotDown = svgNode('circle', { r: 4, fill: 'var(--mf-down)', stroke: 'var(--mf-card)', 'stroke-width': 2 });
-	var dotUp = svgNode('circle', { r: 4, fill: 'var(--mf-up)', stroke: 'var(--mf-card)', 'stroke-width': 2 });
-	hoverLayer.style.display = 'none';
-	hoverLayer.appendChild(hoverLine);
-	hoverLayer.appendChild(dotDown);
-	hoverLayer.appendChild(dotUp);
-
-	svg.appendChild(defs);
-	svg.appendChild(gridLayer);
-	svg.appendChild(areaLayer);
-	svg.appendChild(lineLayer);
-	svg.appendChild(axisLayer);
-	svg.appendChild(hoverLayer);
-
-	function calcY(bytesPerSec) {
-		var mbps = Math.min(state.max, Math.max(0, (bytesPerSec || 0) * 8 / 1e6));
-		return Y1 - (mbps / state.max) * H;
-	}
-
-	function updateHover(clientX) {
-		if (state.mode !== 'line')
-			return;
-		var rect = svg.getBoundingClientRect();
-		if (!rect.width)
-			return;
-		var svgX = ((clientX - rect.left) / rect.width) * 720;
-		if (svgX < X0 || svgX > X1 || !state.samples.length) {
-			hideHover();
-			return;
-		}
-		var targetTime = state.start + ((svgX - X0) / W) * state.seconds;
-		var best = null;
-		var bestDist = Infinity;
-		state.samples.forEach(function(s) {
-			if (s.time < state.start || s.rx == null)
-				return;
-			var dist = Math.abs(s.time - targetTime);
-			if (dist < bestDist) {
-				bestDist = dist;
-				best = s;
-			}
-		});
-		if (!best || bestDist > Math.max(15, state.seconds / 25)) {
-			hideHover();
-			return;
-		}
-		var px = X0 + ((best.time - state.start) / state.seconds) * W;
-		var yDown = calcY(best.rx);
-		var yUp = calcY(best.tx);
-
-		hoverLine.setAttribute('x1', px.toFixed(1));
-		hoverLine.setAttribute('x2', px.toFixed(1));
-		dotDown.setAttribute('cx', px.toFixed(1));
-		dotDown.setAttribute('cy', yDown.toFixed(1));
-		dotUp.setAttribute('cx', px.toFixed(1));
-		dotUp.setAttribute('cy', yUp.toFixed(1));
-		hoverLayer.style.display = '';
-
-		tooltip.replaceChildren(
-			el('div', 'mf-tip-time', formatClock(best.time, true)),
-			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), el('strong', '', core.rate(best.rx))]),
-			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), el('strong', '', core.rate(best.tx))])
-		);
-		tooltip.style.display = '';
-		var leftPct = (px / 720) * 100;
-		tooltip.style.left = leftPct > 72 ? '' : (leftPct + '%');
-		tooltip.style.right = leftPct > 72 ? ((100 - leftPct) + '%') : '';
-		tooltip.classList.toggle('is-right', leftPct > 72);
-	}
-
-	function hideHover() {
-		state.hoverX = null;
-		hoverLayer.style.display = 'none';
-		tooltip.style.display = 'none';
-	}
-
-	svg.addEventListener('mousemove', function(e) {
-		if (state.mode !== 'line')
-			return;
-		state.hoverX = e.clientX;
-		updateHover(e.clientX);
-	});
-	svg.addEventListener('mouseleave', hideHover);
-
-	function niceByteCeiling(peakBytes) {
-		if (peakBytes <= 0)
-			return 10 * 1048576;
-		var mb = peakBytes / 1048576;
-		var steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1024, 2048, 5120, 10240, 20480, 51200, 102400];
-		for (var i = 0; i < steps.length; i++) {
-			if (mb <= steps[i])
-				return steps[i] * 1048576;
-		}
-		return Math.ceil(mb / 102400) * 102400 * 1048576;
-	}
-
-	function formatAxisBytes(b) {
-		if (b <= 0)
-			return '0 MB';
-		if (b >= 1073741824) {
-			var g = b / 1073741824;
-			return (g >= 10 ? Math.round(g) : g.toFixed(1)) + ' GB';
-		}
-		var m = b / 1048576;
-		return (m >= 10 ? Math.round(m) : m.toFixed(1)) + ' MB';
-	}
-
-	function updateBars(mode, stats) {
-		var rows = [];
-		var labels = [];
-		var tipTitles = [];
-		var curIdx = -1;
-		if (mode === 'today') {
-			var hourly = (stats && Array.isArray(stats.hourly) && stats.hourly.length === 24) ? stats.hourly : [];
-			curIdx = stats && stats.current_hour != null ? stats.current_hour : -1;
-			for (var h = 0; h < 24; h++) {
-				var pair = hourly[h] || [0, 0];
-				var hh = String(h).padStart(2, '0');
-				var hhNext = String((h + 1) % 24).padStart(2, '0');
-				rows.push([pair[0] || 0, pair[1] || 0]);
-				labels.push(h % 3 === 0 || h === 23 ? (hh + ':00') : '');
-				tipTitles.push('今日 ' + hh + ':00 - ' + hhNext + ':00');
-			}
-		} else {
-			var dates = (stats && Array.isArray(stats.dates)) ? stats.dates : [];
-			var daily = (stats && Array.isArray(stats.daily)) ? stats.daily : [];
-			curIdx = 6;
-			for (var d = 0; d < 7; d++) {
-				var dp = daily[d] || [0, 0];
-				var ds = dates[d] || '';
-				rows.push([dp[0] || 0, dp[1] || 0]);
-				labels.push(d === 6 ? '今日' : (ds.length >= 10 ? ds.slice(5) : ds));
-				tipTitles.push(d === 6 && ds ? ('今日 · ' + ds.slice(5)) : (ds || ('第 ' + (d + 1) + ' 天')));
-			}
-		}
-
-		var sig = mode + '|' + curIdx + '|' + JSON.stringify(rows) + '|' + JSON.stringify(labels);
-		if (state.mode === mode && state.barSig === sig)
-			return;
-		state.mode = mode;
-		state.barSig = sig;
-		hideHover();
-
-		svg.setAttribute('aria-label', mode === 'today' ? '今日全家庭每小时上下行流量' : '最近 7 天全家庭每日上下行流量');
-		gridLayer.replaceChildren();
-		areaLayer.replaceChildren();
-		lineLayer.replaceChildren();
-		axisLayer.replaceChildren();
-
-		var peak = 0;
-		rows.forEach(function(r) {
-			if (r[0] > peak) peak = r[0];
-			if (r[1] > peak) peak = r[1];
-		});
-		var maxBytes = niceByteCeiling(peak);
-		setAxisLeft(formatAxisBytes(maxBytes).length >= 7 ? 62 : 58);
-
-		for (var i = 0; i < 5; i++) {
-			var y = Y0 + (i / 4) * H;
-			gridLayer.appendChild(svgNode('line', {
-				x1: X0, x2: X1, y1: y.toFixed(1), y2: y.toFixed(1),
-				stroke: 'var(--mf-border)', 'stroke-dasharray': i === 4 ? '' : '3,3', 'stroke-width': 1
-			}));
-			var val = maxBytes * (1 - i / 4);
-			var yt = svgNode('text', { x: X0 - 8, y: (y + 4).toFixed(1), 'font-size': 11, 'text-anchor': 'end', fill: 'var(--mf-muted)' });
-			yt.textContent = formatAxisBytes(val);
-			axisLayer.appendChild(yt);
-		}
-
-		var n = rows.length;
-		var slotW = W / n;
-		var barW = mode === 'today' ? Math.max(5, Math.min(9, slotW * 0.34)) : 18;
-		var gapW = mode === 'today' ? 1.5 : 4;
-
-		var hoverBg = svgNode('rect', {
-			y: Y0 - 2,
-			width: Math.max(10, slotW - 4).toFixed(1),
-			height: (H + 4).toFixed(1),
-			rx: 6,
-			class: 'mf-bar-hover-bg'
-		});
-		hoverBg.style.display = 'none';
-		areaLayer.appendChild(hoverBg);
-
-		function showSlot(idx, cx, rx, tx) {
-			hoverBg.setAttribute('x', (X0 + slotW * idx + 2).toFixed(1));
-			hoverBg.style.display = '';
-			tooltip.replaceChildren(
-				el('div', 'mf-tip-time', tipTitles[idx]),
-				add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), el('strong', '', core.bytes(rx))]),
-				add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), el('strong', '', core.bytes(tx))]),
-				add(el('div', 'mf-tip-row mf-tip-total'), [el('span', '', '全家合计'), el('strong', '', core.bytes(rx + tx))])
-			);
-			tooltip.style.display = '';
-			var leftPct = (cx / 720) * 100;
-			tooltip.style.left = leftPct > 68 ? '' : (leftPct + '%');
-			tooltip.style.right = leftPct > 68 ? ((100 - leftPct) + '%') : '';
-			tooltip.classList.toggle('is-right', leftPct > 68);
-		}
-
-		rows.forEach(function(pair, idx) {
-			var rx = pair[0], tx = pair[1];
-			var cx = X0 + slotW * (idx + 0.5);
-			var rxH = rx > 0 ? Math.max(3, (rx / maxBytes) * H) : 2;
-			var txH = tx > 0 ? Math.max(3, (tx / maxBytes) * H) : 2;
-			var g = svgNode('g', { class: 'mf-bar-hover-slot' });
-
-			g.appendChild(svgNode('rect', {
-				x: (cx - barW - gapW / 2).toFixed(1),
-				y: (Y1 - rxH).toFixed(1),
-				width: barW.toFixed(1),
-				height: rxH.toFixed(1),
-				rx: mode === 'today' ? 2 : 4,
-				fill: rx > 0 ? 'var(--mf-down)' : 'var(--mf-border)',
-				opacity: rx > 0 ? '0.92' : '0.45'
-			}));
-			g.appendChild(svgNode('rect', {
-				x: (cx + gapW / 2).toFixed(1),
-				y: (Y1 - txH).toFixed(1),
-				width: barW.toFixed(1),
-				height: txH.toFixed(1),
-				rx: mode === 'today' ? 2 : 4,
-				fill: tx > 0 ? 'var(--mf-up)' : 'var(--mf-border)',
-				opacity: tx > 0 ? '0.88' : '0.45'
-			}));
-
-			if (labels[idx]) {
-				var xl = svgNode('text', {
-					x: cx.toFixed(1),
-					y: 204,
-					'font-size': 11,
-					'text-anchor': 'middle',
-					fill: idx === curIdx ? 'var(--mf-ink)' : 'var(--mf-muted)',
-					'font-weight': idx === curIdx ? '650' : '400'
-				});
-				xl.textContent = labels[idx];
-				axisLayer.appendChild(xl);
-			}
-
-			var hit = svgNode('rect', {
-				x: (X0 + slotW * idx).toFixed(1),
-				y: Y0 - 4,
-				width: slotW.toFixed(1),
-				height: H + 30,
-				fill: 'transparent'
-			});
-			hit.addEventListener('mouseenter', function() { showSlot(idx, cx, rx, tx); });
-			hit.addEventListener('click', function() { showSlot(idx, cx, rx, tx); });
-			g.appendChild(hit);
-			lineLayer.appendChild(g);
-		});
-
-		if (peak <= 0) {
-			var emptyNote = svgNode('text', { x: 380, y: 102, 'font-size': 12, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
-			emptyNote.textContent = mode === 'today' ? '今日按小时统计已启动，随家庭流量自动累积' : '近 7 天统计已启动，随家庭流量自动累积';
-			axisLayer.appendChild(emptyNote);
-		}
-
-		svg.onmouseleave = function() {
-			hoverBg.style.display = 'none';
-			tooltip.style.display = 'none';
-		};
-	}
-
-	function update(samples, seconds) {
-		state.mode = 'line';
-		state.barSig = null;
-		svg.onmouseleave = null;
-		state.samples = samples;
-		state.seconds = seconds;
-		svg.setAttribute('aria-label', '最近 ' + (seconds / 60) + ' 分钟上下行流量曲线');
-
-		gridLayer.replaceChildren();
-		areaLayer.replaceChildren();
-		lineLayer.replaceChildren();
-		axisLayer.replaceChildren();
-
-		var valid = samples.filter(function(s) { return s.rx != null; });
-		if (!valid.length) {
-			var emptyText = svgNode('text', { x: 360, y: 108, 'font-size': 13, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
-			emptyText.textContent = '正在采集真实流量…';
-			axisLayer.appendChild(emptyText);
-			hideHover();
-			return;
-		}
-
-		var end = samples[samples.length - 1].time;
-		var start = end - seconds;
-		var inWindow = valid.filter(function(s) { return s.time >= start; });
-		var peakBytes = inWindow.length
-			? Math.max.apply(null, inWindow.map(function(s) { return Math.max(s.rx || 0, s.tx || 0); }))
-			: 0;
-		var peakMbps = peakBytes * 8 / 1e6;
-		var max = peakMbps <= 0.5 ? 1
-			: peakMbps <= 2 ? 2
-			: peakMbps <= 5 ? 5
-			: peakMbps <= 10 ? 10
-			: peakMbps <= 100 ? Math.ceil(peakMbps / 10) * 10
-			: peakMbps <= 400 ? Math.ceil(peakMbps / 40) * 40
-			: Math.ceil(peakMbps / 100) * 100;
-
-		state.start = start;
-		state.end = end;
-		state.max = max;
-		setAxisLeft(max >= 1000 ? 62 : (max >= 100 ? 65 : 58));
-
-		// Horizontal dashed grid + Y labels
-		for (var i = 0; i < 5; i++) {
-			var y = Y0 + (i / 4) * H;
-			gridLayer.appendChild(svgNode('line', {
-				x1: X0,
-				x2: X1,
-				y1: y.toFixed(1),
-				y2: y.toFixed(1),
-				stroke: 'var(--mf-border)',
-				'stroke-dasharray': i === 4 ? '' : '3,3',
-				'stroke-width': 1
-			}));
-			var labelVal = max * (1 - i / 4);
-			var labelText;
-			if (labelVal >= 1000) {
-				var gbps = labelVal / 1000;
-				labelText = (gbps >= 10 ? Math.round(gbps) : gbps.toFixed(1).replace(/\.0$/, '')) + ' Gbps';
-			} else {
-				labelText = (max <= 2 ? labelVal.toFixed(1) : Math.round(labelVal)) + ' Mbps';
-			}
-			var t = svgNode('text', { x: X0 - 8, y: (y + 4).toFixed(1), 'font-size': 11, 'text-anchor': 'end', fill: 'var(--mf-muted)' });
-			t.textContent = labelText;
-			axisLayer.appendChild(t);
-		}
-
-		// Split into continuous segments and render area + stroke
-		var gapLimit = Math.max(15, seconds / 20);
-		['rx', 'tx'].forEach(function(key) {
-			var segments = [];
-			var seg = [];
-			samples.forEach(function(s) {
-				if (s.time < start || s[key] == null) {
-					if (seg.length) {
-						segments.push(seg);
-						seg = [];
-					}
-					return;
-				}
-				if (seg.length && (s.time - seg[seg.length - 1].time) > gapLimit) {
-					segments.push(seg);
-					seg = [];
-				}
-				seg.push(s);
-			});
-			if (seg.length)
-				segments.push(seg);
-
-			segments.forEach(function(pts) {
-				var lineD = '';
-				var firstX = 0, lastX = 0;
-				pts.forEach(function(s, idx) {
-					var x = X0 + ((s.time - start) / seconds) * W;
-					var y = calcY(s[key]);
-					if (idx === 0)
-						firstX = x;
-					lastX = x;
-					lineD += (idx === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
-				});
-				if (pts.length >= 2) {
-					var areaD = lineD + 'L' + lastX.toFixed(1) + ',' + Y1 + 'L' + firstX.toFixed(1) + ',' + Y1 + 'Z';
-					areaLayer.appendChild(svgNode('path', {
-						d: areaD,
-						fill: key === 'rx' ? 'url(#mf-grad-down)' : 'url(#mf-grad-up)'
-					}));
-				}
-				lineLayer.appendChild(svgNode('path', {
-					d: lineD,
-					fill: 'none',
-					stroke: key === 'rx' ? 'var(--mf-down)' : 'var(--mf-up)',
-					'stroke-width': 2.2,
-					'stroke-linejoin': 'round',
-					'stroke-linecap': 'round'
-				}));
-			});
-		});
-
-		// X-axis clock labels
-		var ticks = 5;
-		for (var k = 0; k <= ticks; k++) {
-			var txPos = X0 + (k / ticks) * W;
-			var ts = Math.round(start + (k / ticks) * seconds);
-			var anchor = k === 0 ? 'start' : (k === ticks ? 'end' : 'middle');
-			var xLabel = svgNode('text', {
-				x: txPos.toFixed(1),
-				y: 204,
-				'font-size': 11,
-				'text-anchor': anchor,
-				fill: 'var(--mf-muted)'
-			});
-			xLabel.textContent = formatClock(ts, false);
-			axisLayer.appendChild(xLabel);
-		}
-
-		if (state.hoverX != null)
-			updateHover(state.hoverX);
-	}
-
-	return { update: update, updateBars: updateBars };
 }
 
 function mount(root, api) {
@@ -1735,7 +1191,7 @@ function mount(root, api) {
 			])
 		]);
 		var chartWrap = el('div', 'mf-chart-wrap');
-		var chartCtrl = createTrafficChart(chartWrap);
+		var chartCtrl = charts.createTrafficChart(chartWrap);
 		add(trafficCard, [add(el('div', 'mf-card-head'), [trafficHeadLeft, trafficTools]), chartWrap]);
 
 		// Internet info card (aligned strictly to match Traffic chart height)
@@ -1961,8 +1417,8 @@ function mount(root, api) {
 		};
 		updateModal = createUpdateModal();
 		settingsModal = createSettingsModal();
-		connModal = overlays.createConnectionsModal(root, api, overlayHelpers);
-		deviceDrawer = overlays.createDeviceDrawer(root, api, overlayHelpers, {
+		connModal = connections.createConnectionsModal(root, api, overlayHelpers);
+		deviceDrawer = drawer.createDeviceDrawer(root, api, overlayHelpers, {
 			onViewConnections: function(target) {
 				if (connModal)
 					connModal.open(target);
@@ -2194,8 +1650,8 @@ function mount(root, api) {
 				var hist = d.history || [];
 				var rxHist = hist.map(function(pt) { return pt[0]; });
 				var txHist = hist.map(function(pt) { return pt[1]; });
-				entry.downSpark.replaceChildren(createSparkline(rxHist, 'var(--mf-down)'));
-				entry.upSpark.replaceChildren(createSparkline(txHist, 'var(--mf-up)'));
+				entry.downSpark.replaceChildren(charts.createSparkline(rxHist, 'var(--mf-down)'));
+				entry.upSpark.replaceChildren(charts.createSparkline(txHist, 'var(--mf-up)'));
 				setText(entry.downText, core.rate(d.rx));
 				setText(entry.upText, core.rate(d.tx));
 			}
