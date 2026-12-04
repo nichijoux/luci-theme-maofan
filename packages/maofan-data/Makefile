@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=maofan-data
 PKG_VERSION:=1.1.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -9,8 +9,8 @@ include $(INCLUDE_DIR)/package.mk
 define Package/maofan-data
   SECTION:=luci
   CATEGORY:=LuCI
-  TITLE:=MaoFan OpenWrt telemetry collector & backend
-  DEPENDS:=+ucode +ucode-mod-fs +ucode-mod-ubus +ucode-mod-uci +rpcd
+  TITLE:=MaoFan ImmortalWrt 21.02 telemetry collector & backend (Lua)
+  DEPENDS:=+lua +luci-lib-nixio +luci-lib-jsonc +libuci-lua +libubus-lua +rpcd
 endef
 
 define Build/Compile
@@ -18,6 +18,7 @@ endef
 
 define Package/maofan-data/install
 	$(CP) ./root/. $(1)/
+	$(INSTALL_BIN) ./root/etc/init.d/maofan-collector $(1)/etc/init.d/maofan-collector
 endef
 
 define Package/maofan-data/conffiles
@@ -27,7 +28,7 @@ endef
 define Package/maofan-data/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
-rm -f /tmp/luci-indexcache.*
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
 /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 /etc/init.d/maofan-collector enable >/dev/null 2>&1 || true
 /etc/init.d/maofan-collector restart >/dev/null 2>&1 || true
