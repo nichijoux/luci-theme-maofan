@@ -2236,6 +2236,128 @@
 
 	initProgressBarLevels();
 
+	/* ============================================================================
+	 * Status → Firewall (iptables / nftables) Target Column -> Soft Action Pills
+	 * Page gated: zero work (no observer, no query) on every other page
+	 * ============================================================================ */
+	function initFirewallTargetPills() {
+		var page = (document.body && document.body.getAttribute('data-page')) || '';
+		if (!/^admin-status-(?:iptables|nftables)/.test(page))
+			return;
+
+		var TARGET_LABELS = ['目标', 'target', '动作', 'action'];
+		var INFO_TARGETS = ['RETURN', 'MASQUERADE', 'SNAT', 'DNAT', 'REDIRECT', 'TCPMSS', 'MARK', 'NOTRACK', 'LOG', 'FLOWOFFLOAD'];
+		var CHAIN_NAME_RE = /^[A-Za-z0-9_.:-]+$/;
+
+		function toneForTarget(txt) {
+			if (txt === 'ACCEPT')
+				return 'tone-ok';
+			if (txt === 'DROP' || txt === 'REJECT' || txt === 'reject')
+				return 'tone-danger';
+			if (INFO_TARGETS.indexOf(txt) !== -1)
+				return 'tone-info';
+			if (CHAIN_NAME_RE.test(txt) && txt !== '-' && txt !== '--')
+				return 'tone-muted';
+			return null;
+		}
+
+		function headerRowOf(tbl) {
+			return tbl.querySelector(':scope > thead > tr')
+				|| tbl.querySelector(':scope > .tr.table-titles')
+				|| tbl.querySelector(':scope > .tr.cbi-section-table-titles')
+				|| tbl.querySelector(':scope > tbody > tr.table-titles')
+				|| tbl.querySelector(':scope > tbody > tr.cbi-section-table-titles');
+		}
+
+		function targetIndex(tbl) {
+			var row = headerRowOf(tbl);
+			if (!row)
+				return -1;
+			var cells = row.children;
+			for (var i = 0; i < cells.length; i++) {
+				var label = (cells[i].textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+				if (label && TARGET_LABELS.indexOf(label) !== -1)
+					return i;
+			}
+			return -1;
+		}
+
+		/* Only rewrite plain text cells: skip widgets, links, badges and existing pills */
+		function isPlainCell(cell) {
+			if (!cell || cell.dataset.mfTargetPill)
+				return false;
+			return !cell.querySelector('a, button, input, select, textarea, img, svg, strong, em, code, .mf-pill, .btn, .cbi-button, .ifacebadge, .label, .cbi-tooltip, span[class]');
+		}
+
+		function decorateTable(tbl) {
+			if (!tbl || tbl.nodeType !== 1)
+				return;
+			var idx = tbl._mfTargetIndex;
+			if (idx == null || idx < 0) {
+				idx = targetIndex(tbl);
+				/* Only cache a positive hit: rows may still be rendering on first scan */
+				if (idx >= 0)
+					tbl._mfTargetIndex = idx;
+			}
+			if (idx < 0)
+				return;
+
+			var rows = tbl.querySelectorAll(':scope > .tr, :scope > tbody > tr, :scope > tr');
+			for (var i = 0; i < rows.length; i++) {
+				var row = rows[i];
+				if (row.classList.contains('table-titles') || row.classList.contains('cbi-section-table-titles') || row.classList.contains('placeholder'))
+					continue;
+
+				var cell = row.children[idx];
+				if (!isPlainCell(cell))
+					continue;
+
+				var txt = (cell.textContent || '').replace(/\s+/g, ' ').trim();
+				if (!txt)
+					continue;
+
+				var tone = toneForTarget(txt);
+				if (!tone)
+					continue;
+
+				var pill = document.createElement('span');
+				pill.className = 'mf-pill is-mono ' + tone;
+				pill.textContent = txt;
+				cell.textContent = '';
+				cell.appendChild(pill);
+				cell.dataset.mfTargetPill = txt;
+			}
+		}
+
+		function scan(container) {
+			if (!container || container.nodeType !== 1)
+				return;
+			if (container.classList && container.classList.contains('table'))
+				decorateTable(container);
+			var list = container.querySelectorAll('.table');
+			for (var i = 0; i < list.length; i++)
+				decorateTable(list[i]);
+		}
+
+		observeLuciContainers(function(target) {
+			scan(target);
+			if (typeof MutationObserver !== 'function')
+				return;
+			var pending = false;
+			new MutationObserver(function() {
+				if (pending)
+					return;
+				pending = true;
+				requestAnimationFrame(function() {
+					pending = false;
+					scan(target);
+				});
+			}).observe(target, { childList: true, subtree: true });
+		});
+	}
+
+	initFirewallTargetPills();
+
 	if (!nav)
 		return;
 

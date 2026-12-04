@@ -3411,11 +3411,18 @@ body[data-page^="admin-status-nftables"] table.table td {
 }
 
 body[data-page^="admin-status-iptables"] h4,
-body[data-page^="admin-status-nftables"] h4 {
-	margin: 16px 0 8px;
-	font-size: 13.5px;
+body[data-page^="admin-status-nftables"] h4,
+body[data-page^="admin-status-iptables"] #maincontent fieldset.cbi-section > legend,
+body[data-page^="admin-status-nftables"] #maincontent fieldset.cbi-section > legend {
+	margin: 18px 0 8px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	background: var(--mf-card-subtle);
+	border: 1px solid var(--mf-border);
+	font-size: 13px;
 	font-weight: 650;
 	color: var(--mf-ink);
+	line-height: 1.4;
 }
 
 body[data-page^="admin-status-iptables"] h4:first-child,
@@ -5017,5 +5024,261 @@ html.mf-page-entering #maincontent,
 @media (max-width: 640px) {
 	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls:not(:has(> .pager)) .control-group > input {
 		width: auto;
+	}
+}
+
+/* ============================================================================
+ * Shared Soft Status Pills (.mf-pill)
+ * Reused by Status → Firewall / Firewall Rules / later status modules
+ * ============================================================================ */
+.mf-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 9px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 600;
+	line-height: 1.45;
+	white-space: nowrap;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-muted-bg);
+	color: var(--mf-muted);
+}
+
+.mf-pill.is-mono {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 11.5px;
+}
+
+.mf-pill.tone-ok {
+	background: var(--mf-ok-bg);
+	color: var(--mf-ok-fg);
+	border-color: rgba(37, 184, 101, 0.24);
+}
+
+.mf-pill.tone-warn {
+	background: var(--mf-warn-bg);
+	color: var(--mf-warn-fg);
+	border-color: rgba(212, 136, 6, 0.24);
+}
+
+.mf-pill.tone-danger {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+	border-color: rgba(217, 48, 54, 0.24);
+}
+
+.mf-pill.tone-info {
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+	border-color: rgba(24, 163, 186, 0.24);
+}
+
+.mf-pill.tone-muted {
+	background: var(--mf-muted-bg);
+	color: var(--mf-muted);
+	border-color: var(--mf-border);
+}
+
+/* ============================================================================
+ * Status → Firewall (iptables / nftables) Target Column Layout
+ * ============================================================================ */
+@media (min-width: 801px) {
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) .table :is(tr, .tr):not(.placeholder) > :is(th, .th, td, .td):nth-child(-n + 3) {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) .table :is(tr, .tr):not(.placeholder):not(.table-titles):not(.cbi-section-table-titles) > :is(td, .td):nth-child(6),
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) .table :is(tr, .tr):not(.placeholder):not(.table-titles):not(.cbi-section-table-titles) > :is(td, .td):nth-child(7) {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 12px;
+		color: var(--mf-muted);
+		overflow-wrap: anywhere;
+		word-break: break-word;
+	}
+}
+
+/* ============================================================================
+ * Status → Overview (S1)
+ * KV rows (System / Memory / Storage), interface cards, DHCP leases, assoc list
+ * ============================================================================ */
+@media (min-width: 801px) {
+	body[data-page="admin-status-overview"] .table[data-mf-table="kv"] .tr > .td:first-child {
+		width: 33%;
+		color: var(--mf-muted);
+		font-weight: 550;
+		font-size: 13px;
+	}
+
+	body[data-page="admin-status-overview"] .table[data-mf-table="kv"] .tr > .td:last-child {
+		color: var(--mf-ink);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+}
+
+/* Network & Wireless status cards: muted "<b>label</b> value" rows */
+.network-status-table .ifacebadge.large > span strong {
+	color: var(--mf-muted);
+	font-weight: 550;
+	margin-right: 4px;
+}
+
+.network-status-table .ifacebadge.large > span,
+.network-status-table .ifacebadge.large {
+	line-height: 1.65;
+	font-variant-numeric: tabular-nums;
+}
+
+:is(#lease_status_table, #lease6_status_table, #leases6_status_table) .tr:not(.placeholder) > .td:first-child {
+	font-weight: 600;
+	color: var(--mf-ink);
+}
+
+:is(#lease_status_table, #lease6_status_table, #leases6_status_table) .tr:not(.placeholder) > .td:nth-child(2),
+:is(#lease_status_table, #lease6_status_table, #leases6_status_table) .tr:not(.placeholder) > .td:nth-child(3) {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	color: var(--mf-muted);
+}
+
+:is(#lease_status_table, #lease6_status_table, #leases6_status_table) .tr:not(.placeholder) > .td:last-child {
+	font-variant-numeric: tabular-nums;
+	color: var(--mf-muted);
+}
+
+/* Wireless associated stations (Host / MAC / Disconnect) */
+:is(#wifi_assoclist_table, .assoclist) .tr:not(.table-titles):not(.placeholder) > .td:first-child {
+	white-space: normal;
+}
+
+:is(#wifi_assoclist_table, .assoclist) .tr:not(.table-titles):not(.placeholder) > .td:is([data-title*="Host"], [data-title*="主机"]) {
+	font-weight: 600;
+	color: var(--mf-ink);
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+:is(#wifi_assoclist_table, .assoclist) .tr:not(.table-titles):not(.placeholder) > .td[data-title*="MAC"] {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	color: var(--mf-muted);
+	white-space: nowrap;
+}
+
+:is(#wifi_assoclist_table, .assoclist) .tr:not(.table-titles):not(.placeholder) > .td :is(.cbi-button, .btn, button) {
+	box-sizing: border-box;
+	min-height: 29px;
+	padding: 4px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+	white-space: nowrap;
+}
+
+/* Font safety: Chinese card labels must never inherit the mono columns above */
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"], body[data-page="admin-status-overview"], body[data-page="admin-status-processes"]) .td[data-title]::before,
+:is(#lease_status_table, #lease6_status_table, #leases6_status_table, #wifi_assoclist_table, .assoclist) .td[data-title]::before {
+	font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* ============================================================================
+ * Status → System Processes (S5)
+ * Tight numeric columns, mono command, graded signal buttons (HUP / TERM / KILL)
+ * ============================================================================ */
+@media (min-width: 801px) {
+	body[data-page="admin-status-processes"] .table .tr.table-titles > .th:first-child,
+	body[data-page="admin-status-processes"] .table .tr.table-titles > .th:nth-child(4),
+	body[data-page="admin-status-processes"] .table .tr.table-titles > .th:nth-child(5) {
+		text-align: right;
+	}
+
+	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > .td:first-child,
+	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > .td[data-name="PID"] {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		color: var(--mf-muted);
+	}
+
+	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > .td:is(:nth-child(4), [data-name="CPU"]),
+	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > .td:is(:nth-child(5), [data-name="MEM"]) {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		color: var(--mf-ink);
+		font-weight: 550;
+	}
+
+	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > .td:nth-child(3),
+	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > .td[data-name="COMMAND"] {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 12px;
+		overflow-wrap: anywhere;
+		word-break: break-word;
+		line-height: 1.5;
+	}
+}
+
+body[data-page="admin-status-processes"] .td[data-name="USER"],
+body[data-page="admin-status-processes"] .td[data-name="OWNER"] {
+	color: var(--mf-muted);
+}
+
+/* Compact uniform sizing for every signal button in the process list */
+body[data-page="admin-status-processes"] .table .tr:not(.placeholder):not(.table-titles) > .td :is(button, .btn, .cbi-button) {
+	box-sizing: border-box;
+	min-height: 29px;
+	padding: 4px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+	white-space: nowrap;
+	background-image: none;
+	box-shadow: none;
+}
+
+/* TERM (terminate) → soft amber warning */
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:nth-last-child(2) :is(button, .btn, .cbi-button) {
+	background: var(--mf-warn-bg);
+	color: var(--mf-warn-fg);
+	border-color: rgba(212, 136, 6, 0.28) !important;
+}
+
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:nth-last-child(2) :is(button, .btn, .cbi-button):hover {
+	background: var(--mf-down);
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(230, 126, 34, 0.24);
+}
+
+/* KILL (force stop) → soft danger red */
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:last-child :is(button, .btn, .cbi-button) {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+	border-color: rgba(217, 48, 54, 0.26) !important;
+}
+
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:last-child :is(button, .btn, .cbi-button):hover {
+	background: var(--mf-danger);
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
+}
+
+/* Mobile: keep graded signal colours, restore left-aligned card content */
+@media (max-width: 800px) {
+	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > :is(td, .td) {
+		text-align: left !important;
+		white-space: normal;
+	}
+
+	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > :is(td, .td) :is(button, .btn, .cbi-button) {
+		min-height: 29px;
+		padding: 4px 10px;
+		font-size: 12px;
+		border-radius: 8px;
 	}
 }
