@@ -1217,6 +1217,14 @@ function mount(root, api) {
 						document.documentElement.setAttribute('data-nav', 'top');
 						document.querySelectorAll('#topmenu li.mf-branch.mf-open').forEach(function(b) {
 							b.classList.remove('mf-open');
+							var link = b.querySelector(':scope > a');
+							if (link)
+								link.setAttribute('aria-expanded', 'false');
+							var sub = b.querySelector(':scope > ul.dropdown-menu');
+							if (sub) {
+								sub.style.height = '';
+								sub.style.transition = '';
+							}
 						});
 					} else {
 						document.documentElement.removeAttribute('data-nav');

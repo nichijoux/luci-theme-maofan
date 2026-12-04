@@ -68,6 +68,16 @@ return baseclass.extend({
 		if (children.length == 0 || level > 1)
 			return E([]);
 
+		if (!level) {
+			children.sort(function(a, b) {
+				var wA = a.name === 'dashboard' ? -1 : ((typeof a.order === 'number') ? a.order : 1000);
+				var wB = b.name === 'dashboard' ? -1 : ((typeof b.order === 'number') ? b.order : 1000);
+				if (wA !== wB)
+					return wA - wB;
+				return a.name > b.name ? 1 : (a.name < b.name ? -1 : 0);
+			});
+		}
+
 		children.forEach(L.bind(function(child) {
 			var submenu = this.renderMainMenu(child, url + '/' + child.name, (level || 0) + 1);
 			var subclass = (!level && submenu.firstElementChild) ? 'dropdown' : '';
