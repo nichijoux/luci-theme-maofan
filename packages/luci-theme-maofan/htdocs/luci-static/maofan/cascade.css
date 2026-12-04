@@ -5282,3 +5282,342 @@ body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles
 		border-radius: 8px;
 	}
 }
+
+/* ============================================================================
+ * Status → System Log / Kernel Log (S4)
+ * Terminal card: toolbar (filter / wrap / bottom / copy) + monospace textarea
+ * ============================================================================ */
+.mf-log-card {
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	border-radius: 16px;
+	box-shadow: var(--mf-shadow);
+	overflow: hidden;
+	margin-bottom: 16px;
+}
+
+/* LuCI already wraps #syslog in a .cbi-section: merge the frames, never nest cards */
+:is(body[data-page^="admin-status-syslog"], body[data-page^="admin-status-dmesg"]) .cbi-section:has(> .mf-log-card) {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	margin-bottom: 0;
+}
+
+:is(body[data-page^="admin-status-syslog"], body[data-page^="admin-status-dmesg"]) .cbi-section:has(> .mf-log-card) > :not(.mf-log-card) {
+	margin: 12px 14px;
+}
+
+.mf-log-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	padding: 10px 14px;
+	background: var(--mf-card-subtle);
+	border-bottom: 1px solid var(--mf-border);
+}
+
+.mf-log-toolbar-left,
+.mf-log-toolbar-actions {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 8px;
+}
+
+input.mf-log-filter {
+	width: 240px;
+	max-width: 100%;
+	height: 32px;
+	min-height: 32px;
+	padding: 0 11px;
+	border-radius: 8px;
+	font-size: 12.5px;
+}
+
+.mf-log-count {
+	flex: 0 0 auto;
+	font-variant-numeric: tabular-nums;
+}
+
+.mf-log-btn {
+	height: 30px;
+	min-height: 30px;
+	padding: 0 11px;
+	border-radius: 8px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+	background-image: none;
+	color: var(--mf-ink);
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 550;
+	line-height: 1;
+	box-shadow: none;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	white-space: nowrap;
+	transition: background 0.15s ease, color 0.15s ease, border-color 0.16s ease;
+}
+
+.mf-log-btn:hover {
+	background: var(--mf-card-subtle);
+	border-color: var(--border-color-high) !important;
+	box-shadow: none;
+}
+
+.mf-log-btn.is-active {
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+	border-color: rgba(24, 163, 186, 0.3) !important;
+}
+
+/* Keep native id / readonly / wrap contract, only restyle the shell */
+#syslog.mf-log-textarea,
+.mf-log-card textarea.mf-log-textarea {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 14px 16px;
+	border: 0;
+	border-radius: 0;
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	min-height: 58vh;
+	max-height: 74vh;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	line-height: 1.65;
+	resize: vertical;
+	box-shadow: none;
+}
+
+/* No blue/teal focus ring: it would be clipped by the card corners */
+#syslog.mf-log-textarea:focus,
+#syslog.mf-log-textarea:focus-visible,
+.mf-log-card textarea.mf-log-textarea:focus,
+.mf-log-card textarea.mf-log-textarea:focus-visible {
+	box-shadow: none !important;
+	border: 0 !important;
+	outline: none;
+}
+
+#syslog.mf-log-textarea.is-wrap,
+.mf-log-card textarea.mf-log-textarea.is-wrap {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* Wrap off must beat the mobile ".cbi-section #syslog { pre-wrap }" fallback */
+#syslog.mf-log-textarea:not(.is-wrap),
+.mf-log-card textarea.mf-log-textarea:not(.is-wrap) {
+	white-space: pre;
+	overflow-wrap: normal;
+	word-break: normal;
+}
+
+@media (max-width: 640px) {
+	.mf-log-toolbar-left {
+		flex: 1 1 100%;
+	}
+
+	input.mf-log-filter {
+		flex: 1 1 160px;
+		width: auto;
+	}
+}
+
+/* ============================================================================
+ * System → Startup (Y2)
+ * Initscripts: numeric priority column, mono script names, compact action pills
+ * ============================================================================ */
+@media (min-width: 801px) {
+	body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr) > :is(.td, td):first-child {
+		width: 1%;
+		white-space: nowrap;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 12px;
+		color: var(--mf-muted);
+	}
+
+	body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr) > :is(.th, th):first-child {
+		text-align: center;
+	}
+}
+
+/* Initscript names: mono on desktop; the card label stays system sans-serif */
+body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr) > :is(.td, td):nth-child(2) {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--mf-ink);
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+/* Font safety: Chinese mobile row labels must never fall back to a serif/mono font */
+body[data-page="admin-system-startup"] .td[data-title]::before,
+body[data-page="admin-system-startup"] .tr > td[data-title]::before {
+	font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-weight: 550;
+}
+
+/* Every row action shares one compact pill footprint */
+body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td) :is(button, .btn, .cbi-button) {
+	box-sizing: border-box;
+	min-height: 29px;
+	padding: 4px 11px;
+	font-size: 12px;
+	border-radius: 8px;
+	white-space: nowrap;
+	background-image: none;
+	box-shadow: none;
+}
+
+/* Enabled → soft green pill; hover deepens to solid green */
+body[data-page="admin-system-startup"] .cbi-button-positive {
+	background: var(--mf-ok-bg);
+	color: var(--mf-ok-fg);
+	border-color: rgba(37, 184, 101, 0.28) !important;
+}
+
+body[data-page="admin-system-startup"] .cbi-button-positive:hover {
+	background: var(--mf-green);
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(37, 184, 101, 0.24);
+}
+
+/* Disabled / stopped → soft red, solid on hover */
+body[data-page="admin-system-startup"] .cbi-button-negative {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+	border-color: rgba(217, 48, 54, 0.24) !important;
+}
+
+body[data-page="admin-system-startup"] .cbi-button-negative:hover {
+	background: var(--mf-danger);
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
+}
+
+/* Disabled state often renders as neutral / reset → soft grey, never white-on-white */
+body[data-page="admin-system-startup"] :is(.cbi-button-neutral, .cbi-button-reset) {
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	border-color: var(--mf-border) !important;
+	box-shadow: none;
+}
+
+body[data-page="admin-system-startup"] :is(.cbi-button-neutral, .cbi-button-reset):hover {
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	border-color: var(--border-color-high) !important;
+	box-shadow: none;
+}
+
+/* Stop sits in the last cell (alone or as the last action button): tint it soft danger */
+body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td):last-child :is(button, .btn, .cbi-button):last-of-type:not(.cbi-button-positive):not(.cbi-button-apply) {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+	border-color: rgba(217, 48, 54, 0.24) !important;
+}
+
+body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td):last-child :is(button, .btn, .cbi-button):last-of-type:not(.cbi-button-positive):not(.cbi-button-apply):hover {
+	background: var(--mf-danger);
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
+}
+
+/* /etc/rc.local script editor */
+body[data-page="admin-system-startup"] textarea {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 300px;
+	padding: 14px 16px;
+	border-radius: 12px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12.5px;
+	line-height: 1.65;
+	background: var(--mf-card-subtle);
+}
+
+/* ============================================================================
+ * System → Backup / Flash Firmware (Y5)
+ * ============================================================================ */
+body[data-page="admin-system-flash"] .cbi-section .cbi-value {
+	padding: 12px 0;
+}
+
+body[data-page="admin-system-flash"] .cbi-section .cbi-value-field,
+body[data-page="admin-system-flash"] .cbi-section .cbi-value-description {
+	line-height: 1.6;
+}
+
+body[data-page="admin-system-flash"] .cbi-section .cbi-value-description {
+	color: var(--mf-muted);
+	font-size: 12.5px;
+}
+
+body[data-page="admin-system-flash"] .cbi-section :is(button, .btn, .cbi-button) {
+	min-height: 34px;
+	border-radius: 9px;
+}
+
+/* Destructive actions (reset / negative) inside flash cards stay clearly layered below backup buttons */
+body[data-page="admin-system-flash"] .cbi-section :is(.cbi-button-reset, .cbi-button-negative, .cbi-button-remove) {
+	background: var(--mf-danger-bg);
+	background-image: none;
+	color: var(--mf-danger-fg);
+	border-color: rgba(217, 48, 54, 0.24) !important;
+	box-shadow: none;
+}
+
+body[data-page="admin-system-flash"] .cbi-section :is(.cbi-button-reset, .cbi-button-negative, .cbi-button-remove):hover {
+	background: var(--mf-danger);
+	background-image: none;
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
+}
+
+/* Apply overlay (configuration diff) keeps the same card rhythm as the page */
+body[data-page="admin-system-flash"] #cbi-apply-overlay :is(.cbi-section, .cbi-diff, table.table, .table) {
+	margin-bottom: 12px;
+}
+
+body[data-page="admin-system-flash"] #cbi-apply-overlay :is(.cbi-section, .cbi-diff, table.table, .table):last-child {
+	margin-bottom: 0;
+}
+
+/* ============================================================================
+ * System → Reboot (Y5)
+ * 21.02 reboot.js renders plain <h2> / <p> / .alert-message / <hr> / button
+ * ============================================================================ */
+body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section)) > :is(p, .cbi-map-descr) {
+	line-height: 1.65;
+	color: var(--mf-muted);
+	font-size: 13px;
+}
+
+body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section)) > .alert-message {
+	margin: 12px 0;
+}
+
+body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section)) :is(button, .btn, .cbi-button) {
+	min-height: 38px;
+	padding: 8px 20px;
+	border-radius: 10px;
+	font-size: 13.5px;
+	font-weight: 600;
+}
