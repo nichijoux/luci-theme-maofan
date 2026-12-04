@@ -17,6 +17,7 @@
   - 针对 21.02 固件补充了 `df` 磁盘容量回退、21.02 版 TurboACC 参数识别、传统 `ifname` 网口识别、`/proc/net/arp` 邻居回退以及纯 Lua `nixio` UDP STUN 探测回退。
 - **仪表盘应用（`luci-app-maofan`）**
   - 原生兼容 OpenWrt / ImmortalWrt 21.02 的 LuCI Client-Side JS View（`menu.d`、`acl.d`、`view/maofan/overview.js`），软件管理快捷跳转优先适配 `admin/system/opkg`。
+- 登录页和管理界面的外观开关支持浅色、深色和跟随系统。管理界面页脚可查看已安装的主题版本和随安装包提供的更新日志。
 
 ---
 
@@ -72,16 +73,16 @@ python3 scripts/build-ipk.py
 ```
 
 执行后会在 `dist/` 目录生成 3 个架构无关（`all`）安装包：
-- `dist/maofan-data_1.3.0-r1_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
-- `dist/luci-app-maofan_1.3.0-r1_all.ipk`（家庭网络仪表盘页面）
-- `dist/luci-theme-maofan_1.3.0-r1_all.ipk`（MaoFan 主题外壳与登录页）
+- `dist/maofan-data_1.3.0-r2_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
+- `dist/luci-app-maofan_1.3.0-r2_all.ipk`（家庭网络仪表盘页面）
+- `dist/luci-theme-maofan_1.3.0-r2_all.ipk`（MaoFan 主题外壳与登录页）
 
 #### 2. 上传到路由器 `/tmp/`
 
 将这三个 `.ipk` 与 `install.sh` 上传到路由器的 `/tmp/` 目录。下例中的 `-O` 适用于未提供 SFTP 服务的 SSH 设备。把地址换成路由器的实际管理地址。
 
 ```sh
-scp -O dist/maofan-data_1.3.0-r1_all.ipk dist/luci-app-maofan_1.3.0-r1_all.ipk dist/luci-theme-maofan_1.3.0-r1_all.ipk install.sh root@192.168.1.1:/tmp/
+scp -O dist/maofan-data_1.3.0-r2_all.ipk dist/luci-app-maofan_1.3.0-r2_all.ipk dist/luci-theme-maofan_1.3.0-r2_all.ipk install.sh root@192.168.1.1:/tmp/
 ```
 
 #### 3. 在路由器 SSH 中安装并启用
@@ -95,7 +96,7 @@ sh /tmp/install.sh --local-dir /tmp --no-enable
 也可以通过 `opkg` 安装完整套件：
 
 ```sh
-opkg install /tmp/maofan-data_1.3.0-r1_all.ipk /tmp/luci-app-maofan_1.3.0-r1_all.ipk /tmp/luci-theme-maofan_1.3.0-r1_all.ipk
+opkg install /tmp/maofan-data_1.3.0-r2_all.ipk /tmp/luci-app-maofan_1.3.0-r2_all.ipk /tmp/luci-theme-maofan_1.3.0-r2_all.ipk
 ```
 
 **仅安装纯主题（不需要仪表盘和后台采集器）：**
@@ -119,7 +120,7 @@ uci commit luci
 sh /tmp/install.sh --uninstall
 ```
 
-已安装同一 21.02 版的 `1.1.0-r1` / `1.1.0-r2` / `1.2.x` 时，按同样步骤安装 `1.3.0-r1` 即可直接升级。
+已安装同一 21.02 版的 `1.1.x`、`1.2.x` 或 `1.3.0-r1` 时，按同样步骤安装 `1.3.0-r2` 即可直接升级。
 
 ---
 

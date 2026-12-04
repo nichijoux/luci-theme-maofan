@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-theme-maofan
 PKG_VERSION:=1.3.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -23,6 +23,8 @@ define Package/luci-theme-maofan/install
 	$(CP) ./htdocs/. $(1)/www/
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/view
 	$(CP) ./luasrc/view/. $(1)/usr/lib/lua/luci/view/
+	$(INSTALL_DIR) $(1)/usr/share/maofan
+	printf '%s\n' '$(PKG_VERSION)-r$(PKG_RELEASE)' > $(1)/usr/share/maofan/theme-version
 endef
 
 define Package/luci-theme-maofan/postinst

@@ -120,16 +120,8 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 		<title><%=pcdata(brand_title)%> - 登录</title>
 		<link rel="icon" href="<%=media%>/cat-logo.svg" type="image/svg+xml">
-		<script>
-			(function() {
-				try {
-					var m = localStorage.getItem('maofan-mode') || 'auto';
-					var isDark = m === 'dark' || (m === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-					document.documentElement.setAttribute('data-darkmode', String(!!isDark));
-				} catch (e) {}
-			})();
-		</script>
-		<link rel="stylesheet" href="<%=media%>/login.css?v=1.3.0-5">
+		<script src="<%=media%>/appearance.js?v=1.3.0-r2"></script>
+		<link rel="stylesheet" href="<%=media%>/login.css?v=1.3.0-r2">
 	</head>
 	<body class="mf-login-body" data-gradient="0">
 		<div class="mf-login-bg" aria-hidden="true">
@@ -155,14 +147,7 @@
 							<div class="mf-login-model"><%=pcdata(model)%></div>
 						<% end %>
 					</div>
-					<div id="mf-login-mode" class="mf-mode-switch" role="group" aria-label="深浅模式切换">
-						<button type="button" class="mf-mode-btn" data-mode="light" title="浅色模式" aria-label="浅色模式">
-							<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-						</button>
-						<button type="button" class="mf-mode-btn" data-mode="dark" title="深色模式" aria-label="深色模式">
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
-						</button>
-					</div>
+					<%+themes/maofan/theme_mode%>
 				</header>
 
 				<% if fuser then %>
@@ -211,35 +196,13 @@
 
 		<script>
 			(function() {
-				var root = document.documentElement;
 				var body = document.body;
-				var modeWrap = document.getElementById('mf-login-mode');
 				var pwd = document.getElementById('luci_password');
 				var user = document.getElementById('luci_username');
 				var pwdToggle = document.getElementById('mf-pwd-toggle');
 				var bgBtn = document.getElementById('mf-bg-next');
 				var layerA = document.getElementById('mf-photo-a');
 				var layerB = document.getElementById('mf-photo-b');
-
-				function applyMode(dark) {
-					root.setAttribute('data-darkmode', String(dark));
-					if (!modeWrap) return;
-					var lBtn = modeWrap.querySelector('[data-mode="light"]');
-					var dBtn = modeWrap.querySelector('[data-mode="dark"]');
-					if (lBtn) lBtn.classList.toggle('is-active', !dark);
-					if (dBtn) dBtn.classList.toggle('is-active', dark);
-				}
-
-				applyMode(root.getAttribute('data-darkmode') === 'true');
-
-				if (modeWrap) {
-					modeWrap.addEventListener('click', function(ev) {
-						var btn = ev.target.closest('[data-mode]');
-						var nextDark = btn ? btn.getAttribute('data-mode') === 'dark' : root.getAttribute('data-darkmode') !== 'true';
-						applyMode(nextDark);
-						try { localStorage.setItem('maofan-mode', nextDark ? 'dark' : 'light'); } catch (e) {}
-					});
-				}
 
 				if (pwdToggle && pwd) {
 					pwdToggle.addEventListener('click', function() {

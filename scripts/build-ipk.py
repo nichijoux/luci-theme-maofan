@@ -9,7 +9,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist'
 OUT.mkdir(exist_ok=True)
-VERSION = '1.3.0-r1'
+VERSION = '1.3.0-r2'
 BUILD_MTIME = int(time.time())
 
 DEPS = {
@@ -93,6 +93,8 @@ for pkg, deps in DEPS.items():
 					raw = raw.replace(b'\r\n', b'\n')
 				mode = 0o755 if is_executable(rel_posix) else 0o644
 				files.append(('./' + rel_posix, raw, mode))
+	if pkg == 'luci-theme-maofan':
+		files.append(('./usr/share/maofan/theme-version', (VERSION + '\n').encode('ascii'), 0o644))
 
 	control = (
 		f'Package: {pkg}\n'

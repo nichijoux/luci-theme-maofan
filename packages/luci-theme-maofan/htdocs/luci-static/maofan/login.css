@@ -322,7 +322,7 @@ html[data-darkmode="true"] .mf-login-cat {
 	line-height: 1.35;
 }
 
-/* Sun / Moon Pill Toggle */
+/* Appearance controls */
 .mf-mode-switch {
 	display: inline-flex;
 	align-items: center;
@@ -363,6 +363,16 @@ html[data-darkmode="true"] .mf-login-cat {
 	background: var(--mf-primary);
 	color: var(--mf-primary-fg);
 	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
+}
+
+.mf-mode-btn[data-mode="auto"] {
+	font-size: 10px;
+	font-weight: 650;
+}
+
+.mf-mode-btn:focus-visible {
+	outline: 2px solid var(--mf-ink);
+	outline-offset: 2px;
 }
 
 /* Error Banner */

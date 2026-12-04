@@ -547,9 +547,12 @@ header #indicators [data-indicator][data-clickable]:hover {
 	color: var(--mf-ink);
 }
 
-.mf-mode-btn.is-active,
-html[data-darkmode="false"] .mf-mode-btn[data-mode="light"],
-html[data-darkmode="true"] .mf-mode-btn[data-mode="dark"] {
+.mf-mode-btn[data-mode="auto"] {
+	font-size: 10px;
+	font-weight: 650;
+}
+
+.mf-mode-btn.is-active {
 	background: var(--mf-primary);
 	color: var(--mf-primary-fg);
 	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
@@ -634,6 +637,7 @@ body > footer {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
+	flex-wrap: wrap;
 	text-align: right;
 	gap: 8px;
 	transition: margin-left 0.18s ease;
@@ -652,6 +656,62 @@ body > footer a {
 
 body > footer a:hover {
 	color: var(--mf-ink);
+	text-decoration: underline;
+}
+
+.mf-about {
+	min-width: 0;
+}
+
+.mf-about[open] {
+	flex-basis: 100%;
+}
+
+.mf-about summary {
+	width: fit-content;
+	margin-inline-start: auto;
+	padding: 3px 6px;
+	border-radius: 5px;
+	color: var(--mf-ink);
+	cursor: pointer;
+}
+
+.mf-about summary:focus-visible {
+	outline: 2px solid var(--mf-ink);
+	outline-offset: 2px;
+}
+
+.mf-about-content {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 450px;
+	margin: 8px 0 0 auto;
+	padding: 14px 16px;
+	border: 1px solid var(--mf-border);
+	border-radius: 10px;
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	font-size: 13px;
+	line-height: 1.55;
+	text-align: start;
+}
+
+.mf-about-content h2 {
+	margin: 0 0 8px;
+	font-size: 15px;
+}
+
+.mf-about-content h3 {
+	margin: 8px 0 3px;
+	font-size: 13px;
+}
+
+.mf-about-content ul {
+	margin: 0 0 8px;
+	padding-inline-start: 1.25rem;
+}
+
+.mf-about-content a {
 	text-decoration: underline;
 }
 
@@ -706,19 +766,11 @@ body > footer a:hover {
 		gap: 8px;
 	}
 	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-mode-switch {
-		padding: 3px;
+		flex-direction: column;
 	}
-	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-mode-btn:not(.is-active),
-	html[data-sidebar="collapsed"]:not([data-nav="top"])[data-darkmode="false"] .mf-mode-btn[data-mode="dark"],
-	html[data-sidebar="collapsed"]:not([data-nav="top"])[data-darkmode="true"] .mf-mode-btn[data-mode="light"] {
-		display: none;
-	}
-	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-mode-btn.is-active,
-	html[data-sidebar="collapsed"]:not([data-nav="top"])[data-darkmode="false"] .mf-mode-btn[data-mode="light"],
-	html[data-sidebar="collapsed"]:not([data-nav="top"])[data-darkmode="true"] .mf-mode-btn[data-mode="dark"] {
-		display: inline-flex;
+	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-mode-btn {
 		width: 30px;
-		height: 30px;
+		height: 26px;
 	}
 	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-collapse-arrow {
 		transform: rotate(180deg);

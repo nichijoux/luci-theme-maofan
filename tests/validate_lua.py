@@ -126,7 +126,7 @@ def main():
 		print('LUA OK:', f.name)
 
 	htm_files = sorted(ROOT.glob('packages/luci-theme-maofan/luasrc/view/themes/maofan/*.htm'))
-	assert len(htm_files) == 3, len(htm_files)
+	assert len(htm_files) == 4, len(htm_files)
 	tag_re = re.compile(r'<%([-+:=#]?)([\s\S]*?)-?%>')
 	for f in htm_files:
 		src = f.read_text(encoding='utf-8')

@@ -28,6 +28,8 @@ for pkg in ipks:
 				content = d.extractfile(m).read()
 				if name.endswith('.json'):
 					json.loads(content)
+				if name == 'usr/share/maofan/theme-version':
+					assert content.decode('ascii').strip() == pkg.name.split('_')[1]
 				if name.endswith(('.lua', '.htm', '.sh')) or 'libexec/rpcd/' in name or 'etc/init.d/' in name or 'uci-defaults/' in name or name.endswith('maofan-run'):
 					assert b'\r\n' not in content, f'CRLF found in {pkg.name}:{name}'
 				if (
@@ -44,6 +46,9 @@ for req in [
 	'usr/lib/lua/luci/view/themes/maofan/header.htm',
 	'usr/lib/lua/luci/view/themes/maofan/footer.htm',
 	'usr/lib/lua/luci/view/themes/maofan/sysauth.htm',
+	'usr/lib/lua/luci/view/themes/maofan/theme_mode.htm',
+	'usr/share/maofan/theme-version',
+	'www/luci-static/maofan/appearance.js',
 	'www/luci-static/maofan/cascade.css',
 	'www/luci-static/maofan/login.css',
 	'www/luci-static/resources/menu-maofan.js',
