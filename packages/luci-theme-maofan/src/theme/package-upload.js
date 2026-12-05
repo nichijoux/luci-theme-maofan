@@ -1,4 +1,4 @@
-function mountThemePackageUpload(observeLuciContainers) {
+function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 	var luci = window.L;
 	if (!/^(admin-system-opkg|admin-system-package-manager)$/.test(document.body.dataset.page)
 		|| !luci || !luci.hasViewPermission() || !window.crypto)
@@ -16,6 +16,39 @@ function mountThemePackageUpload(observeLuciContainers) {
 	function text(value) {
 		// LuCI's E() may parse strings as markup.
 		return document.createTextNode(String(value));
+	}
+
+	function formatBytes(bytes) {
+		if (bytes == null || !Number.isFinite(bytes) || bytes < 0)
+			return '';
+		if (bytes < 1024)
+			return bytes + ' B';
+		if (bytes < 1048576)
+			return (bytes / 1024).toFixed(1) + ' KB';
+		if (bytes < 1073741824)
+			return (bytes / 1048576).toFixed(2) + ' MB';
+		return (bytes / 1073741824).toFixed(2) + ' GB';
+	}
+
+	function makeSvg(paths, cls) {
+		if (typeof createSvgEl === 'function') {
+			var svg = createSvgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', 'class': cls });
+			paths.forEach(function(d) {
+				svg.appendChild(createSvgEl('path', { d: d }));
+			});
+			return svg;
+		}
+		var ns = 'http://www.w3.org/2000/svg';
+		var fallback = document.createElementNS(ns, 'svg');
+		fallback.setAttribute('viewBox', '0 0 24 24');
+		fallback.setAttribute('aria-hidden', 'true');
+		fallback.setAttribute('class', cls);
+		paths.forEach(function(d) {
+			var p = document.createElementNS(ns, 'path');
+			p.setAttribute('d', d);
+			fallback.appendChild(p);
+		});
+		return fallback;
 	}
 
 	var picker;
@@ -66,9 +99,15 @@ function mountThemePackageUpload(observeLuciContainers) {
 		async function install(files) {
 			var prefix = uploadPrefix + batchId() + '-';
 			var paths = [];
-			var status = E('p', { 'role': 'status' });
+			var status = E('span', { 'class': 'mf-up-stat', 'role': 'status' }, text('准备上传…'));
+			var pctEl = E('span', { 'class': 'mf-up-pct' }, text('0%'));
+			var barFill = E('div', { 'class': 'mf-up-bar-fill', 'style': 'width:0%' });
+			var progressBox = E('div', { 'class': 'mf-up-progress mf-pkg-progress' }, [
+				E('div', { 'class': 'mf-up-progress-head' }, [status, pctEl]),
+				E('div', { 'class': 'mf-up-bar-track' }, [barFill])
+			]);
 			ui.showModal('上传并安装软件包', [
-				status,
+				progressBox,
 				E('div', { 'class': 'right' }, E('button', {
 					'type': 'button',
 					'class': 'btn',
@@ -80,18 +119,32 @@ function mountThemePackageUpload(observeLuciContainers) {
 			var result;
 			var message;
 			var cleanupFailed;
+			var totalSize = files.reduce(function(sum, f) { return sum + (f.size || 0); }, 0) || 1;
+			var uploadedBytes = 0;
+
+			function setProgress(label, pct) {
+				var clamped = Math.max(0, Math.min(100, Math.round(pct)));
+				status.textContent = label;
+				pctEl.textContent = clamped + '%';
+				barFill.style.width = clamped + '%';
+			}
+
 			try {
 				for (var i = 0; i < files.length; i++) {
 					var file = files[i], path = prefix + i + '.ipk';
 					var label = '正在上传（' + (i + 1) + '/' + files.length + '）' + file.name;
-					status.textContent = label;
+					setProgress(label, uploadedBytes * 100 / totalSize);
 					paths.push(path);
 					await upload(file, path, function(event) {
-						if (event.lengthComputable && event.total)
-							status.textContent = label + ' · ' + Math.round(event.loaded * 100 / event.total) + '%';
+						if (event.lengthComputable && event.total) {
+							var loaded = uploadedBytes + Math.min(file.size || event.total, event.loaded);
+							setProgress(label, loaded * 100 / totalSize);
+						}
 					});
+					uploadedBytes += file.size || 0;
+					setProgress(label, uploadedBytes * 100 / totalSize);
 				}
-				status.textContent = '上传完成，正在安装 ' + files.length + ' 个软件包…';
+				setProgress('上传完成，正在安装 ' + files.length + ' 个软件包…', 100);
 				installing = true;
 				result = await fs.exec_direct(command, ['install'].concat(paths), 'json');
 				if (!result || !Number.isInteger(result.code)) {
@@ -148,16 +201,75 @@ function mountThemePackageUpload(observeLuciContainers) {
 		function openPicker() {
 			if (active)
 				return;
+
 			var input = E('input', {
 				'type': 'file',
 				'accept': '.ipk',
 				'multiple': '',
 				'id': 'mf-package-upload-files',
+				'class': 'mf-native-file-hidden',
+				'tabindex': '-1',
+				'aria-hidden': 'true',
 				'data-mf-native': 'true'
 			});
+
 			var pending = [];
-			var list = E('ul', { 'class': 'mf-package-upload-list' });
-			var hint = E('p', { 'role': 'status' });
+			var errorText = '';
+			var dragDepth = 0;
+
+			var titlePrefix = E('span', { 'class': 'mf-dz-title-prefix' }, text('将 .ipk 软件包拖到此处，或 '));
+			var titleLink = E('span', { 'class': 'mf-dz-link' }, text('点击选择文件'));
+			var titleEl = E('div', { 'class': 'mf-dz-title' }, [titlePrefix, titleLink]);
+			var subEl = E('div', { 'class': 'mf-dz-sub' }, text('支持单选或多选 .ipk 文件，可分批拖入追加'));
+			var icoBox = E('div', { 'class': 'mf-dz-ico-box' }, [
+				makeSvg(['M12 16V5', 'M7.5 9.5L12 5l4.5 4.5', 'M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2'], 'mf-dz-svg')
+			]);
+			var emptyWrap = E('div', { 'class': 'mf-dz-empty' }, [icoBox, titleEl, subEl]);
+
+			var summaryTitle = E('div', { 'class': 'mf-dz-file-name' });
+			var summarySub = E('div', { 'class': 'mf-dz-file-size' }, text('点击或继续拖入可追加更多 .ipk 软件包'));
+			var addMoreBtn = E('button', {
+				'type': 'button',
+				'class': 'mf-dz-act-btn',
+				'click': function(ev) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					input.click();
+				}
+			}, text('继续添加'));
+			var clearAllBtn = E('button', {
+				'type': 'button',
+				'class': 'mf-dz-act-btn is-clear',
+				'aria-label': '清空已选软件包',
+				'title': '清空已选软件包',
+				'click': function(ev) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					pending = [];
+					errorText = '';
+					input.value = '';
+					render();
+				}
+			}, text('✕'));
+			var summaryWrap = E('div', { 'class': 'mf-dz-selected mf-pkg-dz-summary', 'style': 'display:none' }, [
+				E('div', { 'class': 'mf-dz-file-ico' }, [
+					makeSvg(['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5', 'M9 14l2 2 4-4'], 'mf-dz-svg')
+				]),
+				E('div', { 'class': 'mf-dz-file-meta' }, [summaryTitle, summarySub]),
+				E('div', { 'class': 'mf-dz-actions' }, [addMoreBtn, clearAllBtn])
+			]);
+
+			var errEl = E('div', { 'class': 'mf-dz-error', 'role': 'alert', 'style': 'display:none' });
+
+			var zone = E('div', {
+				'class': 'mf-dropzone mf-upload-dropzone mf-pkg-dropzone',
+				'role': 'button',
+				'tabindex': '0',
+				'aria-label': '拖拽 .ipk 软件包到此处，或点击选择文件'
+			}, [emptyWrap, summaryWrap, errEl]);
+
+			var list = E('ul', { 'class': 'mf-package-upload-list', 'style': 'display:none' });
+
 			var submit = E('button', {
 				'type': 'button',
 				'class': 'btn cbi-button-action important',
@@ -168,32 +280,208 @@ function mountThemePackageUpload(observeLuciContainers) {
 					active = true;
 					install(pending);
 				}
-			}, '上传并安装');
-			input.addEventListener('change', function() {
-				pending = Array.from(input.files);
-				var invalid = pending.find(function(file) { return !/\.ipk$/i.test(file.name) || !file.size; });
+			}, text('上传并安装'));
+
+			function setDragActive(on) {
+				zone.classList.toggle('is-dragover', on);
+				if (on) {
+					titlePrefix.textContent = '松开鼠标即可添加软件包';
+					titleLink.style.display = 'none';
+					summarySub.textContent = '松开鼠标即可追加到安装列表';
+				} else {
+					titlePrefix.textContent = '将 .ipk 软件包拖到此处，或 ';
+					titleLink.style.display = '';
+					summarySub.textContent = '点击或继续拖入可追加更多 .ipk 软件包';
+				}
+			}
+
+			function render() {
+				var count = pending.length;
+				var totalBytes = pending.reduce(function(sum, f) { return sum + (f.size || 0); }, 0);
+				zone.classList.toggle('has-file', count > 0);
+				emptyWrap.style.display = count > 0 ? 'none' : '';
+				summaryWrap.style.display = count > 0 ? 'flex' : 'none';
+				if (count > 0)
+					summaryTitle.textContent = '已选择 ' + count + ' 个软件包 · 共 ' + formatBytes(totalBytes);
+
+				if (errorText) {
+					errEl.textContent = errorText;
+					errEl.style.display = '';
+				} else {
+					errEl.textContent = '';
+					errEl.style.display = 'none';
+				}
+
 				list.replaceChildren();
-				pending.forEach(function(file) {
-					list.appendChild(E('li', {}, text(file.name)));
+				list.style.display = count > 0 ? '' : 'none';
+				pending.forEach(function(file, idx) {
+					var removeBtn = E('button', {
+						'type': 'button',
+						'class': 'mf-pkg-item-rm',
+						'aria-label': '移除 ' + file.name,
+						'title': '移除',
+						'click': function(ev) {
+							ev.preventDefault();
+							ev.stopPropagation();
+							pending.splice(idx, 1);
+							if (!pending.length)
+								errorText = '';
+							render();
+						}
+					}, text('✕'));
+					list.appendChild(E('li', { 'class': 'mf-pkg-item' }, [
+						E('span', { 'class': 'mf-pkg-item-ico' }, [
+							makeSvg(['M12 2L3 7l9 5 9-5-9-5z', 'M3 12l9 5 9-5', 'M3 17l9 5 9-5'], 'mf-pkg-svg')
+						]),
+						E('span', { 'class': 'mf-pkg-item-meta' }, [
+							E('span', { 'class': 'mf-pkg-item-name', 'title': file.name }, text(file.name)),
+							E('span', { 'class': 'mf-pkg-item-size' }, text(formatBytes(file.size)))
+						]),
+						removeBtn
+					]));
 				});
-				submit.disabled = !pending.length || !!invalid;
-				hint.textContent = invalid
-					? '请选择非空的 .ipk 文件。无法使用：' + invalid.name
-					: '已选择 ' + pending.length + ' 个软件包';
+
+				submit.disabled = !count;
+				submit.textContent = count > 0 ? ('上传并安装 (' + count + ')') : '上传并安装';
+			}
+
+			function addFiles(fileList) {
+				var incoming = Array.from(fileList || []);
+				if (!incoming.length)
+					return;
+				var invalid = [];
+				incoming.forEach(function(file) {
+					if (!file || !/\.ipk$/i.test(file.name || '') || !file.size) {
+						if (file && file.name)
+							invalid.push(file.name);
+						return;
+					}
+					var existing = pending.findIndex(function(item) { return item.name === file.name; });
+					if (existing !== -1)
+						pending[existing] = file;
+					else
+						pending.push(file);
+				});
+				if (invalid.length) {
+					errorText = '仅支持非空 .ipk 文件，已忽略：' + invalid.slice(0, 3).join('、')
+						+ (invalid.length > 3 ? (' 等 ' + invalid.length + ' 个文件') : '');
+				} else {
+					errorText = '';
+				}
+				render();
+			}
+
+			input.addEventListener('change', function() {
+				addFiles(input.files);
+				input.value = '';
 			});
-			ui.showModal('上传软件包', [
-				E('p', {}, '请选择一个或多个来自可信来源的 .ipk 文件。'),
-				E('label', { 'for': input.id }, '选择软件包'),
-				input, hint, list,
+
+			zone.addEventListener('click', function(ev) {
+				if (ev.target && (clearAllBtn.contains(ev.target) || addMoreBtn.contains(ev.target)))
+					return;
+				ev.preventDefault();
+				input.click();
+			});
+
+			zone.addEventListener('keydown', function(ev) {
+				if (ev.key === 'Enter' || ev.key === ' ') {
+					ev.preventDefault();
+					input.click();
+				}
+			});
+
+			zone.addEventListener('dragenter', function(ev) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				dragDepth++;
+				setDragActive(true);
+			});
+
+			zone.addEventListener('dragover', function(ev) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				if (ev.dataTransfer)
+					ev.dataTransfer.dropEffect = 'copy';
+				if (!zone.classList.contains('is-dragover'))
+					setDragActive(true);
+			});
+
+			zone.addEventListener('dragleave', function(ev) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				dragDepth = Math.max(0, dragDepth - 1);
+				if (dragDepth === 0)
+					setDragActive(false);
+			});
+
+			zone.addEventListener('drop', function(ev) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				dragDepth = 0;
+				setDragActive(false);
+				if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length)
+					addFiles(ev.dataTransfer.files);
+			});
+
+			zone._mfAssignFiles = addFiles;
+			zone._mfSetDrag = setDragActive;
+
+			var modal = ui.showModal('上传软件包', [
+				E('p', { 'class': 'mf-upload-desc' }, text('请选择或拖入一个或多个来自可信来源的 .ipk 软件包。')),
+				input,
+				zone,
+				list,
 				E('div', { 'class': 'right' }, [
 					E('button', {
 						'type': 'button', 'class': 'btn', 'data-mf-modal-dismiss': '',
 						'click': function() { ui.hideModal(); }
-					}, '取消'),
+					}, text('取消')),
 					submit
 				])
 			], 'mf-package-upload-modal');
-			input.focus();
+
+			// Allow dropping files anywhere onto the modal dialog or backdrop overlay cleanly
+			function bindDropSurface(surface, selector) {
+				if (!surface || surface._mfPkgDropBound)
+					return;
+				surface._mfPkgDropBound = true;
+				surface.addEventListener('dragover', function(ev) {
+					var dz = surface.querySelector(selector);
+					if (!dz || dz.style.display === 'none')
+						return;
+					ev.preventDefault();
+					if (ev.dataTransfer)
+						ev.dataTransfer.dropEffect = 'copy';
+					if (dz._mfSetDrag)
+						dz._mfSetDrag(true);
+				});
+				surface.addEventListener('dragleave', function(ev) {
+					if (!surface.contains(ev.relatedTarget)) {
+						var dz = surface.querySelector(selector);
+						if (dz && dz._mfSetDrag)
+							dz._mfSetDrag(false);
+					}
+				});
+				surface.addEventListener('drop', function(ev) {
+					var dz = surface.querySelector(selector);
+					if (!dz || dz.style.display === 'none')
+						return;
+					ev.preventDefault();
+					ev.stopPropagation();
+					if (dz._mfSetDrag)
+						dz._mfSetDrag(false);
+					if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length && dz._mfAssignFiles)
+						dz._mfAssignFiles(ev.dataTransfer.files);
+				});
+			}
+
+			var dialogEl = modal && modal.classList ? modal : (zone.closest ? zone.closest('.modal') : null);
+			var overlayEl = dialogEl && dialogEl.closest ? dialogEl.closest('#modal_overlay') : null;
+			bindDropSurface(dialogEl, '.mf-pkg-dropzone');
+			bindDropSurface(overlayEl, '.modal .mf-pkg-dropzone');
+
+			render();
+			zone.focus();
 		}
 
 		return openPicker;

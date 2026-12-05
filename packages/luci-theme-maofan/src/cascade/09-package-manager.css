@@ -4,26 +4,133 @@
  * Keep these page-specific overrides stronger than the later-loaded opkg.css.
  * ============================================================================ */
 #modal_overlay > .modal.mf-package-upload-modal {
+	max-width: 540px;
 	overflow-wrap: anywhere;
 }
 
-.mf-package-upload-modal > input[type="file"] {
-	display: block;
-	box-sizing: border-box;
-	width: 100%;
-	min-height: 44px;
-	margin: 6px 0 12px;
+.mf-package-upload-modal .mf-pkg-dropzone {
+	margin: 4px 0 12px;
+	padding: 26px 18px;
+}
+
+.mf-package-upload-modal .mf-pkg-dropzone.has-file {
+	padding: 12px 14px;
 }
 
 .mf-package-upload-list {
-	max-height: 28vh;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-height: 220px;
 	overflow-y: auto;
-	margin: 0;
-	padding-inline-start: 1.5em;
+	margin: 0 0 4px;
+	padding: 0;
 }
 
-.mf-package-upload-modal button {
-	min-height: 44px;
+.mf-pkg-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	min-width: 0;
+}
+
+.mf-pkg-item-ico {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+	background: var(--mf-info-bg);
+	border: 1px solid rgba(24, 163, 186, 0.22);
+	color: var(--mf-accent);
+}
+
+.mf-pkg-svg {
+	width: 15px;
+	height: 15px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.9;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.mf-pkg-item-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.mf-pkg-item-name {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--mf-ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mf-pkg-item-size {
+	font-size: 11.5px;
+	color: var(--mf-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.mf-pkg-item-rm {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 28px;
+	height: 28px;
+	min-height: 28px;
+	padding: 0;
+	border-radius: 7px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--mf-muted);
+	font-size: 12px;
+	line-height: 1;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.mf-pkg-item-rm:hover {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+	border-color: rgba(217, 48, 54, 0.24) !important;
+	box-shadow: none;
+}
+
+.mf-package-upload-modal .mf-pkg-progress {
+	margin: 6px 0 2px;
+	padding-top: 0;
+	border-top: 0;
+}
+
+.mf-package-upload-modal .mf-pkg-progress .mf-up-stat {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mf-package-upload-modal > .right > .btn.important:disabled,
+.mf-package-upload-modal > .right > button:disabled {
+	opacity: 0.48;
+	cursor: not-allowed;
+	box-shadow: none;
 }
 
 :is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls {
@@ -352,6 +459,29 @@
 }
 
 @media (max-width: 800px) {
+	.mf-package-upload-modal .mf-pkg-dropzone {
+		padding: 20px 14px;
+	}
+
+	.mf-package-upload-modal .mf-pkg-dz-summary {
+		flex-wrap: wrap;
+	}
+
+	.mf-package-upload-modal .mf-pkg-dz-summary .mf-dz-actions {
+		width: 100%;
+		justify-content: flex-end;
+	}
+
+	.mf-package-upload-modal .mf-pkg-item-rm {
+		width: 36px;
+		height: 36px;
+		min-height: 36px;
+	}
+
+	.mf-package-upload-modal > .right > button {
+		min-height: 40px;
+	}
+
 	:is(body[data-page="admin-system-opkg"], body[data-page="admin-system-package-manager"]) #maincontent .controls {
 		flex-direction: column;
 		align-items: stretch;
