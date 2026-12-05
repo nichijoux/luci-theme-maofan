@@ -42,6 +42,11 @@
 				</form>
 			</div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.3.4-r7</h3>
+				<ul>
+					<li>为「状态 → 路由表」与「状态 → 系统进程」统一接入 MaoFan 16px 可折叠卡片与分段式搜索过滤栏。</li>
+					<li>路由表支持按分组（ARP / IPv4 路由 / IPv6 邻居 / IPv6 路由）、接口与多关键词实时筛选及一键展开/收起；系统进程支持按用户、命令搜索、隐藏内核线程及按 PID / CPU / 内存实时排序。</li>
+				</ul>
 				<h3>1.3.4-r6</h3>
 				<ul>
 					<li>重构「状态 → 防火墙」控制栏与折叠表/链视觉样式：采用 MaoFan 统一 16px 卡片体系、分段式过滤控件、带搜索图标的输入框与高优先级表头留白，彻底修复表头被全局 h3 样式压扁的问题。</li>
@@ -110,7 +115,7 @@
 				<a href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/theme.js?v=1.3.4-r6"></script>
+		<script src="<%=media%>/theme.js?v=1.3.4-r7"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

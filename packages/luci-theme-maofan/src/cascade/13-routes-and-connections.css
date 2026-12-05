@@ -1,4 +1,67 @@
 
+/* Status → Routes & Processes: unified MaoFan 16px collapsible cards + filter visibility */
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent [data-mf-status-hidden="1"],
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent [data-mf-row-hidden="1"],
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card[data-mf-collapsed="1"] > :is(table, .table) {
+	display: none !important;
+}
+
+body[data-page="admin-status-routes"] #maincontent #view > p {
+	color: var(--mf-muted);
+	font-size: 13px;
+	line-height: 1.55;
+	margin: 0 0 12px;
+}
+
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card {
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	border-radius: 16px;
+	box-shadow: var(--mf-shadow);
+	margin: 0 0 16px;
+	overflow: hidden;
+}
+
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card > h3.mf-fw-table-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	padding: 13px 18px;
+	border: 0;
+	border-bottom: 1px solid var(--mf-border);
+	border-radius: 15px 15px 0 0;
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	font-size: 15px;
+	font-weight: 650;
+	line-height: 1.4;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color 0.15s ease;
+}
+
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card[data-mf-collapsed="1"] > h3.mf-fw-table-head {
+	border-bottom-color: transparent;
+	border-radius: 15px;
+}
+
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card > h3.mf-fw-table-head:hover {
+	background: var(--mf-card-subtle);
+}
+
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card[data-mf-collapsed="1"] > h3.mf-fw-table-head .mf-fw-chevron {
+	transform: rotate(-90deg);
+}
+
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card > :is(table.table, .table) {
+	margin: 0;
+	border: 0;
+	border-radius: 0 0 15px 15px;
+	box-shadow: none;
+	background: transparent;
+}
+
 /* Status → Routes: keep machine identifiers readable and aligned */
 body[data-page="admin-status-routes"] .cbi-section h3 {
 	margin-bottom: 8px;
@@ -12,14 +75,14 @@ body[data-page="admin-status-routes"] .cbi-section .cbi-section-descr {
 }
 
 @media (min-width: 801px) {
-	body[data-page="admin-status-routes"] .cbi-section :is(.table, table.table) :is(.td, td):is([data-title*="IP" i], [data-title*="MAC" i], [data-title*="目标"], [data-title*="Target" i], [data-title*="网关"], [data-title*="Gateway" i], [data-title*="源"], [data-title*="Source" i], [data-title*="Flags" i], [data-title*="标志"], [data-title*="Device" i]) {
+	body[data-page="admin-status-routes"] :is(.cbi-section, #view) :is(.table, table.table) :is(.td, td):is([data-title*="IP" i], [data-title*="MAC" i], [data-title*="目标"], [data-title*="Target" i], [data-title*="网关"], [data-title*="Gateway" i], [data-title*="源"], [data-title*="Source" i], [data-title*="Flags" i], [data-title*="标志"], [data-title*="Device" i]) {
 		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		font-size: 12px;
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
 
-	body[data-page="admin-status-routes"] .cbi-section :is(.table, table.table) :is(.td, td):is([data-title*="跃点"], [data-title*="Metric" i]) {
+	body[data-page="admin-status-routes"] :is(.cbi-section, #view) :is(.table, table.table) :is(.td, td):is([data-title*="跃点"], [data-title*="Metric" i]) {
 		text-align: right;
 		font-variant-numeric: tabular-nums;
 		color: var(--mf-muted);
@@ -58,22 +121,41 @@ body[data-page^="admin-status-realtime"] :is(.tabs, ul.cbi-tabmenu, .mf-rt-card,
 }
 
 @media (max-width: 800px) {
-	body[data-page="admin-status-routes"] .cbi-section :is(td, .td)[data-title]::before,
+	body[data-page="admin-status-routes"] :is(.cbi-section, #view) :is(td, .td)[data-title]::before,
 	body[data-page="admin-status-realtime-connections"] :is(td, .td)[data-title]::before {
 		font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 	}
 
-	body[data-page="admin-status-routes"] .cbi-section :is(.table, table.table) :is(.td, td):is([data-title*="IP" i], [data-title*="MAC" i], [data-title*="目标"], [data-title*="Target" i], [data-title*="网关"], [data-title*="Gateway" i], [data-title*="源"], [data-title*="Source" i]) {
+	body[data-page="admin-status-routes"] :is(.cbi-section, #view) :is(.table, table.table) :is(.td, td):is([data-title*="IP" i], [data-title*="MAC" i], [data-title*="目标"], [data-title*="Target" i], [data-title*="网关"], [data-title*="Gateway" i], [data-title*="源"], [data-title*="Source" i]) {
 		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		font-size: 11.5px;
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
 
-	body[data-page="admin-status-routes"] .cbi-section :is(.table, table.table) :is(.td, td):is([data-title*="跃点"], [data-title*="Metric" i]),
+	body[data-page="admin-status-routes"] :is(.cbi-section, #view) :is(.table, table.table) :is(.td, td):is([data-title*="跃点"], [data-title*="Metric" i]),
 	body[data-page="admin-status-realtime-connections"] :is(.table:not(.mf-rt-stats), #connections) :is(.tr, tr) > :is(.td, td):is(:nth-child(5), :last-child),
 	body[data-page="admin-status-realtime-connections"] :is(.table:not(.mf-rt-stats), #connections) :is(.td, td)[data-title*="流量"],
 	body[data-page="admin-status-realtime-connections"] :is(.table:not(.mf-rt-stats), #connections) :is(.td, td)[data-title*="Traffic" i] {
 		text-align: left;
+	}
+
+	:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card {
+		border-radius: 14px;
+		margin-bottom: 12px;
+	}
+
+	:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card > h3.mf-fw-table-head {
+		padding: 12px 14px;
+		font-size: 14px;
+		border-radius: 13px 13px 0 0;
+	}
+
+	:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card[data-mf-collapsed="1"] > h3.mf-fw-table-head {
+		border-radius: 13px;
+	}
+
+	:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card > :is(table.table, .table) {
+		padding: 10px 10px 12px;
 	}
 }
