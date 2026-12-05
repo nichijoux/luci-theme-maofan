@@ -647,7 +647,7 @@ body:is([data-page="admin-system-leds"], [data-page="admin-system-mounts"], [dat
 body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td).cbi-section-actions > div,
 body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.cbi-button-group, .btn-group) {
 	display: inline-flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	gap: 6px;
 	align-items: center;
 	max-width: 100%;
@@ -724,6 +724,11 @@ body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.tab
 		[data-title*="端口"], [data-title*="Port" i], [data-title*="监听"], [data-title*="Listen" i]
 	) {
 		text-align: left;
+	}
+
+	body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.tr, tr) > :is(.td, td).cbi-section-actions > div,
+	body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.table, table.table) :is(.cbi-button-group, .btn-group) {
+		flex-wrap: wrap;
 	}
 
 	body[data-page="admin-system-crontab"] textarea,

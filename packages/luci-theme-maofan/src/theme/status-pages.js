@@ -594,4 +594,44 @@ function mountThemeStatusPages(observeLuciContainers) {
 	}
 
 	initRealtimeConnectionPills();
+
+	/* ============================================================================
+	 * Action Button Label Polish (e.g. "配置..." / "配置…" -> "配置")
+	 * ============================================================================ */
+	function initActionButtonLabelPolish() {
+		var ELLIPSIS_LABEL_RE = /^(配置|Configure)(?:\.\.\.|…)$/;
+
+		function polish(container) {
+			if (!container || container.nodeType !== 1)
+				return;
+			var btns = container.querySelectorAll('.cbi-section-actions button, .cbi-section-actions .cbi-button, .cbi-section-actions .btn');
+			for (var i = 0; i < btns.length; i++) {
+				var btn = btns[i];
+				if (btn.children && btn.children.length)
+					continue;
+				var raw = String(btn.textContent || '').trim();
+				var m = raw.match(ELLIPSIS_LABEL_RE);
+				if (m)
+					btn.textContent = m[1];
+			}
+		}
+
+		observeLuciContainers(function(target) {
+			polish(target);
+			if (typeof MutationObserver !== 'function')
+				return;
+			var pending = false;
+			new MutationObserver(function() {
+				if (pending)
+					return;
+				pending = true;
+				requestAnimationFrame(function() {
+					pending = false;
+					polish(target);
+				});
+			}).observe(target, { childList: true, subtree: true });
+		});
+	}
+
+	initActionButtonLabelPolish();
 }

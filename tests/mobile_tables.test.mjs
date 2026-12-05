@@ -588,3 +588,28 @@ test('status network/wireless itemlist <br> blocks convert to fluid flow while t
 	assert.equal(bodyList.children.length, 2);
 	assert.equal(tooltipList.classList.contains('mf-rule-flow'), false);
 });
+
+test('action buttons strip trailing ellipsis from 配置.../配置… and keep PC network actions horizontal', () => {
+	const cfgBtn1 = createEl('button', { className: 'btn cbi-button cbi-button-edit', text: '配置...' });
+	const cfgBtn2 = createEl('button', { className: 'btn cbi-button cbi-button-edit', text: '配置…' });
+	const cfgBtnEn = createEl('button', { className: 'btn cbi-button cbi-button-edit', text: 'Configure…' });
+	const resetBtn = createEl('button', { className: 'btn cbi-button cbi-button-remove', text: '复位' });
+	const view = createEl('div', { id: 'view' }, [
+		createEl('div', { className: 'td cbi-section-actions' }, [
+			createEl('div', {}, [cfgBtn1, cfgBtn2, cfgBtnEn, resetBtn])
+		])
+	]);
+
+	runStatusPages('admin-network-network', view);
+
+	assert.equal(cfgBtn1.textContent, '配置');
+	assert.equal(cfgBtn2.textContent, '配置');
+	assert.equal(cfgBtnEn.textContent, 'Configure');
+	assert.equal(resetBtn.textContent, '复位');
+
+	const netCss = readFileSync(new URL(
+		'../packages/luci-theme-maofan/src/cascade/05-network.css',
+		import.meta.url
+	), 'utf8');
+	assert.doesNotMatch(netCss, /\.cbi-section-actions\s*>\s*div\s*\{[^}]*flex-wrap:\s*wrap/);
+});

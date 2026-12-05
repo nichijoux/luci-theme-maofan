@@ -473,7 +473,6 @@ body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-a
 
 body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions > div {
 	gap: 5px;
-	flex-wrap: wrap;
 	justify-content: flex-end;
 }
 
@@ -521,9 +520,12 @@ body[data-page="admin-network-network"] #cbi-network-device .td em {
 	color: var(--mf-muted);
 }
 
+body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions {
+	white-space: nowrap;
+}
+
 body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions > div {
 	gap: 5px;
-	flex-wrap: wrap;
 	justify-content: flex-end;
 }
 
@@ -720,7 +722,6 @@ body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-sectio
 
 body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions > div {
 	gap: 5px;
-	flex-wrap: wrap;
 	justify-content: flex-end;
 }
 
@@ -894,7 +895,6 @@ body[data-page="admin-network-hosts"] table.table td[data-name="ip"] input[type=
 
 body[data-page="admin-network-hosts"] :is(.td, td).cbi-section-actions > div {
 	gap: 5px;
-	flex-wrap: wrap;
 	justify-content: flex-end;
 }
 
