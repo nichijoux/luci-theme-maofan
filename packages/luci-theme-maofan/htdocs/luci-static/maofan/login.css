@@ -532,8 +532,13 @@ html[data-darkmode="true"] .mf-login-cat {
 
 .mf-login-submit:hover {
 	background: var(--mf-primary-hover);
-	border-color: rgba(82, 168, 236, 0.72);
-	box-shadow: 0 0 10px rgba(82, 168, 236, 0.45), 0 8px 20px rgba(15, 23, 42, 0.22);
+	border-color: transparent;
+	box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+}
+
+.mf-login-submit:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px rgba(24, 163, 186, 0.28), 0 8px 20px rgba(15, 23, 42, 0.18);
 }
 
 .mf-login-submit:active {
@@ -636,5 +641,21 @@ html[data-darkmode="true"] .mf-login-cat {
 		left: 14px;
 		right: 14px;
 		bottom: max(12px, env(safe-area-inset-bottom));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mf-login-gradient,
+	.mf-login-orb,
+	.mf-login-photo,
+	.mf-login-scrim,
+	.mf-login-submit,
+	.mf-bg-btn,
+	.mf-mode-btn {
+		transition: none !important;
+	}
+	.mf-login-error,
+	.mf-bg-btn.is-loading .mf-bg-ico {
+		animation: none !important;
 	}
 }

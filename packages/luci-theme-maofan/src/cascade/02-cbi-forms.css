@@ -95,6 +95,8 @@ fieldset.cbi-section:not(.mf-dashboard *) > legend:empty,
 	color: var(--mf-ink);
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	font-size: 12px;
+	overflow-wrap: anywhere;
+	word-break: break-word;
 }
 
 /* Cards */
@@ -607,6 +609,27 @@ input[type="search"] {
 textarea {
 	padding: 10px 12px;
 	line-height: 1.55;
+}
+
+input[type="text"]:disabled,
+input[type="password"]:disabled,
+input[type="number"]:disabled,
+input[type="search"]:disabled,
+select:disabled,
+textarea:disabled {
+	opacity: 0.6;
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	border-color: var(--mf-border);
+	cursor: not-allowed;
+}
+
+input[type="text"][readonly],
+input[type="password"][readonly],
+input[type="number"][readonly],
+input[type="search"][readonly],
+textarea[readonly] {
+	background: var(--mf-card-subtle);
 }
 
 #syslog,

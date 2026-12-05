@@ -28,7 +28,9 @@
 	--mf-info-fg: #117a8c;
 	--mf-muted-bg: #f1f3f6;
 	--mf-primary: #2c2f34;
+	--mf-primary-hover: #1f2226;
 	--mf-primary-fg: #ffffff;
+	--mf-focus-ring: rgba(24, 163, 186, 0.16);
 	--mf-shadow: 0 2px 10px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
 	/* Align underlying Bootstrap tokens */
 	--background-color-high: #ffffff;
@@ -72,7 +74,9 @@ html[data-darkmode="true"] {
 	--mf-info-fg: #58d5e8;
 	--mf-muted-bg: rgba(152, 162, 179, 0.14);
 	--mf-primary: #3a3f4a;
+	--mf-primary-hover: #49505e;
 	--mf-primary-fg: #f4f6f9;
+	--mf-focus-ring: rgba(60, 202, 224, 0.24);
 	--mf-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
 	--background-color-high: #1d2025;
 	--background-color-medium: #252931;
@@ -105,7 +109,7 @@ button:focus,
 	box-shadow: none;
 }
 
-button:hover,
+button:hover:not(:disabled),
 .item:hover::after {
 	border-color: var(--border-color-high) !important;
 	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -660,18 +664,27 @@ body > footer a:hover {
 }
 
 .mf-changelog-trigger {
-	min-height: 34px;
-	padding: 5px 10px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 26px;
+	padding: 3px 10px;
 	border: 1px solid var(--mf-border);
-	border-radius: 8px;
-	background: var(--mf-card);
-	color: var(--mf-ink);
+	border-radius: 999px;
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
 	font: inherit;
+	font-size: 11.5px;
+	font-weight: 550;
+	line-height: 1.3;
 	cursor: pointer;
+	transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .mf-changelog-trigger:hover {
-	background: var(--mf-card-subtle);
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	border-color: var(--border-color-high) !important;
 }
 
 .mf-changelog {
@@ -697,7 +710,18 @@ body > footer a:hover {
 }
 
 .mf-changelog::backdrop {
-	background: rgba(15, 23, 42, 0.48);
+	background: rgba(15, 23, 42, 0.42);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+}
+
+html[data-darkmode="true"] .mf-changelog[open] {
+	border-color: var(--border-color-high);
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+}
+
+html[data-darkmode="true"] .mf-changelog::backdrop {
+	background: rgba(0, 0, 0, 0.58);
 }
 
 html:has(.mf-changelog[open]) {
@@ -748,9 +772,12 @@ html:has(.mf-changelog[open]) {
 }
 
 @media (max-width: 800px) {
-	.mf-changelog-trigger,
+	.mf-changelog-trigger {
+		min-height: 34px;
+		padding: 5px 13px;
+	}
 	.mf-changelog-head button {
-		min-height: 44px;
+		min-height: 40px;
 	}
 }
 
@@ -1004,8 +1031,11 @@ html:has(.mf-changelog[open]) {
 
 @media (min-width: 801px) and (max-width: 1200px) {
 	html[data-nav="top"] body > header {
-		padding: 0 16px;
-		gap: 8px;
+		min-height: 58px;
+		height: auto;
+		padding: 6px 16px;
+		gap: 6px 8px;
+		flex-wrap: wrap;
 	}
 	html[data-nav="top"].mf-scroll-lock body > header {
 		padding-right: calc(16px + var(--mf-scrollbar-comp, 0px));
@@ -1014,10 +1044,29 @@ html:has(.mf-changelog[open]) {
 	html[data-nav="top"] header .brand:hover {
 		padding-right: 6px;
 	}
+	html[data-nav="top"] .mf-brand-name {
+		font-size: 18px;
+		max-width: 132px;
+	}
+	html[data-nav="top"] header #topmenu.nav {
+		flex-wrap: wrap;
+		row-gap: 4px;
+	}
 	html[data-nav="top"] header #topmenu > li > a,
 	html[data-nav="top"] header #topmenu > li > a:hover {
-		padding: 6px 8px;
+		min-height: 34px;
+		padding: 5px 8px;
 		gap: 4px;
 		font-size: 12.5px;
+	}
+}
+
+@media (min-width: 801px) and (max-width: 1040px) {
+	html[data-nav="top"] .mf-brand-pill,
+	html[data-nav="top"] header #topmenu > li > a .mf-nav-icon {
+		display: none;
+	}
+	html[data-nav="top"] .mf-brand-wrap {
+		padding-right: 0;
 	}
 }

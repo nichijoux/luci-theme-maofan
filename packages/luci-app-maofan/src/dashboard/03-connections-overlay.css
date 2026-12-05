@@ -21,6 +21,10 @@ html.mf-scroll-lock body {
 	transition: opacity 0.18s ease;
 }
 
+html[data-darkmode="true"] .mf-overlay-backdrop {
+	background: rgba(0, 0, 0, 0.58);
+}
+
 .mf-overlay-backdrop.is-open {
 	opacity: 1;
 }
@@ -29,6 +33,42 @@ html.mf-scroll-lock body {
 .mf-drawer {
 	overscroll-behavior: contain;
 	touch-action: auto;
+}
+
+/* Hide scrollbars inside all dashboard modals & drawers while preserving scrollability */
+.mf-overlay-backdrop,
+.mf-overlay-backdrop *,
+.mf-modal,
+.mf-modal *,
+.mf-drawer,
+.mf-drawer * {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+.mf-overlay-backdrop::-webkit-scrollbar,
+.mf-overlay-backdrop *::-webkit-scrollbar,
+.mf-modal::-webkit-scrollbar,
+.mf-modal *::-webkit-scrollbar,
+.mf-drawer::-webkit-scrollbar,
+.mf-drawer *::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+html[data-darkmode="true"] .mf-modal,
+html[data-darkmode="true"] .mf-drawer {
+	border-color: var(--border-color-high, #383e4b);
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mf-overlay-backdrop,
+	.mf-modal,
+	.mf-drawer {
+		transition: none !important;
+	}
 }
 
 /* ============================================================================
@@ -141,17 +181,6 @@ html.mf-scroll-lock body {
 	overflow-x: auto;
 	padding-bottom: 4px;
 	overscroll-behavior-x: contain;
-}
-
-.mf-cm-devices::-webkit-scrollbar,
-.mf-upd-cmd-code::-webkit-scrollbar {
-	width: 6px;
-	height: 6px;
-}
-
-.mf-cm-devices::-webkit-scrollbar-thumb,
-.mf-upd-cmd-code::-webkit-scrollbar-thumb {
-	border-width: 1.5px;
 }
 
 .mf-cm-chip {

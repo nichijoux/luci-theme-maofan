@@ -338,6 +338,9 @@ input[type="file"].mf-native-file-hidden {
 }
 
 .cbi-filebrowser {
+	max-width: 100%;
+	box-sizing: border-box;
+	overflow-x: hidden;
 	border: 1px solid var(--mf-border);
 	border-radius: 12px;
 	background: var(--mf-card);
@@ -347,7 +350,10 @@ input[type="file"].mf-native-file-hidden {
 
 .cbi-filebrowser > ul > li {
 	border-radius: 8px;
-	padding: 4px 6px;
+	padding: 6px 8px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	word-break: break-word;
 }
 
 .cbi-filebrowser > ul > li:hover {
@@ -494,6 +500,15 @@ input[type="checkbox"]:checked::after {
 	background: #ffffff;
 }
 
+html[data-darkmode="true"] input[type="checkbox"]:checked::before {
+	background: var(--mf-accent);
+	border-color: var(--mf-accent);
+}
+
+html[data-darkmode="true"] input[type="checkbox"]:checked::after {
+	background: #0f1419;
+}
+
 /* Upgrade standalone form-field checkboxes to smooth iOS-style Toggle Switches */
 .cbi-value-field > .cbi-checkbox {
 	display: inline-flex;
@@ -595,4 +610,16 @@ input[type="radio"]::after {
 	left: 3px;
 	width: 10px;
 	height: 10px;
+}
+
+input[type="radio"]:checked::after {
+	background: var(--mf-primary);
+}
+
+html[data-darkmode="true"] input[type="radio"]:checked::before {
+	border-color: var(--mf-accent);
+}
+
+html[data-darkmode="true"] input[type="radio"]:checked::after {
+	background: var(--mf-accent);
 }

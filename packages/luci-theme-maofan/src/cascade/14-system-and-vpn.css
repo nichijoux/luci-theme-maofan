@@ -76,7 +76,7 @@ body[data-page="admin-system-crontab"] textarea {
 
 body[data-page="admin-system-crontab"] textarea:focus,
 body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(textarea.cbi-input-textarea, .cbi-section textarea):focus {
-	border-color: var(--mf-ink);
+	border-color: var(--mf-accent);
 	box-shadow: 0 0 0 3px var(--mf-focus-ring);
 	background: var(--mf-card);
 }

@@ -65,18 +65,33 @@
 	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
 }
 
-.btn.primary:hover,
-.cbi-button-action.important:hover,
-.cbi-page-actions .cbi-button-apply:hover,
-.cbi-page-actions .cbi-button-save:hover,
-.cbi-button-positive.important:hover,
-.cbi-section-actions .cbi-button-edit:hover {
-	background: #1f2226;
+.btn.primary:hover:not(:disabled),
+.cbi-button-action.important:hover:not(:disabled),
+.cbi-page-actions .cbi-button-apply:hover:not(:disabled),
+.cbi-page-actions .cbi-button-save:hover:not(:disabled),
+.cbi-button-positive.important:hover:not(:disabled),
+.cbi-section-actions .cbi-button-edit:hover:not(:disabled) {
+	background: var(--mf-primary-hover);
 	background-image: none;
 	color: var(--mf-primary-fg);
-	filter: brightness(1.06);
 	border-color: transparent !important;
-	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2);
+}
+
+/* Unified disabled button state across all tiers */
+:is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]):is(:disabled, [disabled], .disabled) {
+	opacity: 0.5;
+	cursor: not-allowed;
+	box-shadow: none;
+	filter: none;
+	transform: none;
+}
+
+:is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]):is(:disabled, [disabled], .disabled):hover {
+	border-color: var(--mf-border) !important;
+	box-shadow: none;
+	filter: none;
+	transform: none;
 }
 
 /* Keep secondary "Save" clean white when next to "Save & Apply" */

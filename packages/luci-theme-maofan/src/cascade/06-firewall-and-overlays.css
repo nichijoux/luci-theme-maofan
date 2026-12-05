@@ -106,12 +106,48 @@ body[data-page^="admin-status-nftables"] h4:first-child {
 
 .cbi-tooltip {
 	background: var(--mf-card);
+	background-image: none;
 	color: var(--mf-ink);
 	border: 1px solid var(--mf-border);
 	border-radius: 9px;
 	padding: 5px 9px;
 	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
 	font-size: 12px;
+}
+
+.cbi-tooltip.error {
+	background: var(--mf-danger-bg);
+	background-image: none;
+	color: var(--mf-danger-fg);
+	border-color: rgba(217, 48, 54, 0.25);
+}
+
+.cbi-tooltip.success {
+	background: var(--mf-ok-bg);
+	background-image: none;
+	color: var(--mf-ok-fg);
+	border-color: rgba(37, 184, 101, 0.24);
+}
+
+.cbi-tooltip.info {
+	background: var(--mf-info-bg);
+	background-image: none;
+	color: var(--mf-info-fg);
+	border-color: rgba(24, 163, 186, 0.24);
+}
+
+.cbi-tooltip.notice {
+	background: var(--mf-card-subtle);
+	background-image: none;
+	color: var(--mf-ink);
+	border-color: var(--mf-border);
+}
+
+.cbi-tooltip.warning {
+	background: var(--mf-warn-bg);
+	background-image: none;
+	color: var(--mf-warn-fg);
+	border-color: rgba(212, 136, 6, 0.25);
 }
 
 div.cbi-value var,
@@ -260,13 +296,22 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	border-radius: 12px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card);
+	background-image: none;
 	color: var(--mf-ink);
 	padding: 12px 16px;
 	box-shadow: var(--mf-shadow);
 }
 
+.alert-message.notice {
+	background: var(--mf-card-subtle);
+	background-image: none;
+	border-color: var(--mf-border);
+	color: var(--mf-ink);
+}
+
 .alert-message.warning {
 	background: var(--mf-warn-bg);
+	background-image: none;
 	border-color: rgba(212, 136, 6, 0.25);
 	color: var(--mf-warn-fg);
 }
@@ -274,20 +319,37 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 .alert-message.danger,
 .alert-message.error {
 	background: var(--mf-danger-bg);
+	background-image: none;
 	border-color: rgba(217, 48, 54, 0.25);
 	color: var(--mf-danger-fg);
 }
 
 .alert-message.info {
 	background: var(--mf-info-bg);
+	background-image: none;
 	border-color: rgba(24, 163, 186, 0.24);
 	color: var(--mf-info-fg);
 }
 
 .alert-message.success {
 	background: var(--mf-ok-bg);
+	background-image: none;
 	border-color: rgba(37, 184, 101, 0.24);
 	color: var(--mf-ok-fg);
+}
+
+.alert-message .close {
+	color: currentColor;
+	text-shadow: none;
+	background: transparent;
+	border: 0;
+	opacity: 0.65;
+	transition: opacity 0.14s ease;
+}
+
+.alert-message .close:hover {
+	color: currentColor;
+	opacity: 1;
 }
 
 #modal_overlay {
@@ -300,6 +362,10 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
 	overscroll-behavior: contain;
+}
+
+html[data-darkmode="true"] #modal_overlay {
+	background: rgba(0, 0, 0, 0.58);
 }
 
 #modal_overlay > .modal {
@@ -317,6 +383,37 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	color: var(--mf-ink);
 	border: 1px solid var(--mf-border);
 	box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+}
+
+html[data-darkmode="true"] .modal {
+	border-color: var(--border-color-high);
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+}
+
+/* Hide scrollbars inside all modals and dialogs while preserving smooth scrolling */
+#modal_overlay,
+#modal_overlay *,
+.modal,
+.modal *,
+.mf-changelog,
+.mf-changelog *,
+#mf-mobile-menu,
+#mf-mobile-menu * {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+#modal_overlay::-webkit-scrollbar,
+#modal_overlay *::-webkit-scrollbar,
+.modal::-webkit-scrollbar,
+.modal *::-webkit-scrollbar,
+.mf-changelog::-webkit-scrollbar,
+.mf-changelog *::-webkit-scrollbar,
+#mf-mobile-menu::-webkit-scrollbar,
+#mf-mobile-menu *::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
 }
 
 .modal > h4 {
