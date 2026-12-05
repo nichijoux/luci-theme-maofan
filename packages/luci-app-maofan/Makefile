@@ -1,6 +1,6 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-maofan
-PKG_VERSION:=1.3.0
+PKG_VERSION:=1.3.1
 PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
@@ -21,6 +21,7 @@ define Package/luci-app-maofan/install
 	$(CP) ./root/. $(1)/
 	$(INSTALL_DIR) $(1)/www
 	$(CP) ./htdocs/. $(1)/www/
+	export LC_ALL=C; cat ./src/dashboard/*.css > $(1)/www/luci-static/resources/maofan/dashboard.css
 endef
 
 define Package/luci-app-maofan/postinst

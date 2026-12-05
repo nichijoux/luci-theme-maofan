@@ -1,6 +1,6 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-theme-maofan
-PKG_VERSION:=1.3.0
+PKG_VERSION:=1.3.1
 PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
@@ -21,6 +21,11 @@ define Package/luci-theme-maofan/install
 	$(CP) ./root/. $(1)/
 	$(INSTALL_DIR) $(1)/www
 	$(CP) ./htdocs/. $(1)/www/
+	export LC_ALL=C; cat ./src/cascade/*.css > $(1)/www/luci-static/maofan/cascade.css
+	{ set -e; export LC_ALL=C; printf '%s\n' '(function() {' '"use strict";'; \
+		cat ./src/theme/*.js; \
+		printf '%s\n' 'mountTheme();' '})();'; \
+	} > $(1)/www/luci-static/maofan/theme.js
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/view
 	$(CP) ./luasrc/view/. $(1)/usr/lib/lua/luci/view/
 	$(INSTALL_DIR) $(1)/usr/share/maofan

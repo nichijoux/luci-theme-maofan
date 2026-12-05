@@ -9,7 +9,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist'
 OUT.mkdir(exist_ok=True)
-VERSION = '1.3.0-r2'
+VERSION = '1.3.1-r2'
 BUILD_MTIME = int(time.time())
 
 DEPS = {
@@ -22,6 +22,14 @@ DESCRIPTIONS = {
 	'maofan-data': 'MaoFan ImmortalWrt 21.02 telemetry collector, STUN NAT probe and static IP backend (Lua)',
 	'luci-app-maofan': 'MaoFan ImmortalWrt 21.02 modern home network dashboard for LuCI',
 	'luci-theme-maofan': 'MaoFan modern minimalist LuCI theme for ImmortalWrt 21.02-SNAPSHOT (Lua LuCI)',
+}
+
+ASSET_BUNDLES = {
+	'luci-app-maofan': {'www/luci-static/resources/maofan/dashboard.css': 'dashboard'},
+	'luci-theme-maofan': {
+		'www/luci-static/maofan/cascade.css': 'cascade',
+		'www/luci-static/maofan/theme.js': 'theme',
+	},
 }
 
 TEXT_EXTENSIONS = {'.lua', '.htm', '.sh', '.js', '.css', '.json', '.svg', '.txt', '.md'}
@@ -75,6 +83,16 @@ def is_executable(path):
 	)
 
 
+def bundle_asset(package_dir, source_dir, suffix):
+	parts = sorted((package_dir / 'src' / source_dir).glob('*' + suffix))
+	if not parts:
+		raise ValueError(f'No {suffix} sources in {package_dir / "src" / source_dir}')
+	content = b''.join(p.read_bytes().replace(b'\r\n', b'\n') for p in parts)
+	if suffix == '.js':
+		content = b'(function() {\n"use strict";\n' + content + b'mountTheme();\n})();\n'
+	return content
+
+
 for old_ipk in OUT.glob('*.ipk'):
 	old_ipk.unlink()
 
@@ -93,6 +111,9 @@ for pkg, deps in DEPS.items():
 					raw = raw.replace(b'\r\n', b'\n')
 				mode = 0o755 if is_executable(rel_posix) else 0o644
 				files.append(('./' + rel_posix, raw, mode))
+	for target, source in ASSET_BUNDLES.get(pkg, {}).items():
+		raw = bundle_asset(src, source, Path(target).suffix)
+		files.append(('./' + target, raw, 0o644))
 	if pkg == 'luci-theme-maofan':
 		files.append(('./usr/share/maofan/theme-version', (VERSION + '\n').encode('ascii'), 0o644))
 

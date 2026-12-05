@@ -7,6 +7,11 @@ ipks = sorted((root / 'dist').glob('*.ipk'))
 assert len(ipks) == 3, f'Expected 3 ipk packages, got {[p.name for p in ipks]}'
 
 found_members = {}
+bundles = {
+	'www/luci-static/maofan/cascade.css': ('luci-theme-maofan', 'cascade'),
+	'www/luci-static/maofan/theme.js': ('luci-theme-maofan', 'theme'),
+	'www/luci-static/resources/maofan/dashboard.css': ('luci-app-maofan', 'dashboard'),
+}
 
 for pkg in ipks:
 	with tarfile.open(pkg) as t:
@@ -26,6 +31,14 @@ for pkg in ipks:
 					if ps != '.':
 						assert ps in members, (pkg.name, name, ps)
 				content = d.extractfile(m).read()
+				if name in bundles:
+					package, source = bundles[name]
+					parts = sorted((root / 'packages' / package / 'src' / source).glob('*' + Path(name).suffix))
+					assert parts, name
+					expected = b''.join(p.read_bytes().replace(b'\r\n', b'\n') for p in parts)
+					if name.endswith('.js'):
+						expected = b'(function() {\n"use strict";\n' + expected + b'mountTheme();\n})();\n'
+					assert content == expected, name
 				if name.endswith('.json'):
 					json.loads(content)
 				if name == 'usr/share/maofan/theme-version':
@@ -50,8 +63,10 @@ for req in [
 	'usr/share/maofan/theme-version',
 	'www/luci-static/maofan/appearance.js',
 	'www/luci-static/maofan/cascade.css',
+	'www/luci-static/maofan/theme.js',
 	'www/luci-static/maofan/login.css',
 	'www/luci-static/resources/menu-maofan.js',
+	'usr/share/rpcd/acl.d/luci-theme-maofan-opkg-upload.json',
 	'etc/uci-defaults/30-luci-theme-maofan',
 ]:
 	assert req in found_members[theme_pkg], f'Missing {req} in {theme_pkg}'
@@ -59,7 +74,11 @@ for req in [
 app_pkg = next(k for k in found_members if k.startswith('luci-app-maofan_'))
 for req in [
 	'usr/share/rpcd/acl.d/luci-app-maofan.json',
+	'www/luci-static/resources/maofan/dashboard.css',
 	'www/luci-static/resources/maofan/network_features.js',
+	'www/luci-static/resources/maofan/release_updates.js',
+	'www/luci-static/resources/maofan/router_status.js',
+	'www/luci-static/resources/maofan/settings_dialog.js',
 	'www/luci-static/resources/view/maofan/overview.js',
 ]:
 	assert req in found_members[app_pkg], f'Missing {req} in {app_pkg}'
@@ -70,6 +89,7 @@ for req in [
 	'usr/share/maofan/wan.lua',
 	'usr/share/maofan/conntrack_accounting.lua',
 	'usr/share/maofan/snapshot.lua',
+	'usr/share/maofan/hardware_ports.lua',
 	'usr/share/maofan/collector.lua',
 	'usr/share/maofan/connections.lua',
 	'usr/share/maofan/device_save.lua',

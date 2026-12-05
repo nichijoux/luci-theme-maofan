@@ -10,9 +10,6 @@ local function reply(obj)
 end
 
 local req = common.read_stdin_json(4096)
-if req == nil then
-	req = {}
-end
 if type(req) ~= "table" then
 	reply(common.obj({ ok = false, error = "请求参数无效" }))
 end

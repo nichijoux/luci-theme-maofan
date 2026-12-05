@@ -1,0 +1,359 @@
+
+/* 3-Tier Restrained Button System (Primary Charcoal / Secondary White / Soft Danger) */
+.btn,
+.cbi-button,
+.cbi-button-neutral,
+.cbi-button-action,
+.cbi-button-add,
+.cbi-button-fieldadd,
+.cbi-button-positive,
+.cbi-button-reload,
+.cbi-button-reset,
+.cbi-button-download,
+.cbi-button-find,
+.cbi-button-link,
+.cbi-button-up,
+.cbi-button-down,
+.cbi-page-actions .cbi-button-apply + .cbi-button-save,
+.cbi-page-actions .cbi-button-negative + .cbi-button-save {
+	height: auto;
+	min-height: 32px;
+	padding: 5px 13px;
+	border-radius: 9px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+	background-image: none;
+	color: var(--mf-ink);
+	font-size: 13px;
+	font-weight: 550;
+	line-height: 1.4;
+	word-break: normal;
+	text-shadow: none;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+	transition: background 0.15s ease, border-color 0.16s ease, color 0.15s ease, box-shadow 0.2s linear, filter 0.14s ease;
+}
+
+.btn:hover,
+.cbi-button:hover,
+.cbi-button-neutral:hover,
+.cbi-button-action:hover,
+.cbi-button-add:hover,
+.cbi-button-fieldadd:hover,
+.cbi-button-positive:hover,
+.cbi-button-reload:hover,
+.cbi-button-reset:hover,
+.cbi-page-actions .cbi-button-apply + .cbi-button-save:hover,
+.cbi-page-actions .cbi-button-negative + .cbi-button-save:hover {
+	background: var(--mf-card-subtle);
+	background-image: none;
+	color: var(--mf-ink);
+	border-color: var(--border-color-high) !important;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Primary actions: charcoal pill-rounded button matching Dashboard primary CTA */
+.btn.primary,
+.cbi-button-action.important,
+.cbi-page-actions .cbi-button-apply,
+.cbi-page-actions .cbi-button-save,
+.cbi-button-positive.important,
+.cbi-section-actions .cbi-button-edit {
+	background: var(--mf-primary);
+	background-image: none;
+	color: var(--mf-primary-fg);
+	border-color: transparent !important;
+	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+.btn.primary:hover,
+.cbi-button-action.important:hover,
+.cbi-page-actions .cbi-button-apply:hover,
+.cbi-page-actions .cbi-button-save:hover,
+.cbi-button-positive.important:hover,
+.cbi-section-actions .cbi-button-edit:hover {
+	background: #1f2226;
+	background-image: none;
+	color: var(--mf-primary-fg);
+	filter: brightness(1.06);
+	border-color: transparent !important;
+	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+}
+
+/* Keep secondary "Save" clean white when next to "Save & Apply" */
+.cbi-page-actions .cbi-button-apply + .cbi-button-save,
+.cbi-page-actions .cbi-button-negative + .cbi-button-save {
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	border-color: var(--mf-border) !important;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.cbi-page-actions .cbi-button-apply + .cbi-button-save:hover,
+.cbi-page-actions .cbi-button-negative + .cbi-button-save:hover {
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	filter: none;
+	border-color: var(--border-color-high) !important;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Danger actions: modern soft red tint, intensifies cleanly on hover */
+.cbi-button-negative,
+.cbi-button-negative:focus,
+.cbi-button-remove,
+.cbi-button-remove:focus,
+.cbi-section-remove .cbi-button,
+.cbi-section-remove .cbi-button:focus,
+.btn.danger,
+.btn.danger:focus,
+.cbi-button-negative.important,
+.cbi-button-negative.important:focus {
+	background: var(--mf-danger-bg);
+	background-image: none;
+	color: var(--mf-danger-fg);
+	border: 1px solid rgba(217, 48, 54, 0.24);
+	border-color: rgba(217, 48, 54, 0.24) !important;
+	box-shadow: none;
+}
+
+.cbi-button-negative:hover,
+.cbi-button-remove:hover,
+.cbi-section-remove .cbi-button:hover,
+.btn.danger:hover,
+.cbi-button-negative.important:hover {
+	background: var(--mf-danger);
+	background-image: none;
+	color: #ffffff;
+	border-color: transparent !important;
+	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
+}
+
+/* Shell and dashboard controls keep their component hover surfaces. */
+.mf-mode-btn:hover,
+.mf-select-opt:hover {
+	border-color: transparent !important;
+	box-shadow: none;
+}
+
+.mf-mode-btn.is-active:hover {
+	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
+}
+
+.mf-foot-icon-btn:hover,
+.mf-collapse-btn:hover,
+.mf-rt-leg-btn:hover,
+.mf-dz-act-btn:hover,
+.mf-dashboard .mf-btn:hover:not(.mf-primary) {
+	border-color: var(--border-color-high) !important;
+	box-shadow: none;
+}
+
+.mf-dashboard button:hover:not(:where(.mf-select-trigger, .mf-select-opt, .mf-mode-btn, .mf-btn, .mf-primary, .mf-update-pill)) {
+	box-shadow: none;
+}
+
+.mf-dashboard .mf-update-pill:hover {
+	border-color: var(--mf-accent) !important;
+	box-shadow: none;
+}
+
+.mf-dz-act-btn.is-clear:hover {
+	border-color: rgba(217, 48, 54, 0.25) !important;
+}
+
+.mf-dashboard .mf-primary:hover {
+	border-color: transparent !important;
+	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+}
+
+/* Keyboard focus remains visible over hover and semantic button states. */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.cbi-button:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px rgba(24, 163, 186, 0.22) !important;
+}
+
+html[data-darkmode="true"] a:focus-visible,
+html[data-darkmode="true"] button:focus-visible,
+html[data-darkmode="true"] .btn:focus-visible,
+html[data-darkmode="true"] .cbi-button:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px rgba(60, 202, 224, 0.26) !important;
+}
+
+/* Bottom Page Action Bar (kept at page bottom in clean card strip) */
+.cbi-page-actions {
+	margin: 16px 0 6px;
+	padding: 14px 18px;
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	border-radius: 14px;
+	box-shadow: var(--mf-shadow);
+	text-align: right;
+	border-top: 1px solid var(--mf-border);
+}
+
+.cbi-page-actions > * {
+	margin-left: 6px;
+}
+
+.cbi-page-actions .cbi-button-apply,
+.cbi-page-actions .cbi-button-save,
+.cbi-page-actions .cbi-button-reset {
+	min-height: 36px;
+	padding: 6px 16px;
+}
+
+/* Joined Input + Button Control Groups (matching 9px border-radius & 34px height) */
+.control-group {
+	display: inline-flex;
+	align-items: stretch;
+	gap: 6px;
+	max-width: 100%;
+	vertical-align: middle;
+}
+
+.control-group:has(> input + :not(input):not(select)),
+.control-group:has(> select + :not(input):not(select):not(.mf-select)),
+.control-group:has(> .cbi-select + :not(input):not(select)),
+.control-group:has(> .mf-select + :not(input):not(select)),
+.control-group:has(> .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select)),
+.cbi-dynlist > .add-item {
+	gap: 0;
+}
+
+.control-group > select.mf-native-select-hidden + .mf-select {
+	margin-left: 0;
+	padding: 0;
+	border-radius: 0;
+}
+
+.control-group > input:not(:last-child),
+.control-group > .cbi-dropdown:not(.btn):not(.cbi-button):not(:last-child),
+.cbi-dynlist > .add-item > input:not(:last-child),
+.cbi-dynlist > .add-item > .cbi-dropdown:not(.btn):not(.cbi-button):not(:last-child) {
+	border-radius: 9px 0 0 9px;
+}
+
+.control-group > .mf-select:not(:last-child) .mf-select-trigger,
+.control-group > .cbi-select:not(:last-child) .mf-select-trigger {
+	border-radius: 9px 0 0 9px;
+}
+
+.control-group > input + :not(input):not(select),
+.control-group > select + :not(input):not(select):not(.mf-select),
+.control-group > .cbi-select + :not(input):not(select),
+.control-group > .mf-select + :not(input):not(select),
+.control-group > .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select),
+.control-group > input + :not(input):not(select) ~ :not(input):not(select),
+.control-group > .mf-select + :not(input):not(select) ~ :not(input):not(select),
+.cbi-dynlist > .add-item > input + :not(input):not(select),
+.cbi-dynlist > .add-item > .cbi-dropdown + :not(input):not(select) {
+	margin-left: -1px;
+	height: 34px;
+	min-height: 34px;
+	padding: 0 13px;
+	border-radius: 0 9px 9px 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	box-sizing: border-box;
+}
+
+.control-group > input + :not(input):not(select):not(:last-child),
+.control-group > select + :not(input):not(select):not(.mf-select):not(:last-child),
+.control-group > .cbi-select + :not(input):not(select):not(:last-child),
+.control-group > .mf-select + :not(input):not(select):not(:last-child),
+.control-group > .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select):not(:last-child) {
+	border-radius: 0;
+}
+
+.control-group > :hover,
+.control-group > :focus,
+.control-group > :focus-within,
+.cbi-dynlist > .add-item > :hover,
+.cbi-dynlist > .add-item > :focus,
+.cbi-dynlist > .add-item > :focus-within {
+	position: relative;
+	z-index: 2;
+}
+
+/* Modernized Legacy LuCI Vector Icons */
+img.mf-legacy-icon-hidden {
+	display: none !important;
+}
+
+.mf-luci-ico {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	vertical-align: middle;
+	line-height: 1;
+	color: var(--mf-muted);
+}
+
+.mf-luci-svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.85;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.mf-luci-ico.is-sig .mf-luci-svg {
+	width: 17px;
+	height: 14px;
+}
+
+.mf-luci-ico.is-lg .mf-luci-svg {
+	width: 20px;
+	height: 20px;
+}
+
+.mf-luci-svg.mf-luci-sig rect.is-on {
+	fill: currentColor;
+	stroke: none;
+}
+
+.mf-luci-svg.mf-luci-sig rect.is-off {
+	fill: currentColor;
+	stroke: none;
+	opacity: 0.22;
+}
+
+.mf-luci-ico.tone-ok {
+	color: var(--mf-ok-fg);
+}
+
+.mf-luci-ico.tone-warn {
+	color: var(--mf-warn-fg);
+}
+
+.mf-luci-ico.tone-danger {
+	color: var(--mf-danger-fg);
+}
+
+.mf-luci-ico.tone-info {
+	color: var(--mf-accent);
+}
+
+.mf-luci-ico.tone-muted {
+	color: var(--mf-muted);
+}
+
+.mf-luci-spin {
+	animation: mf-luci-spin 0.85s linear infinite;
+}
+
+@keyframes mf-luci-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}

@@ -43,7 +43,8 @@ var settingsSave = rpc.declare({
 	object: 'maofan',
 	method: 'settings_save',
 	params: ['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check'],
-	expect: {}
+	expect: {},
+	reject: true
 });
 
 var networkGet = rpc.declare({
@@ -171,6 +172,7 @@ return view.extend({
 						E('div', { 'class': 'right' }, [
 							E('button', {
 								'class': 'btn',
+								'data-mf-modal-dismiss': '',
 								'click': function() {
 									ui.hideModal();
 									resolve(false);

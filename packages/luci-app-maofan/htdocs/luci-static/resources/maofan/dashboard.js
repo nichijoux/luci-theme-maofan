@@ -6,7 +6,9 @@
 'require maofan.icons as icons';
 'require maofan.charts as charts';
 'require maofan.dom as dom';
-'require maofan.network_features as networkFeatures';
+'require maofan.router_status as routerStatus';
+'require maofan.release_updates as releaseUpdates';
+'require maofan.settings_dialog as settingsDialog';
 
 var el = dom.el;
 var add = dom.add;
@@ -14,7 +16,7 @@ var setText = dom.setText;
 var svgNode = dom.svgNode;
 var icon = icons.icon;
 
-var VERSION = '1.3.0-r2';
+var VERSION = '1.3.1-r2';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
 function button(text, fn, cls, iconName) {
@@ -201,11 +203,9 @@ function mount(root, api) {
 	var selectedMac = null;
 	var connModal = null;
 	var deviceDrawer = null;
-	var updateChecked = false;
-	var updateModal = null;
+	var releaseUpdate = null;
 	var settingsModal = null;
 	var settingsEpoch = 0;
-	var latestUpdateInfo = null;
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
@@ -223,8 +223,8 @@ function mount(root, api) {
 		if (ev.key === 'Escape') {
 			if (settingsModal && settingsModal.isOpen())
 				settingsModal.close();
-			else if (updateModal && updateModal.isOpen())
-				updateModal.close();
+			else if (releaseUpdate && releaseUpdate.isOpen())
+				releaseUpdate.close();
 			else if (connModal && connModal.isOpen())
 				connModal.close();
 			else if (deviceDrawer && deviceDrawer.isOpen())
@@ -247,7 +247,7 @@ function mount(root, api) {
 		if (ev && typeof ev.preventDefault === 'function')
 			ev.preventDefault();
 		if (settingsModal)
-			settingsModal.open();
+			settingsModal.open(latest && latest.settings);
 	}
 	window.addEventListener('maofan-open-settings', onOpenSettingsEvent);
 
@@ -260,38 +260,12 @@ function mount(root, api) {
 		window.removeEventListener('maofan-open-settings', onOpenSettingsEvent);
 		if (settingsModal)
 			settingsModal.close();
-		if (updateModal)
-			updateModal.close();
+		if (releaseUpdate)
+			releaseUpdate.destroy();
 		if (connModal)
 			connModal.close();
 		if (deviceDrawer)
 			deviceDrawer.close();
-	}
-
-	function normalizeUpdatePayload(raw) {
-		if (!raw || typeof raw !== 'object')
-			return null;
-		var ver = String(raw.version || raw.tag_name || '').trim().replace(/^v/i, '');
-		if (!ver)
-			return null;
-		var notes = [];
-		if (Array.isArray(raw.notes)) {
-			notes = raw.notes.filter(Boolean).map(String);
-		} else if (typeof raw.body === 'string' && raw.body.trim()) {
-			notes = raw.body.split(/\r?\n/).map(function(line) {
-				return line.replace(/^\s*[-*•]\s*/, '').trim();
-			}).filter(Boolean).slice(0, 8);
-		}
-		var date = String(raw.date || (raw.published_at ? String(raw.published_at).slice(0, 10) : '') || '').trim();
-		var releaseUrl = String(raw.release_url || raw.html_url || '').trim();
-		var installCmd = String(raw.install_cmd || '').trim();
-		return {
-			version: ver,
-			date: date,
-			notes: notes,
-			release_url: /^https?:\/\//i.test(releaseUrl) ? releaseUrl : '',
-			install_cmd: installCmd
-		};
 	}
 
 	function copyText(text) {
@@ -332,18 +306,6 @@ function mount(root, api) {
 			});
 		}
 		return Promise.resolve(fallbackCopy());
-	}
-
-	function selectElementText(node) {
-		try {
-			var range = document.createRange();
-			range.selectNodeContents(node);
-			var sel = window.getSelection();
-			if (sel) {
-				sel.removeAllRanges();
-				sel.addRange(range);
-			}
-		} catch (e) {}
 	}
 
 	var fallbackScrollLocks = 0;
@@ -545,466 +507,41 @@ function mount(root, api) {
 		return ctrl;
 	}
 
-	function createUpdateModal() {
-		var openState = false;
-		var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
-		backdrop.style.display = 'none';
-
-		var modal = el('div', 'mf-modal mf-update-modal');
-		modal.setAttribute('role', 'dialog');
-		modal.setAttribute('aria-modal', 'true');
-		modal.setAttribute('aria-label', '发现新版本');
-
-		var titleEl = el('h3', '', '发现新版本');
-		var closeBtn = el('button', 'mf-icon-btn');
-		closeBtn.type = 'button';
-		closeBtn.setAttribute('aria-label', '关闭');
-		closeBtn.appendChild(icon('close', 'mf-ico'));
-		var head = add(el('div', 'mf-modal-head'), [
-			add(el('div', 'mf-modal-title-wrap'), [titleEl]),
-			closeBtn
-		]);
-
-		var verBadge = el('span', 'mf-badge-sm ok', '');
-		var dateEl = el('span', 'mf-note', '');
-		var notesList = el('ul', 'mf-upd-notes');
-		var cmdBox = el('div', 'mf-upd-cmd-box');
-		var cmdCode = el('code', 'mf-upd-cmd-code', '');
-		var copyCmdBtn = el('button', 'mf-btn mf-btn-xs', '复制');
-		copyCmdBtn.type = 'button';
-		add(cmdBox, [cmdCode, copyCmdBtn]);
-		cmdBox.style.display = 'none';
-
-		var body = add(el('div', 'mf-upd-body'), [
-			add(el('div', 'mf-upd-meta'), [verBadge, dateEl]),
-			notesList,
-			cmdBox
-		]);
-
-		var ignoreBtn = el('button', 'mf-btn mf-btn-sm', '忽略此版本');
-		ignoreBtn.type = 'button';
-		var goLink = el('a', 'mf-btn mf-btn-sm mf-primary mf-upd-go', '前往发布页 ↗');
-		goLink.target = '_blank';
-		goLink.rel = 'noreferrer';
-		var foot = add(el('div', 'mf-upd-foot'), [ignoreBtn, goLink]);
-
-		add(modal, [head, body, foot]);
-		backdrop.appendChild(modal);
-		root.appendChild(backdrop);
-
-		function close() {
-			if (!openState)
-				return;
-			openState = false;
-			unlockPageScroll();
-			backdrop.classList.remove('is-open');
-			setTimeout(function() {
-				if (!openState)
-					backdrop.style.display = 'none';
-			}, 180);
-		}
-
-		closeBtn.onclick = close;
-		backdrop.onclick = function(ev) {
-			if (ev.target === backdrop)
-				close();
-		};
-
-		copyCmdBtn.onclick = function() {
-			var txt = cmdCode.textContent || '';
-			if (!txt)
-				return;
-			copyText(txt).then(function(ok) {
-				if (ok) {
-					setText(copyCmdBtn, '已复制 ✓');
-				} else {
-					selectElementText(cmdCode);
-					setText(copyCmdBtn, '请手动复制');
-				}
-				setTimeout(function() { setText(copyCmdBtn, '复制'); }, 1800);
-			});
-		};
-
-		ignoreBtn.onclick = function() {
-			if (latestUpdateInfo && latestUpdateInfo.version) {
-				try { localStorage.setItem('maofan-update-dismissed', latestUpdateInfo.version); } catch (e) {}
-			}
-			if (ui && ui.updatePill)
-				ui.updatePill.style.display = 'none';
-			close();
-		};
-
-		return {
-			open: function(info) {
-				if (!info)
-					return;
-				setText(verBadge, 'v' + VERSION + ' → v' + info.version);
-				setText(dateEl, info.date ? ('发布于 ' + info.date) : '');
-				var lis = (info.notes && info.notes.length ? info.notes : ['包含界面优化与问题修复，建议升级到最新版本。']).map(function(item) {
-					return el('li', '', item);
+	function onSettingsSaved(settings) {
+		if (stopped)
+			return;
+		settingsEpoch++;
+		if (settings) {
+			if (latest)
+				latest.settings = Object.assign({}, latest.settings || {}, settings);
+			if (settings.nav_layout === 'top') {
+				document.documentElement.setAttribute('data-nav', 'top');
+				document.querySelectorAll('#topmenu li.mf-branch.mf-open').forEach(function(branch) {
+					branch.classList.remove('mf-open');
+					var link = branch.querySelector(':scope > a');
+					if (link)
+						link.setAttribute('aria-expanded', 'false');
+					var sub = branch.querySelector(':scope > ul.dropdown-menu');
+					if (sub) {
+						sub.style.height = '';
+						sub.style.transition = '';
+					}
 				});
-				notesList.replaceChildren.apply(notesList, lis);
-				if (info.install_cmd) {
-					setText(cmdCode, info.install_cmd);
-					cmdBox.style.display = '';
-				} else {
-					cmdBox.style.display = 'none';
-				}
-				if (info.release_url) {
-					goLink.href = info.release_url;
-					goLink.style.display = '';
-				} else {
-					goLink.style.display = 'none';
-				}
-				if (!openState) {
-					openState = true;
-					lockPageScroll();
-				}
-				backdrop.style.display = 'flex';
-				requestAnimationFrame(function() {
-					backdrop.classList.add('is-open');
-				});
-			},
-			close: close,
-			isOpen: function() { return openState; }
-		};
-	}
-
-	function createSettingsModal() {
-		var openState = false;
-		var saving = false;
-		var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
-		backdrop.style.display = 'none';
-		var modal = el('div', 'mf-modal mf-update-modal mf-set-modal');
-		modal.setAttribute('role', 'dialog');
-		modal.setAttribute('aria-modal', 'true');
-		modal.setAttribute('aria-label', 'MaoFan 主题与仪表盘设置');
-
-		var closeBtn = el('button', 'mf-icon-btn');
-		closeBtn.type = 'button';
-		closeBtn.setAttribute('aria-label', '关闭');
-		closeBtn.appendChild(icon('close', 'mf-ico'));
-		var head = add(el('div', 'mf-modal-head'), [
-			add(el('div', 'mf-modal-title-wrap'), [
-				icon('settings', 'mf-ico'),
-				el('h3', '', 'MaoFan 主题与仪表盘设置')
-			]),
-			closeBtn
-		]);
-
-		var wanSelect = createCustomSelect({
-			className: 'mf-set-select',
-			ariaLabel: '监控上联接口'
-		});
-		var wanCustomInput = el('input', 'mf-set-input mf-set-sub-input');
-		wanCustomInput.type = 'text';
-		wanCustomInput.placeholder = '例如：wan1,wan2 或 eth0 对应接口名';
-		wanCustomInput.style.display = 'none';
-		var wanHint = el('p', 'mf-set-hint', '自动识别单/多 WAN，旁路由自动回退到 LAN，也可手动指定接口。');
-
-		wanSelect.onchange = function() {
-			wanCustomInput.style.display = wanSelect.value === '__custom__' ? '' : 'none';
-		};
-
-		var navSelect = createCustomSelect({
-			className: 'mf-set-select',
-			ariaLabel: '导航栏位置',
-			options: [
-				['side', '左侧边栏（默认，支持 68px 折叠图标栏）'],
-				['top', '顶部导航栏（桌面端横排菜单，正文全宽展示）']
-			]
-		});
-
-		var tempSelect = createCustomSelect({
-			className: 'mf-set-select',
-			ariaLabel: '温度显示方式',
-			options: [
-				['grid', '双列并排（默认，紧凑单行）'],
-				['stack', '纵向对齐（与 CPU / 内存 / 存储等宽对齐）']
-			]
-		});
-
-		var brandInput = el('input', 'mf-set-input');
-		brandInput.type = 'text';
-		brandInput.maxLength = 48;
-		brandInput.placeholder = '留空自动读取系统固件名（如 OpenWrt / ImmortalWrt）';
-
-		var wpSelect = createCustomSelect({
-			className: 'mf-set-select',
-			ariaLabel: '登录页壁纸模式',
-			options: [
-				['bing', '必应每日 1080P 风景（默认）'],
-				['local', '本地目录轮播（/www/luci-static/maofan/background/）'],
-				['gradient', '内置纯流体渐变（零网络请求）']
-			]
-		});
-
-		var updCheck = document.createElement('input');
-		updCheck.type = 'checkbox';
-		updCheck.className = 'mf-set-checkbox';
-		var updLabel = add(el('label', 'mf-set-check-row'), [
-			updCheck,
-			el('span', '', '开启静默版本更新提醒（每 24 小时检查一次）')
-		]);
-
-		var msgEl = el('div', 'mf-set-msg', '');
-		msgEl.style.display = 'none';
-
-		function makeField(title, nodes) {
-			var f = el('div', 'mf-set-field');
-			f.appendChild(el('label', 'mf-set-label', title));
-			nodes.forEach(function(n) { f.appendChild(n); });
-			return f;
-		}
-
-		var body = add(el('div', 'mf-upd-body mf-set-body'), [
-			makeField('监控上联接口', [wanSelect.el, wanCustomInput, wanHint]),
-			makeField('导航栏位置', [navSelect.el]),
-			makeField('温度显示方式', [tempSelect.el]),
-			makeField('自定义品牌标题', [brandInput]),
-			makeField('登录页壁纸模式', [wpSelect.el]),
-			updLabel,
-			msgEl
-		]);
-
-		var cancelBtn = el('button', 'mf-btn mf-btn-sm', '取消');
-		cancelBtn.type = 'button';
-		var saveBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '保存并应用');
-		saveBtn.type = 'button';
-		var foot = add(el('div', 'mf-upd-foot'), [cancelBtn, saveBtn]);
-
-		add(modal, [head, body, foot]);
-		backdrop.appendChild(modal);
-		root.appendChild(backdrop);
-
-		function close() {
-			if (!openState)
-				return;
-			openState = false;
-			closeAllSelects();
-			unlockPageScroll();
-			backdrop.classList.remove('is-open');
-			setTimeout(function() {
-				if (!openState)
-					backdrop.style.display = 'none';
-			}, 180);
-		}
-
-		function populateWanOptions(curWan, ifaces) {
-			var optsList = [];
-			var known = {};
-			function addOpt(val, label) {
-				if (known[val])
-					return;
-				known[val] = true;
-				optsList.push([val, label]);
-			}
-			addOpt('auto', '自动识别（推荐：支持单/多 WAN 与旁路由）');
-			(ifaces || []).forEach(function(it) {
-				if (!it || !it.name)
-					return;
-				var meta = [];
-				if (it.proto) meta.push(formatWanProto(it.proto));
-				meta.push(it.up ? '在线' : '未连接');
-				var suffix = it.name === 'lan' ? '（旁路由模式 · ' + meta.join(' / ') + '）' : ('（' + meta.join(' / ') + '）');
-				addOpt(it.name, it.name + ' ' + suffix);
-			});
-			addOpt('lan', 'lan（强制旁路由模式）');
-			addOpt('__custom__', '自定义多接口列表（如 wan1,wan2）…');
-
-			var val = String(curWan || 'auto').trim() || 'auto';
-			if (known[val] && val !== '__custom__') {
-				wanSelect.setOptions(optsList, val);
-				wanCustomInput.value = '';
-				wanCustomInput.style.display = 'none';
 			} else {
-				wanSelect.setOptions(optsList, '__custom__');
-				wanCustomInput.value = val;
-				wanCustomInput.style.display = '';
+				document.documentElement.removeAttribute('data-nav');
 			}
-		}
-
-		function setMsg(text, isErr) {
-			if (!text) {
-				msgEl.style.display = 'none';
-				return;
-			}
-			msgEl.className = 'mf-set-msg ' + (isErr ? 'is-err' : 'is-ok');
-			setText(msgEl, text);
-			msgEl.style.display = '';
-		}
-
-		closeBtn.onclick = close;
-		cancelBtn.onclick = close;
-		backdrop.onclick = function(ev) {
-			if (ev.target === backdrop)
-				close();
-		};
-
-		saveBtn.onclick = async function() {
-			if (saving || !api.settingsSave)
-				return;
-			var wanVal = wanSelect.value === '__custom__'
-				? String(wanCustomInput.value || '').trim()
-				: wanSelect.value;
-			if (!wanVal)
-				wanVal = 'auto';
-			saving = true;
-			saveBtn.disabled = true;
-			setText(saveBtn, '保存中…');
-			setMsg('', false);
-			try {
-				var res = await api.settingsSave({
-					wan: wanVal,
-					nav_layout: navSelect.value === 'top' ? 'top' : 'side',
-					temp_layout: tempSelect.value === 'stack' ? 'stack' : 'grid',
-					brand_title: String(brandInput.value || '').trim(),
-					wallpaper_mode: wpSelect.value || 'bing',
-					update_check: !!updCheck.checked
+			if (typeof settings.brand_title === 'string' && settings.brand_title) {
+				document.querySelectorAll('.mf-brand-name').forEach(function(node) {
+					setText(node, settings.brand_title);
 				});
-				if (!res || res.ok === false)
-					throw Error((res && res.error) || '保存失败');
-				settingsEpoch++;
-				setMsg('已保存并生效' + (res.restarted ? '，正在重新采集上联数据…' : ''), false);
-				if (res.settings) {
-					if (latest)
-						latest.settings = Object.assign({}, latest.settings || {}, res.settings);
-					if (res.settings.nav_layout === 'top') {
-						document.documentElement.setAttribute('data-nav', 'top');
-						document.querySelectorAll('#topmenu li.mf-branch.mf-open').forEach(function(b) {
-							b.classList.remove('mf-open');
-							var link = b.querySelector(':scope > a');
-							if (link)
-								link.setAttribute('aria-expanded', 'false');
-							var sub = b.querySelector(':scope > ul.dropdown-menu');
-							if (sub) {
-								sub.style.height = '';
-								sub.style.transition = '';
-							}
-						});
-					} else {
-						document.documentElement.removeAttribute('data-nav');
-					}
-					if (typeof res.settings.brand_title === 'string' && res.settings.brand_title) {
-						document.querySelectorAll('.mf-brand-name').forEach(function(n) {
-							setText(n, res.settings.brand_title);
-						});
-					}
-					if (latest)
-						updateView(latest);
-				}
-				selectedWanName = null;
-				needHistory = true;
-				samples = [];
-				schedule(300);
-				setTimeout(close, 700);
-			} catch (e) {
-				setMsg('保存失败：' + (e.message || e), true);
-			} finally {
-				saving = false;
-				saveBtn.disabled = false;
-				setText(saveBtn, '保存并应用');
 			}
-		};
-
-		return {
-			open: function() {
-				var st = (latest && latest.settings) || {};
-				populateWanOptions(st.wan || 'auto', st.interfaces || []);
-				navSelect.value = st.nav_layout === 'top' ? 'top' : 'side';
-				tempSelect.value = st.temp_layout === 'stack' ? 'stack' : 'grid';
-				brandInput.value = st.brand_title || '';
-				var wm = st.wallpaper_mode || 'bing';
-				wpSelect.value = (wm === 'local' || wm === 'gradient') ? wm : 'bing';
-				updCheck.checked = st.update_check !== false;
-				setMsg('', false);
-				if (!openState) {
-					openState = true;
-					lockPageScroll();
-				}
-				backdrop.style.display = 'flex';
-				requestAnimationFrame(function() {
-					backdrop.classList.add('is-open');
-				});
-			},
-			close: close,
-			isOpen: function() { return openState; }
-		};
-	}
-
-	function applyUpdateInfo(info) {
-		if (!info || !ui || !ui.updatePill)
-			return;
-		if (core.compareVersion(info.version, VERSION) <= 0) {
-			ui.updatePill.style.display = 'none';
-			return;
+			if (latest)
+				updateView(latest);
 		}
-		var dismissed = '';
-		try { dismissed = localStorage.getItem('maofan-update-dismissed') || ''; } catch (e) {}
-		if (dismissed === info.version) {
-			ui.updatePill.style.display = 'none';
-			return;
-		}
-		latestUpdateInfo = info;
-		setText(ui.updatePill, '新版本 v' + info.version + ' ↑');
-		ui.updatePill.style.display = '';
-	}
-
-	function maybeCheckUpdate(cfgObj) {
-		if (updateChecked || !cfgObj || cfgObj.enabled === false || !cfgObj.url)
-			return;
-		updateChecked = true;
-		var url = String(cfgObj.url).trim();
-		if (!/^https?:\/\//i.test(url))
-			return;
-
-		var nowMs = Date.now();
-		try {
-			var cachedRaw = localStorage.getItem('maofan-update-cache');
-			if (cachedRaw) {
-				var cached = JSON.parse(cachedRaw);
-				if (cached && cached.url === url && (nowMs - (cached.ts || 0)) < 86400000) {
-					if (cached.info)
-						applyUpdateInfo(cached.info);
-					return;
-				}
-			}
-		} catch (e) {}
-
-		if (typeof fetch !== 'function')
-			return;
-
-		setTimeout(function() {
-			if (stopped)
-				return;
-			var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-			var tId = ctrl ? setTimeout(function() { ctrl.abort(); }, 3500) : null;
-			fetch(url, {
-				method: 'GET',
-				cache: 'no-store',
-				signal: ctrl ? ctrl.signal : undefined
-			}).then(function(resp) {
-				if (!resp.ok)
-					throw Error('HTTP ' + resp.status);
-				return resp.json();
-			}).then(function(data) {
-				var info = normalizeUpdatePayload(data);
-				try {
-					localStorage.setItem('maofan-update-cache', JSON.stringify({
-						url: url,
-						ts: Date.now(),
-						info: info
-					}));
-				} catch (e) {}
-				if (info && !stopped)
-					applyUpdateInfo(info);
-			}).catch(function() {
-				// Quietly ignore offline / 404 / timeout without disturbing the user
-			}).finally(function() {
-				if (tId)
-					clearTimeout(tId);
-			});
-		}, 1500);
+		selectedWanName = null;
+		needHistory = true;
+		samples = [];
+		schedule(300);
 	}
 
 	async function triggerNat() {
@@ -1027,15 +564,7 @@ function mount(root, api) {
 
 		// Top bar: Model + optional Update Pill + Reboot
 		var modelEl = el('strong', 'mf-model', 'OpenWrt');
-		var updatePill = el('button', 'mf-update-pill', '');
-		updatePill.type = 'button';
-		updatePill.style.display = 'none';
-		updatePill.title = '查看新版本更新说明';
-		updatePill.onclick = function() {
-			if (latestUpdateInfo && updateModal)
-				updateModal.open(latestUpdateInfo);
-		};
-		var topLeft = add(el('div', 'mf-top-left'), [modelEl, updatePill]);
+		var topLeft = add(el('div', 'mf-top-left'), [modelEl]);
 		var rebootBtn = button('重启路由器', async function() {
 			try {
 				await api.reboot();
@@ -1312,70 +841,15 @@ function mount(root, api) {
 		nlbwNoticeEl.style.display = 'none';
 		add(devicesCard, [devHead, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl]);
 
-		// Router hardware status card (strict 4-column alignment for bar metrics)
-		var hwCard = el('section', 'mf-card mf-hw-card');
-
-		var cpuPctEl = el('strong', 'mf-hw-pct', '—');
-		var cpuSegs = [];
-		var cpuSegBox = el('div', 'mf-cpu-segs');
-		for (var ci = 0; ci < 6; ci++) {
-			var seg = el('span', 'mf-cpu-seg');
-			cpuSegs.push(seg);
-			cpuSegBox.appendChild(seg);
-		}
-		var cpuSpecEl = el('span', 'mf-note mf-hw-right', '');
-		var hwCpuRow = add(el('div', 'mf-hw-row mf-hw-metric-grid'), [
-			el('span', 'mf-hw-label', 'CPU'),
-			cpuPctEl,
-			cpuSegBox,
-			cpuSpecEl
-		]);
-
-		var memPctEl = el('strong', 'mf-hw-pct', '—');
-		var memBarFill = el('div', 'mf-bar-fill mf-bar-down');
-		var memDetailEl = el('span', 'mf-note mf-hw-right', '');
-		var hwMemRow = add(el('div', 'mf-hw-row mf-hw-metric-grid'), [
-			el('span', 'mf-hw-label', '内存'),
-			memPctEl,
-			add(el('div', 'mf-bar-track mf-hw-bar'), [memBarFill]),
-			memDetailEl
-		]);
-
-		var storagePctEl = el('strong', 'mf-hw-pct', '—');
-		var storageFill = el('div', 'mf-bar-fill mf-bar-down');
-		var storageValEl = el('span', 'mf-note mf-hw-right', '—');
-		var hwStorageRow = add(el('div', 'mf-hw-row mf-hw-metric-grid'), [
-			el('span', 'mf-hw-label', '存储'),
-			storagePctEl,
-			add(el('div', 'mf-bar-track mf-hw-bar'), [storageFill]),
-			storageValEl
-		]);
-
-		var tempGrid = el('div', 'mf-temp-grid');
-		var hwTempBlock = add(el('div', 'mf-hw-row mf-hw-temp-grid'), [
-			el('span', 'mf-hw-label', '温度'),
-			tempGrid
-		]);
-
-		var featureControls = networkFeatures.create(api, function(features) {
-			if (!features || stopped)
+		var hardware = routerStatus.create(cardHeader('router', '路由器状态', ''), api, function(features) {
+			if (stopped)
 				return;
 			settingsEpoch++;
 			if (latest)
 				latest.features = features;
-			featureControls.update(features);
 			if (!busy)
 				schedule(80);
 		});
-
-		add(hwCard, [
-			cardHeader('router', '路由器状态', ''),
-			hwCpuRow,
-			hwMemRow,
-			hwStorageRow,
-			hwTempBlock,
-			featureControls.el
-		]);
 
 		// Wireless Summary Card (auto falls back to Quick Links on wired/x86 routers)
 		var urls = api.urls || {};
@@ -1401,7 +875,7 @@ function mount(root, api) {
 		quickCard.style.display = 'none';
 
 		var rightBottomCol = add(el('div', 'mf-col-right-bottom'), [
-			hwCard,
+			hardware.el,
 			wifiCard,
 			quickCard
 		]);
@@ -1423,10 +897,13 @@ function mount(root, api) {
 			lockScroll: lockPageScroll,
 			unlockScroll: unlockPageScroll,
 			createSelect: createCustomSelect,
-			closeSelects: closeAllSelects
+			closeSelects: closeAllSelects,
+			copyText: copyText,
+			formatWanProto: formatWanProto
 		};
-		updateModal = createUpdateModal();
-		settingsModal = createSettingsModal();
+		releaseUpdate = releaseUpdates.create(root, VERSION, overlayHelpers);
+		topLeft.appendChild(releaseUpdate.trigger);
+		settingsModal = settingsDialog.create(root, api.settingsSave, overlayHelpers, onSettingsSaved);
 		connModal = connections.createConnectionsModal(root, api, overlayHelpers);
 		deviceDrawer = drawer.createDeviceDrawer(root, api, overlayHelpers, {
 			onViewConnections: function(target) {
@@ -1446,7 +923,6 @@ function mount(root, api) {
 
 		ui = {
 			modelEl: modelEl,
-			updatePill: updatePill,
 			statusEl: statusEl,
 			statusDot: statusDot,
 			statusWanText: statusWanText,
@@ -1502,18 +978,7 @@ function mount(root, api) {
 			toggleMoreBtn: toggleMoreBtn,
 			nlbwNoticeEl: nlbwNoticeEl,
 			rowBottom: rowBottom,
-			hwCard: hwCard,
-			cpuPctEl: cpuPctEl,
-			cpuSegs: cpuSegs,
-			cpuSpecEl: cpuSpecEl,
-			memPctEl: memPctEl,
-			memBarFill: memBarFill,
-			memDetailEl: memDetailEl,
-			storagePctEl: storagePctEl,
-			storageValEl: storageValEl,
-			storageFill: storageFill,
-			tempGrid: tempGrid,
-			featureControls: featureControls,
+			hardware: hardware,
 			wifiCard: wifiCard,
 			wifiListEl: wifiListEl,
 			quickCard: quickCard
@@ -1888,7 +1353,7 @@ function mount(root, api) {
 		var modelName = (s.board && s.board.model) || 'OpenWrt';
 		setText(ui.modelEl, modelName);
 		if (s.update)
-			maybeCheckUpdate(s.update);
+			releaseUpdate.check(s.update);
 
 		var wanSummary = core.summarizeWans(s.wans, s.wan);
 		var isMultiWan = wanSummary.total > 1;
@@ -2192,111 +1657,7 @@ function mount(root, api) {
 		ui.emptyClientsEl.style.display = activeList.length ? 'none' : '';
 		ui.nlbwNoticeEl.style.display = (s.accounting && s.accounting.available) ? 'none' : '';
 
-		// Router hardware status
-		var prev = s._previous || null;
-		var cpuVal = core.cpu(s.cpu, prev && prev.cpu);
-		if (cpuVal == null && s.cpu_percent != null)
-			cpuVal = s.cpu_percent;
-		setText(ui.cpuPctEl, cpuVal == null ? '—' : cpuVal.toFixed(0) + '%');
-		var activeSegs = cpuVal == null ? 0 : Math.max(cpuVal > 0 ? 1 : 0, Math.round((cpuVal / 100) * ui.cpuSegs.length));
-		var cpuTone = cpuVal >= 80 ? 'danger' : (cpuVal >= 60 ? 'warn' : 'down');
-		ui.cpuSegs.forEach(function(seg, idx) {
-			seg.className = 'mf-cpu-seg' + (idx < activeSegs ? (' is-on tone-' + cpuTone) : '');
-		});
-		var cpuSpecParts = [];
-		if (s.cpu_cores) cpuSpecParts.push(s.cpu_cores + ' 核');
-		if (s.cpu_freq_mhz) {
-			cpuSpecParts.push(s.cpu_freq_mhz >= 1000
-				? (s.cpu_freq_mhz / 1000).toFixed(1) + ' GHz'
-				: s.cpu_freq_mhz + ' MHz');
-		}
-		setText(ui.cpuSpecEl, cpuSpecParts.join(' · ') || '—');
-
-		function formatUsedTotal(used, total) {
-			if (used == null || total == null)
-				return '—';
-			var uStr = core.bytes(used);
-			var tStr = core.bytes(total);
-			var um = /^([0-9.]+)\s*(\S+)$/.exec(uStr);
-			var tm = /^([0-9.]+)\s*(\S+)$/.exec(tStr);
-			if (um && tm && um[2] === tm[2])
-				return um[1] + ' / ' + tm[1] + ' ' + tm[2];
-			return uStr + ' / ' + tStr;
-		}
-
-		var memory = s.memory || {};
-		var memAvail = memory.available == null ? memory.free : memory.available;
-		var memUsedBytes = memory.total && memAvail != null ? Math.max(0, memory.total - memAvail) : null;
-		var memPct = (memory.total && memUsedBytes != null) ? (memUsedBytes / memory.total) * 100 : null;
-		setText(ui.memPctEl, memPct == null ? '—' : memPct.toFixed(0) + '%');
-		ui.memBarFill.style.width = memPct == null ? '0%' : Math.min(100, memPct).toFixed(1) + '%';
-		ui.memBarFill.className = 'mf-bar-fill ' + (memPct >= 85 ? 'mf-bar-danger' : (memPct >= 70 ? 'mf-bar-warn' : 'mf-bar-down'));
-		setText(ui.memDetailEl, formatUsedTotal(memUsedBytes, memory.total));
-		if (memUsedBytes != null && memory.total)
-			ui.memDetailEl.title = '已用 ' + core.bytes(memUsedBytes) + ' · 可用 ' + core.bytes(memAvail) + ' · 总计 ' + core.bytes(memory.total);
-
-		var storage = s.storage;
-		var availBytes = storage ? storage.bavail * storage.frsize : null;
-		var totalBytes = (storage && storage.btotal) ? storage.btotal * storage.frsize : null;
-		var usedStorageBytes = (totalBytes != null && availBytes != null) ? Math.max(0, totalBytes - availBytes) : null;
-		var storageLow = availBytes != null && availBytes < 2 * 1048576;
-		var usedStoragePct = (totalBytes && usedStorageBytes != null)
-			? Math.min(100, Math.max(2, (usedStorageBytes / totalBytes) * 100))
-			: null;
-		setText(ui.storagePctEl, usedStoragePct != null ? usedStoragePct.toFixed(0) + '%' : '—');
-		ui.storageFill.style.width = usedStoragePct != null ? usedStoragePct.toFixed(1) + '%' : '0%';
-		ui.storageFill.className = 'mf-bar-fill ' + (storageLow ? 'mf-bar-danger' : (usedStoragePct >= 80 ? 'mf-bar-warn' : 'mf-bar-down'));
-		var storageText = (usedStorageBytes != null && totalBytes)
-			? (formatUsedTotal(usedStorageBytes, totalBytes) + (storageLow ? ' (空间不足)' : ''))
-			: (availBytes != null ? ('剩余 ' + core.bytes(availBytes)) : '—');
-		setText(ui.storageValEl, storageText);
-		ui.storageValEl.className = 'mf-note mf-hw-right' + (storageLow ? ' is-warn' : '');
-		if (usedStorageBytes != null && totalBytes)
-			ui.storageValEl.title = '已用 ' + core.bytes(usedStorageBytes) + ' · 剩余 ' + core.bytes(availBytes) + ' · 总计 ' + core.bytes(totalBytes);
-
-		// Temperature display: 'grid' (default classic 2-col) or 'stack' (B-mode aligned with CPU/Mem/Storage)
-		var tempLayout = (s.settings && s.settings.temp_layout === 'stack') ? 'stack' : 'grid';
-		var temps = s.temperatures || { cpu: s.temperature, wifi: null, wifi_details: [] };
-		var tempNodes = [];
-		function makeTempGauge(gridLabel, stackLabel, val, tip) {
-			var lvl = val >= 75 ? 'danger' : (val >= 62 ? 'warn' : 'ok');
-			var pct = Math.max(8, Math.min(100, ((val - 20) / 70) * 100));
-			var fill = el('div', 'mf-temp-fill');
-			fill.style.clipPath = 'inset(0 ' + (100 - pct).toFixed(1) + '% 0 0 round 999px)';
-			var gauge;
-			if (tempLayout === 'stack') {
-				gauge = add(el('div', 'mf-temp-gauge tone-' + lvl), [
-					el('strong', 'mf-temp-v', val.toFixed(1) + '℃'),
-					add(el('div', 'mf-temp-track'), [fill]),
-					el('span', 'mf-temp-k', stackLabel)
-				]);
-			} else {
-				gauge = add(el('div', 'mf-temp-gauge tone-' + lvl), [
-					add(el('div', 'mf-temp-g-head'), [
-						el('span', 'mf-temp-k', gridLabel),
-						el('strong', 'mf-temp-v', val.toFixed(1) + '℃')
-					]),
-					add(el('div', 'mf-temp-track'), [fill])
-				]);
-			}
-			if (tip) gauge.title = tip;
-			return gauge;
-		}
-		if (temps.cpu != null)
-			tempNodes.push(makeTempGauge('CPU', 'CPU 核心', temps.cpu, 'CPU 传感器温度（健康区间 < 62℃）'));
-		if (temps.wifi != null) {
-			var wTip = (temps.wifi_details || []).map(function(d) {
-				return d.band + ': ' + d.temp + '℃';
-			}).join(' · ');
-			tempNodes.push(makeTempGauge('Wi-Fi', 'Wi-Fi 射频', temps.wifi, (wTip ? (wTip + ' · ') : '') + '无线射频芯片温度'));
-		}
-		if (!tempNodes.length)
-			tempNodes.push(el('span', 'mf-note', '此设备未提供温度'));
-		ui.hwCard.classList.toggle('is-temp-stack', tempLayout === 'stack');
-		ui.tempGrid.className = 'mf-temp-grid' + (tempLayout === 'stack' ? ' is-stack' : (tempNodes.length <= 1 ? ' is-single' : ''));
-		ui.tempGrid.replaceChildren.apply(ui.tempGrid, tempNodes);
-
-		ui.featureControls.update(s.features);
+		ui.hardware.update(s);
 
 		updateRadios(s.radios);
 	}
@@ -2332,7 +1693,7 @@ function mount(root, api) {
 				if (window.history && window.history.replaceState)
 					window.history.replaceState(null, '', window.location.pathname + window.location.search);
 				if (settingsModal)
-					settingsModal.open();
+					settingsModal.open(latest && latest.settings);
 			}
 			first = false;
 		} catch (e) {

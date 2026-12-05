@@ -179,10 +179,7 @@ function createConnectionsModal(hostRoot, api, helpers) {
 	};
 
 	closeBtn.onclick = close;
-	backdrop.onclick = function(ev) {
-		if (ev.target === backdrop)
-			close();
-	};
+	dom.dismissOnBackdrop(backdrop, modal, close);
 
 	function renderData(data) {
 		var sum = data.summary || {};

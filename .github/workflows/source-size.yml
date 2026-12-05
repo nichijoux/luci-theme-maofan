@@ -1,0 +1,24 @@
+name: Check package source sizes
+
+on:
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'tests/check_source_size.py'
+      - '.github/workflows/source-size.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - 'tests/check_source_size.py'
+      - '.github/workflows/source-size.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  source-size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/check_source_size.py

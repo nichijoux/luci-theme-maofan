@@ -9,7 +9,7 @@
 - **纯 Lua LuCI 模板引擎（`luci-theme-maofan`）**
   - 将原 `ucode` 模板（`*.ut`）完整改造为 ImmortalWrt 21.02 原生 Lua 模板，安装至 `/usr/lib/lua/luci/view/themes/maofan/`（`header.htm`、`footer.htm`、`sysauth.htm`）。
   - 同时兼容支持主题级 `sysauth.htm` 与旧版 `luci-base/view/sysauth.htm` 两种登录渲染链路，保证登录页 100% 呈现全屏壁纸 + 居中毛玻璃卡片样式。
-  - 完整保留 `cascade.css`、`bootstrap.css`、`login.css`、`mobile.css`、`theme.js` 与 `menu-maofan.js`，界面样式与交互完全一致。
+  - 安装包由主题源码生成 `cascade.css` 和 `theme.js`，并继续提供 `bootstrap.css`、`login.css`、`mobile.css` 与 `menu-maofan.js`。
   - 支持单独安装 `luci-theme-maofan` 作为纯主题使用（未安装仪表盘时自动隐藏仪表盘设置入口并将 Logo 链接至状态总览页）。
 - **零 `ucode` 依赖的纯 Lua 5.1 后端（`maofan-data`）**
   - 将全部后台采集器与 `rpcd` 接口（`snapshot`、`collector`、`connections`、`device_save`、`settings_save`、`static_ip`、`stun`、`wallpapers`、`wan`）重写为原生 Lua 5.1。
@@ -72,17 +72,19 @@ df -h /overlay /tmp
 python3 scripts/build-ipk.py
 ```
 
+开发时，在主题包的 `src/cascade/` 和仪表盘包的 `src/dashboard/` 中按职责维护样式。打包时按文件名前缀合并样式，以保持 CSS 覆盖顺序。主题的下拉选择、文件上传、旧图标和状态页脚本位于 `src/theme/`。`python3 tests/check_source_size.py` 检查源码大小，新文件上限为 1,200 行，已有超限文件以当前行数为上限。
+
 执行后会在 `dist/` 目录生成 3 个架构无关（`all`）安装包：
-- `dist/maofan-data_1.3.0-r2_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
-- `dist/luci-app-maofan_1.3.0-r2_all.ipk`（家庭网络仪表盘页面）
-- `dist/luci-theme-maofan_1.3.0-r2_all.ipk`（MaoFan 主题外壳与登录页）
+- `dist/maofan-data_1.3.1-r2_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
+- `dist/luci-app-maofan_1.3.1-r2_all.ipk`（家庭网络仪表盘页面）
+- `dist/luci-theme-maofan_1.3.1-r2_all.ipk`（MaoFan 主题外壳与登录页）
 
 #### 2. 上传到路由器 `/tmp/`
 
 将这三个 `.ipk` 与 `install.sh` 上传到路由器的 `/tmp/` 目录。下例中的 `-O` 适用于未提供 SFTP 服务的 SSH 设备。把地址换成路由器的实际管理地址。
 
 ```sh
-scp -O dist/maofan-data_1.3.0-r2_all.ipk dist/luci-app-maofan_1.3.0-r2_all.ipk dist/luci-theme-maofan_1.3.0-r2_all.ipk install.sh root@192.168.1.1:/tmp/
+scp -O dist/maofan-data_1.3.1-r2_all.ipk dist/luci-app-maofan_1.3.1-r2_all.ipk dist/luci-theme-maofan_1.3.1-r2_all.ipk install.sh root@192.168.1.1:/tmp/
 ```
 
 #### 3. 在路由器 SSH 中安装并启用
@@ -96,7 +98,7 @@ sh /tmp/install.sh --local-dir /tmp --no-enable
 也可以通过 `opkg` 安装完整套件：
 
 ```sh
-opkg install /tmp/maofan-data_1.3.0-r2_all.ipk /tmp/luci-app-maofan_1.3.0-r2_all.ipk /tmp/luci-theme-maofan_1.3.0-r2_all.ipk
+opkg install /tmp/maofan-data_1.3.1-r2_all.ipk /tmp/luci-app-maofan_1.3.1-r2_all.ipk /tmp/luci-theme-maofan_1.3.1-r2_all.ipk
 ```
 
 **仅安装纯主题（不需要仪表盘和后台采集器）：**
@@ -120,7 +122,7 @@ uci commit luci
 sh /tmp/install.sh --uninstall
 ```
 
-已安装同一 21.02 版的 `1.1.x`、`1.2.x` 或 `1.3.0-r1` 时，按同样步骤安装 `1.3.0-r2` 即可直接升级。
+已安装同一 21.02 版时，按同样步骤安装 `1.3.1-r2` 即可直接升级。
 
 ---
 

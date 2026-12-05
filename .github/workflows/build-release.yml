@@ -30,9 +30,13 @@ jobs:
         run: |
           sh -n install.sh
           node --check packages/luci-app-maofan/htdocs/luci-static/resources/maofan/dashboard.js
-          node --check packages/luci-theme-maofan/htdocs/luci-static/maofan/theme.js
+          node --check packages/luci-app-maofan/htdocs/luci-static/resources/maofan/release_updates.js
+          node --check packages/luci-app-maofan/htdocs/luci-static/resources/maofan/router_status.js
+          node --check packages/luci-app-maofan/htdocs/luci-static/resources/maofan/settings_dialog.js
+          for source in packages/luci-theme-maofan/src/theme/*.js; do node --check "$source" || exit 1; done
           python3 scripts/check-js.py
-          node --test tests/core.test.mjs
+          node --test tests/core.test.mjs tests/settings_dialog.test.mjs
+          python3 tests/check_source_size.py
 
       - name: Build static musl maofan-stun for all OpenWrt architectures
         run: |
@@ -56,6 +60,7 @@ jobs:
       - name: Build OpenWrt .ipk packages & SHA256SUMS.txt
         run: |
           python3 scripts/build-ipk.py
+          python3 tests/check_packages.py
           cp dist/*_all.ipk release-assets/
           (cd release-assets && sha256sum *_all.ipk maofan-stun-linux-* > SHA256SUMS.txt)
           cat release-assets/SHA256SUMS.txt

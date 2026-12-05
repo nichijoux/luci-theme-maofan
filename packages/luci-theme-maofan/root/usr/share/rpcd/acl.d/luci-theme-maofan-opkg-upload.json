@@ -1,0 +1,10 @@
+{
+	"luci-theme-maofan-opkg-upload": {
+		"description": "Stage MaoFan batch IPK uploads for LuCI package management",
+		"write": {
+			"file": {
+				"/tmp/maofan-opkg-*.ipk": [ "write" ]
+			}
+		}
+	}
+}

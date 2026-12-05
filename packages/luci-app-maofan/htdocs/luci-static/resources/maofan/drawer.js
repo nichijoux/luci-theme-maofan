@@ -681,10 +681,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	hostRoot.appendChild(backdrop);
 
 	closeBtn.onclick = close;
-	backdrop.onclick = function(ev) {
-		if (ev.target === backdrop)
-			close();
-	};
+	dom.dismissOnBackdrop(backdrop, drawer, close);
 
 	function updateIconPickerSelection() {
 		Object.keys(iconPickerBtns).forEach(function(k) {
