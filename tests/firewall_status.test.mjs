@@ -494,3 +494,14 @@ test('clicking a jump target auto-expands collapsed destination table and chain'
 	jumpLink.click();
 	assert.equal(fx.wanChain.getAttribute('data-mf-collapsed'), null);
 });
+
+test('firewall table header CSS beats #maincontent h3 padding reset and uses MaoFan segmented controls', () => {
+	const statusCss = readFileSync(new URL(
+		'../packages/luci-theme-maofan/src/cascade/10-status.css',
+		import.meta.url
+	), 'utf8');
+
+	assert.match(statusCss, /#maincontent\s+\[data-table\]\s*>\s*h3\.mf-fw-table-head\s*\{[\s\S]*?padding:\s*13px\s+18px;/);
+	assert.match(statusCss, /#maincontent\s+\.mf-fw-seg\s*\{[\s\S]*?border-radius:\s*10px;/);
+	assert.match(statusCss, /#maincontent\s+input\.mf-fw-search\s*\{[\s\S]*?padding:\s*0\s+32px\s+0\s+34px;/);
+});

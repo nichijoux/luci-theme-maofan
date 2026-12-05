@@ -9,7 +9,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist'
 OUT.mkdir(exist_ok=True)
-VERSION = '1.3.4-r5'
+VERSION = '1.3.4-r6'
 BUILD_MTIME = int(time.time())
 
 DEPS = {

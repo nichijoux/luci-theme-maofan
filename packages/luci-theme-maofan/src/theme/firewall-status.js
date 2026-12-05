@@ -106,6 +106,29 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 		return btn;
 	}
 
+	function createSvgIcon(pathD) {
+		var svg = document.createElementNS
+			? document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+			: document.createElement('span');
+		if (svg.setAttribute) {
+			svg.setAttribute('viewBox', '0 0 16 16');
+			svg.setAttribute('width', '14');
+			svg.setAttribute('height', '14');
+			svg.setAttribute('fill', 'none');
+			svg.setAttribute('aria-hidden', 'true');
+		}
+		if (document.createElementNS) {
+			var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+			p.setAttribute('d', pathD);
+			p.setAttribute('stroke', 'currentColor');
+			p.setAttribute('stroke-width', '1.75');
+			p.setAttribute('stroke-linecap', 'round');
+			p.setAttribute('stroke-linejoin', 'round');
+			svg.appendChild(p);
+		}
+		return svg;
+	}
+
 	function mountOnRoot(root) {
 		if (!root || root.nodeType !== 1 || root._mfFwMounted)
 			return;
@@ -188,6 +211,11 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			var searchWrap = document.createElement('div');
 			searchWrap.className = 'mf-fw-search-wrap';
 
+			var searchIcon = document.createElement('span');
+			searchIcon.className = 'mf-fw-search-icon';
+			searchIcon.setAttribute('aria-hidden', 'true');
+			searchIcon.appendChild(createSvgIcon('M7.2 12.2a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm6.8 1.8-3.1-3.1'));
+
 			searchInput = document.createElement('input');
 			searchInput.type = 'search';
 			searchInput.className = 'mf-fw-search';
@@ -204,6 +232,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			clearBtn.textContent = '×';
 			clearBtn.hidden = true;
 
+			searchWrap.appendChild(searchIcon);
 			searchWrap.appendChild(searchInput);
 			searchWrap.appendChild(clearBtn);
 
@@ -230,11 +259,11 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			filterRow.className = 'mf-fw-controls-filters';
 
 			tableChipGroup = document.createElement('div');
-			tableChipGroup.className = 'mf-fw-chip-group';
+			tableChipGroup.className = 'mf-fw-chip-group mf-fw-seg';
 			tableChipGroup.setAttribute('data-group', 'table');
 
 			targetChipGroup = document.createElement('div');
-			targetChipGroup.className = 'mf-fw-chip-group';
+			targetChipGroup.className = 'mf-fw-chip-group mf-fw-seg';
 			targetChipGroup.setAttribute('data-group', 'target');
 			TARGET_OPTIONS.forEach(function(opt) {
 				targetChipGroup.appendChild(createChip(opt.label, opt.value, opt.value === ''));
@@ -435,13 +464,19 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			while (h3.firstChild)
 				h3.removeChild(h3.firstChild);
 
+			var chevron = document.createElement('span');
+			chevron.className = 'mf-fw-chevron';
+			chevron.setAttribute('aria-hidden', 'true');
+			chevron.appendChild(createSvgIcon('M4 6.2 8 10.2 12 6.2'));
+
 			var titleSpan = document.createElement('span');
 			titleSpan.className = 'mf-fw-table-title';
 			titleSpan.textContent = titleText;
 
 			var metaSpan = document.createElement('span');
-			metaSpan.className = 'mf-fw-table-meta';
+			metaSpan.className = 'mf-pill mf-fw-table-meta';
 
+			h3.appendChild(chevron);
 			h3.appendChild(titleSpan);
 			h3.appendChild(metaSpan);
 
@@ -660,6 +695,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 							? ('命中 ' + tVisibleChains + '/' + tTotalChains + ' 链 · ' + tMatchedRules + ' 规则')
 							: (tTotalChains + ' 链 · ' + tTotalRules + ' 规则');
 						setTextIfChanged(meta, metaText);
+						meta.classList.toggle('tone-info', filtering);
 					}
 				}
 
@@ -700,6 +736,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 					? ('命中 ' + activeStats.matchedRules + ' / ' + activeStats.totalRules + ' 规则')
 					: (activeStats.totalTables + ' 表 · ' + activeStats.totalChains + ' 链 · ' + activeStats.totalRules + ' 规则');
 				setTextIfChanged(countBadge, summary);
+				countBadge.classList.toggle('tone-info', filtering);
 			}
 
 			if (activeStats && toggleAllBtn) {

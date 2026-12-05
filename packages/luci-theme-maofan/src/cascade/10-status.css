@@ -73,7 +73,7 @@
 	}
 }
 
-/* Status → Firewall: Search / Filter Control Bar & Collapsible Tables / Chains */
+/* Status → Firewall: MaoFan Unified Search / Filter Bar & Collapsible Table/Chain Cards */
 :is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-mf-fw-hidden="1"],
 :is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-mf-fw-row-hidden="1"],
 :is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table][data-mf-collapsed="1"] > :last-child:not(h3),
@@ -81,348 +81,579 @@
 	display: none !important;
 }
 
-.mf-fw-controls {
+#maincontent .mf-fw-controls {
 	clear: both;
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
-	margin: 12px 0 14px;
-	padding: 12px 14px;
-	border-radius: 14px;
+	margin: 12px 0 16px;
+	border-radius: 16px;
 	background: var(--mf-card);
 	border: 1px solid var(--mf-border);
 	box-shadow: var(--mf-shadow);
+	overflow: hidden;
 	box-sizing: border-box;
 }
 
-.mf-fw-controls-top {
+#maincontent .mf-fw-controls-top {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px 10px;
+	gap: 10px 12px;
+	padding: 12px 16px;
+	background: var(--mf-card);
 }
 
-.mf-fw-search-wrap {
+#maincontent .mf-fw-search-wrap {
 	position: relative;
-	flex: 1 1 240px;
+	flex: 1 1 260px;
 	min-width: 0;
 	display: flex;
 	align-items: center;
 }
 
-.mf-fw-search {
+#maincontent .mf-fw-search-icon {
+	position: absolute;
+	left: 11px;
+	top: 50%;
+	transform: translateY(-50%);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--mf-muted);
+	pointer-events: none;
+}
+
+#maincontent input.mf-fw-search {
 	width: 100%;
 	min-width: 0;
 	height: 36px;
-	padding: 0 32px 0 12px;
+	min-height: 36px;
+	padding: 0 32px 0 34px;
+	margin: 0;
 	border-radius: 10px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
 	color: var(--mf-ink);
 	font-size: 13px;
+	line-height: 1.4;
+	box-shadow: none;
 	box-sizing: border-box;
-	transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+	transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-.mf-fw-search:focus {
+#maincontent input.mf-fw-search:focus {
 	outline: none;
-	border-color: var(--mf-accent);
+	border-color: var(--mf-accent) !important;
 	background: var(--mf-card);
 	box-shadow: 0 0 0 3px var(--mf-focus-ring);
 }
 
-.mf-fw-search::-webkit-search-cancel-button {
+#maincontent input.mf-fw-search::-webkit-search-cancel-button {
 	-webkit-appearance: none;
 	appearance: none;
 }
 
-.mf-fw-search-clear {
+#maincontent button.mf-fw-search-clear {
 	position: absolute;
-	right: 6px;
+	right: 7px;
 	top: 50%;
 	transform: translateY(-50%);
 	width: 22px;
 	height: 22px;
+	min-height: 0;
 	padding: 0;
-	border: 0;
+	margin: 0;
+	border: 0 !important;
 	border-radius: 999px;
 	background: var(--mf-muted-bg);
 	color: var(--mf-muted);
 	font-size: 14px;
 	line-height: 1;
 	cursor: pointer;
+	box-shadow: none !important;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.mf-fw-search-clear[hidden] {
+#maincontent button.mf-fw-search-clear[hidden] {
 	display: none;
 }
 
-.mf-fw-search-clear:hover {
+#maincontent button.mf-fw-search-clear:hover {
 	color: var(--mf-ink);
 	background: var(--mf-border);
 }
 
-.mf-fw-controls-actions {
-	display: flex;
+#maincontent .mf-fw-controls-actions {
+	display: inline-flex;
 	align-items: center;
 	gap: 8px;
 	flex: 0 0 auto;
 }
 
-.mf-fw-count {
+#maincontent .mf-fw-count {
 	font-variant-numeric: tabular-nums;
+	padding: 4px 10px;
+	font-size: 12px;
 }
 
-.mf-fw-action-btn,
-.mf-fw-reset-btn {
-	height: 32px;
-	padding: 0 12px;
+#maincontent button.mf-fw-action-btn,
+#maincontent button.mf-fw-reset-btn {
+	height: 34px;
+	min-height: 34px;
+	padding: 0 13px;
+	margin: 0;
 	border-radius: 9px;
 	border: 1px solid var(--mf-border);
-	background: var(--mf-card-subtle);
+	background: var(--mf-card);
+	background-image: none;
 	color: var(--mf-ink);
-	font-size: 12px;
-	font-weight: 600;
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 550;
 	line-height: 1;
+	box-shadow: none;
 	cursor: pointer;
 	white-space: nowrap;
-	transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.mf-fw-action-btn:hover,
-.mf-fw-reset-btn:hover {
-	border-color: var(--mf-accent);
-	color: var(--mf-accent);
+#maincontent button.mf-fw-action-btn:hover,
+#maincontent button.mf-fw-reset-btn:hover {
+	background: var(--mf-card-subtle);
+	border-color: var(--border-color-high) !important;
+	color: var(--mf-ink);
+	box-shadow: none;
 }
 
-.mf-fw-reset-btn[hidden] {
+#maincontent button.mf-fw-reset-btn {
+	height: 32px;
+	min-height: 32px;
+	padding: 0 11px;
+	font-size: 12px;
+	color: var(--mf-muted);
+}
+
+#maincontent button.mf-fw-reset-btn[hidden] {
 	display: none;
 }
 
-.mf-fw-controls-filters {
+#maincontent .mf-fw-controls-filters {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px 12px;
-}
-
-.mf-fw-chip-group {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px;
-}
-
-.mf-fw-chip {
-	height: 28px;
-	padding: 0 10px;
-	border-radius: 999px;
-	border: 1px solid var(--mf-border);
+	gap: 8px 10px;
+	padding: 10px 16px;
 	background: var(--mf-card-subtle);
-	color: var(--mf-muted);
-	font-size: 12px;
-	font-weight: 550;
-	line-height: 1;
-	cursor: pointer;
-	white-space: nowrap;
-	transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+	border-top: 1px solid var(--mf-border);
 }
 
-.mf-fw-chip:hover {
-	border-color: var(--mf-accent);
-	color: var(--mf-ink);
-}
-
-.mf-fw-chip.is-active {
-	background: var(--mf-primary);
-	border-color: var(--mf-primary);
-	color: var(--mf-primary-fg);
-}
-
-.mf-fw-chip.mf-fw-traffic-chip.is-active {
-	background: var(--mf-info-bg);
-	border-color: var(--mf-accent);
-	color: var(--mf-info-fg);
-}
-
-.mf-fw-chip:focus-visible,
-.mf-fw-action-btn:focus-visible,
-.mf-fw-reset-btn:focus-visible,
-h3.mf-fw-table-head:focus-visible,
-h4.mf-fw-chain-head:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 3px var(--mf-focus-ring);
-}
-
-/* Collapsible Table Headers (Filter / NAT / Mangle / Raw) */
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] {
-	margin-bottom: 14px;
-}
-
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] > h3.mf-fw-table-head {
-	display: flex;
+/* Segmented controls matching MaoFan ul.cbi-tabmenu */
+#maincontent .mf-fw-seg {
+	display: inline-flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-	margin: 0 0 10px;
-	padding: 11px 14px;
-	border-radius: 12px;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 10px;
 	background: var(--mf-card);
 	border: 1px solid var(--mf-border);
-	color: var(--mf-ink);
-	font-size: 14.5px;
-	font-weight: 650;
-	line-height: 1.35;
+}
+
+#maincontent .mf-fw-chip-extra {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+}
+
+#maincontent .mf-fw-seg > button.mf-fw-chip {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 11px;
+	margin: 0;
+	border-radius: 7px;
+	border: 1px solid transparent !important;
+	background: transparent;
+	background-image: none;
+	color: var(--mf-muted);
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1;
+	box-shadow: none !important;
 	cursor: pointer;
-	user-select: none;
-	transition: border-color 140ms ease, background-color 140ms ease;
+	white-space: nowrap;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table][data-mf-collapsed="1"] > h3.mf-fw-table-head {
-	margin-bottom: 0;
+#maincontent .mf-fw-seg > button.mf-fw-chip:hover {
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
 }
 
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] > h3.mf-fw-table-head:hover {
-	border-color: var(--mf-accent);
+#maincontent .mf-fw-seg > button.mf-fw-chip.is-active {
+	background: var(--mf-primary);
+	color: var(--mf-primary-fg);
+	font-weight: 600;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14) !important;
 }
 
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] > h3.mf-fw-table-head::before {
+/* Semantic active tints for target actions */
+#maincontent .mf-fw-seg[data-group="target"] > button.mf-fw-chip[data-value="ACCEPT"].is-active {
+	background: var(--mf-ok-bg);
+	color: var(--mf-ok-fg);
+	border-color: rgba(37, 184, 101, 0.28) !important;
+	box-shadow: none !important;
+}
+
+#maincontent .mf-fw-seg[data-group="target"] > button.mf-fw-chip[data-value="DROP"].is-active,
+#maincontent .mf-fw-seg[data-group="target"] > button.mf-fw-chip[data-value="REJECT"].is-active {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+	border-color: rgba(217, 48, 54, 0.28) !important;
+	box-shadow: none !important;
+}
+
+#maincontent .mf-fw-seg[data-group="target"] > button.mf-fw-chip[data-value="OTHER"].is-active {
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+	border-color: rgba(24, 163, 186, 0.28) !important;
+	box-shadow: none !important;
+}
+
+/* Standalone toggle button matching .mf-log-btn */
+#maincontent button.mf-fw-traffic-chip {
+	height: 34px;
+	min-height: 34px;
+	padding: 0 12px;
+	margin: 0;
+	border-radius: 10px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+	background-image: none;
+	color: var(--mf-ink);
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 550;
+	line-height: 1;
+	box-shadow: none;
+	cursor: pointer;
+	white-space: nowrap;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+#maincontent button.mf-fw-traffic-chip::before {
 	content: "";
-	flex: 0 0 auto;
 	width: 7px;
 	height: 7px;
-	border-right: 2px solid var(--mf-muted);
-	border-bottom: 2px solid var(--mf-muted);
-	transform: rotate(45deg) translateY(-1px);
-	transition: transform 150ms ease, border-color 140ms ease;
+	border-radius: 999px;
+	background: var(--mf-muted);
+	opacity: 0.45;
+	transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table][data-mf-collapsed="1"] > h3.mf-fw-table-head::before {
-	transform: rotate(-45deg);
+#maincontent button.mf-fw-traffic-chip:hover {
+	background: var(--mf-card);
+	border-color: var(--border-color-high) !important;
+	box-shadow: none;
 }
 
-.mf-fw-table-title {
+#maincontent button.mf-fw-traffic-chip.is-active {
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+	border-color: rgba(24, 163, 186, 0.34) !important;
+}
+
+#maincontent button.mf-fw-traffic-chip.is-active::before {
+	background: var(--mf-accent);
+	opacity: 1;
+}
+
+#maincontent .mf-fw-chip:focus-visible,
+#maincontent .mf-fw-action-btn:focus-visible,
+#maincontent .mf-fw-reset-btn:focus-visible,
+#maincontent h3.mf-fw-table-head:focus-visible,
+#maincontent h4.mf-fw-chain-head:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px var(--mf-focus-ring) !important;
+}
+
+/* Table Cards (Filter / NAT / Mangle / Raw) — unified 16px MaoFan cards */
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table] {
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	border-radius: 16px;
+	box-shadow: var(--mf-shadow);
+	margin: 0 0 16px;
+	overflow: visible;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table] > h3.mf-fw-table-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	padding: 13px 18px;
+	border: 0;
+	border-bottom: 1px solid var(--mf-border);
+	border-radius: 15px 15px 0 0;
+	background: var(--mf-card);
+	color: var(--mf-ink);
+	font-size: 15px;
+	font-weight: 650;
+	line-height: 1.4;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color 0.15s ease;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table][data-mf-collapsed="1"] > h3.mf-fw-table-head {
+	border-bottom-color: transparent;
+	border-radius: 15px;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table] > h3.mf-fw-table-head:hover {
+	background: var(--mf-card-subtle);
+}
+
+#maincontent .mf-fw-chevron {
+	flex: 0 0 auto;
+	width: 24px;
+	height: 24px;
+	border-radius: 7px;
+	background: var(--mf-card-subtle);
+	border: 1px solid var(--mf-border);
+	color: var(--mf-muted);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	transition: transform 0.16s ease, color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#maincontent .mf-fw-table-head:hover .mf-fw-chevron {
+	color: var(--mf-ink);
+	border-color: var(--border-color-high);
+	background: var(--mf-card);
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table][data-mf-collapsed="1"] > h3.mf-fw-table-head .mf-fw-chevron {
+	transform: rotate(-90deg);
+}
+
+#maincontent .mf-fw-table-title {
 	flex: 1 1 auto;
 	min-width: 0;
 	overflow-wrap: anywhere;
+	letter-spacing: -0.1px;
 }
 
-.mf-fw-table-meta {
+#maincontent .mf-fw-table-meta {
 	flex: 0 0 auto;
-	padding: 2px 9px;
-	border-radius: 999px;
-	background: var(--mf-card-subtle);
-	border: 1px solid var(--mf-border);
-	color: var(--mf-muted);
-	font-size: 11.5px;
+	padding: 3px 10px;
+	font-size: 12px;
 	font-weight: 550;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
-/* Collapsible Chain Headers (INPUT / FORWARD / OUTPUT / custom chains) */
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain] > h4.mf-fw-chain-head {
+/* Chains container inside each Table Card */
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table] > :last-child:not(h3) {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 14px 16px 16px;
+}
+
+/* Chain Accordion Sub-cards (INPUT / FORWARD / OUTPUT / custom chains) */
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] {
+	border: 1px solid var(--mf-border);
+	border-radius: 12px;
+	background: var(--mf-card);
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > h4.mf-fw-chain-head {
 	position: relative;
-	padding-left: 30px;
+	margin: 0;
+	padding: 10px 14px 10px 36px;
+	border: 0;
+	border-bottom: 1px solid var(--mf-border);
+	border-radius: 11px 11px 0 0;
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.45;
 	cursor: pointer;
 	user-select: none;
-	transition: border-color 140ms ease, background-color 140ms ease;
+	transition: background-color 0.15s ease;
 }
 
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain] > h4.mf-fw-chain-head:hover {
-	border-color: var(--mf-accent);
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > h4.mf-fw-chain-head:hover {
+	background: var(--mf-muted-bg);
 }
 
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain] > h4.mf-fw-chain-head::before {
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > h4.mf-fw-chain-head em {
+	font-style: normal;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-weight: 650;
+	color: var(--mf-ink);
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > h4.mf-fw-chain-head > span {
+	font-size: 12px;
+	font-weight: 450;
+	color: var(--mf-muted);
+	margin-left: 4px;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > h4.mf-fw-chain-head::before {
 	content: "";
 	position: absolute;
-	left: 12px;
+	left: 14px;
 	top: 50%;
 	width: 6px;
 	height: 6px;
 	border-right: 1.8px solid var(--mf-muted);
 	border-bottom: 1.8px solid var(--mf-muted);
 	transform: translateY(-65%) rotate(45deg);
-	transition: transform 150ms ease;
+	transition: transform 0.16s ease, border-color 0.15s ease;
 }
 
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain][data-mf-collapsed="1"] > h4.mf-fw-chain-head::before {
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > h4.mf-fw-chain-head:hover::before {
+	border-color: var(--mf-ink);
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain][data-mf-collapsed="1"] > h4.mf-fw-chain-head::before {
 	transform: translateY(-50%) rotate(-45deg);
 }
 
-:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain][data-mf-collapsed="1"] > h4.mf-fw-chain-head {
-	margin-bottom: 6px;
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain][data-mf-collapsed="1"] > h4.mf-fw-chain-head {
+	border-bottom-color: transparent;
+	border-radius: 11px;
 }
 
-.mf-fw-empty-state {
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > table.table {
+	margin: 0;
+	border: 0;
+	border-radius: 0 0 11px 11px;
+	box-shadow: none;
+	background: transparent;
+}
+
+#maincontent .mf-fw-empty-state {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	flex-wrap: wrap;
 	gap: 10px 14px;
-	padding: 24px 16px;
-	margin: 8px 0 14px;
-	border-radius: 12px;
+	padding: 28px 16px;
+	margin: 0 0 16px;
+	border-radius: 16px;
 	border: 1px dashed var(--mf-border);
-	background: var(--mf-card-subtle);
+	background: var(--mf-card);
 	color: var(--mf-muted);
 	font-size: 13px;
 }
 
-.mf-fw-empty-state[hidden] {
+#maincontent .mf-fw-empty-state[hidden] {
 	display: none;
 }
 
 @media (max-width: 800px) {
-	.mf-fw-controls {
-		padding: 10px 11px;
-		gap: 8px;
+	#maincontent .mf-fw-controls {
 		margin: 8px 0 12px;
+		border-radius: 14px;
 	}
 
-	.mf-fw-controls-top {
+	#maincontent .mf-fw-controls-top {
 		flex-direction: column;
 		align-items: stretch;
+		padding: 10px 12px;
+		gap: 8px;
 	}
 
-	.mf-fw-search-wrap {
+	#maincontent .mf-fw-search-wrap {
 		flex: 1 1 auto;
 		width: 100%;
 	}
 
-	.mf-fw-controls-actions {
+	#maincontent .mf-fw-controls-actions {
 		width: 100%;
 		justify-content: space-between;
 	}
 
-	.mf-fw-controls-filters {
+	#maincontent .mf-fw-controls-filters {
 		flex-direction: column;
 		align-items: stretch;
-		gap: 7px;
+		padding: 10px 12px;
+		gap: 8px;
 	}
 
-	.mf-fw-chip-group {
+	#maincontent .mf-fw-seg {
+		display: flex;
 		flex-wrap: nowrap;
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
 		scrollbar-width: none;
-		padding-bottom: 1px;
+		width: 100%;
+		box-sizing: border-box;
 	}
 
-	.mf-fw-chip-group::-webkit-scrollbar {
+	#maincontent .mf-fw-seg::-webkit-scrollbar {
 		display: none;
 		height: 0;
 	}
 
-	.mf-fw-chip {
-		flex: 0 0 auto;
+	#maincontent .mf-fw-seg > button.mf-fw-chip {
+		flex: 1 0 auto;
 	}
 
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] > h3.mf-fw-table-head {
-		padding: 10px 12px;
+	#maincontent .mf-fw-chip-extra {
+		margin-left: 0;
+		width: 100%;
+		justify-content: space-between;
+	}
+
+	#maincontent button.mf-fw-traffic-chip {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
+
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table] {
+		border-radius: 14px;
+		margin-bottom: 12px;
+	}
+
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table] > h3.mf-fw-table-head {
+		padding: 12px 14px;
 		font-size: 14px;
+		border-radius: 13px 13px 0 0;
+	}
+
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table][data-mf-collapsed="1"] > h3.mf-fw-table-head {
+		border-radius: 13px;
+	}
+
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table] > :last-child:not(h3) {
+		padding: 10px 10px 12px;
+		gap: 10px;
+	}
+
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > table.table {
+		padding: 10px;
 	}
 }
 
