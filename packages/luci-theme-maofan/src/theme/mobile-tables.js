@@ -250,6 +250,9 @@ function mountThemeMobileTables(observeLuciContainers) {
 		var targets = container.querySelectorAll(
 			'.network-status-table .ifacebox-body > span, '
 			+ '.network-status-table .ifacebadge.large > span, '
+			+ '#cbi-network-interface .td[data-name="_ifacestat"], '
+			+ '#cbi-network-interface .td[data-name="_ifacestat"] > span, '
+			+ '#cbi-network-interface .td[data-name="_ifacestat"] > div, '
 			+ '#cbi-network-interface .td[data-name="_stat"], '
 			+ '#cbi-network-interface .td[data-name="_stat"] > span, '
 			+ '#cbi-network-interface .td[data-name="_stat"] > div, '

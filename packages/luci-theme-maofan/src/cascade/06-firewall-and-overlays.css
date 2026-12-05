@@ -56,12 +56,48 @@
 }
 
 .mf-rule-flow:not(.td):not(td) {
-	display: block;
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 14px;
 	font-size: inherit;
+	line-height: 1.55;
 }
 
 .mf-rule-flow > .mf-rule-part {
-	display: block;
+	display: inline-block;
+	max-width: 100%;
+}
+
+.mf-rule-flow.mf-itemlist-flow {
+	gap: 3px 16px;
+	align-items: baseline;
+}
+
+.mf-rule-flow.mf-rate-pair {
+	gap: 4px 14px;
+}
+
+.mf-rule-flow.mf-rate-pair > .mf-rule-part {
+	font-variant-numeric: tabular-nums;
+}
+
+.mf-rule-flow.mf-rate-pair > .mf-rule-part::before {
+	display: inline-block;
+	margin-right: 4px;
+	font-weight: 700;
+	font-size: 11px;
+}
+
+.mf-rule-flow.mf-rate-pair > .mf-rule-part:first-child::before {
+	content: "↓";
+	color: var(--mf-down);
+}
+
+.mf-rule-flow.mf-rate-pair > .mf-rule-part:nth-child(2)::before {
+	content: "↑";
+	color: var(--mf-up);
 }
 
 #cbi-firewall-redirect .td.cbi-value-field var,

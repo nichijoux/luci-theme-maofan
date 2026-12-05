@@ -635,3 +635,32 @@ test('named table headers never curve first-child .th away from ::before and flu
 	assert.match(statusCss, /\[data-chain\] > table\.table tr\.table-titles > :is\(th, \.th\)\s*\{[\s\S]*?border-radius:\s*0;/);
 	assert.match(routesCss, /\.mf-status-card > :is\(table\.table, \.table\) :is\(tr, \.tr\)\.table-titles > :is\(th, \.th\)\s*\{[\s\S]*?border-radius:\s*0;/);
 });
+
+test('rule-flow and interface _ifacestat itemlists flow horizontally on desktop too instead of stacking vertically', () => {
+	const fwCss = readFileSync(new URL(
+		'../packages/luci-theme-maofan/src/cascade/06-firewall-and-overlays.css',
+		import.meta.url
+	), 'utf8');
+	assert.match(fwCss, /\.mf-rule-flow:not\(\.td\):not\(td\)\s*\{[\s\S]*?display:\s*flex;[\s\S]*?flex-wrap:\s*wrap;/);
+	assert.match(fwCss, /\.mf-rule-flow > \.mf-rule-part\s*\{[\s\S]*?display:\s*inline-block;/);
+
+	const txt = s => ({ nodeType: 3, textContent: s, parentNode: null });
+	const ifaceDiv = createEl('div', {}, [
+		createEl('strong', { text: '运行时间:' }), txt(' 3d 14h'),
+		createEl('br'),
+		createEl('strong', { text: 'MAC:' }), txt(' AA:BB:CC:DD:EE:FF'),
+		createEl('br'),
+		createEl('strong', { text: 'IPv4:' }), txt(' 192.168.31.1/24')
+	]);
+	const main = createEl('div', { id: 'maincontent' }, [
+		createEl('div', { id: 'cbi-network-interface' }, [
+			createEl('div', { className: 'td', attrs: { 'data-name': '_ifacestat' } }, [ifaceDiv])
+		])
+	]);
+
+	runMobileTables('admin-network-network', main);
+
+	assert.equal(ifaceDiv.classList.contains('mf-rule-flow'), true);
+	assert.equal(ifaceDiv.classList.contains('mf-itemlist-flow'), true);
+	assert.equal(ifaceDiv.children.length, 3);
+});

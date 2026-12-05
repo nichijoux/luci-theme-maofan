@@ -544,10 +544,7 @@
 	.table[data-mf-table="cards"] .mf-rule-flow > .mf-rule-part,
 	.network-status-table .mf-rule-flow > .mf-rule-part,
 	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .mf-rule-flow > .mf-rule-part {
-		display: inline-flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 2px 3px;
+		display: inline-block;
 		max-width: 100%;
 	}
 	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair {
