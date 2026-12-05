@@ -44,17 +44,17 @@
 	}
 
 	var SERIES_META = {
-		load01: { colorKey: 'red', fallbackLabel: '1 分钟负载', order: 1 },
-		load05: { colorKey: 'amber', fallbackLabel: '5 分钟负载', order: 2 },
-		load15: { colorKey: 'cyan', fallbackLabel: '15 分钟负载', order: 3 },
-		rx: { colorKey: 'orange', fallbackLabel: '入站', order: 1 },
-		tx: { colorKey: 'cyan', fallbackLabel: '出站', order: 2 },
-		rssi: { colorKey: 'cyan', fallbackLabel: '信号', order: 1 },
-		noise: { colorKey: 'red', fallbackLabel: '噪声', order: 2 },
-		rate: { colorKey: 'green', fallbackLabel: 'PHY 速率', order: 1 },
-		tcp: { colorKey: 'cyan', fallbackLabel: 'TCP', order: 1 },
-		udp: { colorKey: 'green', fallbackLabel: 'UDP', order: 2 },
-		other: { colorKey: 'amber', fallbackLabel: '其他', order: 3 }
+		load01: { colorKey: 'red', fallbackLabel: '1 分钟负载' },
+		load05: { colorKey: 'amber', fallbackLabel: '5 分钟负载' },
+		load15: { colorKey: 'cyan', fallbackLabel: '15 分钟负载' },
+		rx: { colorKey: 'orange', fallbackLabel: '入站' },
+		tx: { colorKey: 'cyan', fallbackLabel: '出站' },
+		rssi: { colorKey: 'cyan', fallbackLabel: '信号' },
+		noise: { colorKey: 'red', fallbackLabel: '噪声' },
+		rate: { colorKey: 'green', fallbackLabel: 'PHY 速率' },
+		tcp: { colorKey: 'cyan', fallbackLabel: 'TCP' },
+		udp: { colorKey: 'green', fallbackLabel: 'UDP' },
+		other: { colorKey: 'amber', fallbackLabel: '其他' }
 	};
 
 	function getSeriesColor(id, index, dark) {
@@ -81,19 +81,11 @@
 			return null;
 		var unit = (m[2] || '').trim();
 
-		// Bitrate units (bit/s, kbit/s, Mbit/s, Gbit/s, bps, Kbps, Mbps, Gbps)
-		var bitMatch = unit.match(/^([kMGT]?)(?:bit\/s|b\/s|bps)$/i);
-		if (bitMatch && !/^B\/s$/.test(unit)) {
-			var bp = bitMatch[1].toLowerCase();
-			var bMul = bp === 'k' ? 1e3 : (bp === 'm' ? 1e6 : (bp === 'g' ? 1e9 : (bp === 't' ? 1e12 : 1)));
-			return { value: num * bMul, kind: 'bitrate', unit: unit, decimals: 2 };
-		}
-		// Byte-rate units (B/s, kB/s, KB/s, MB/s, GB/s, KiB/s, MiB/s)
-		var byteMatch = unit.match(/^([kMGT]?i?)B\/s$/i);
-		if (byteMatch) {
-			var yp = byteMatch[1].toLowerCase();
-			var yMul = yp === 'k' ? 1e3 : (yp === 'ki' ? 1024 : (yp === 'm' ? 1e6 : (yp === 'mi' ? 1048576 : (yp === 'g' ? 1e9 : (yp === 'gi' ? 1073741824 : 1)))));
-			return { value: num * yMul, kind: 'byterate', unit: unit, decimals: 2 };
+		// Prefix spelling may vary, but B (bytes) and b (bits) stay distinct.
+		var rate = unit.match(/^([kKmMgGtT]?)(i?)(B|b|bit)(?:\/s|ps)$/);
+		if (rate) {
+			var power = rate[1] ? 'kmgt'.indexOf(rate[1].toLowerCase()) + 1 : 0;
+			return { value: num * Math.pow(rate[2] ? 1024 : 1000, power), kind: rate[3] === 'B' ? 'byterate' : 'bitrate', unit: unit, decimals: 2 };
 		}
 		if (/^dBm$/i.test(unit))
 			return { value: num, kind: 'dbm', unit: 'dBm', decimals: 0 };
@@ -220,7 +212,6 @@
 		var ref = p75 || p50 || p25;
 		if (!ref) {
 			return {
-				ready: false,
 				kind: 'number',
 				unit: '',
 				decimals: 2,
@@ -240,7 +231,6 @@
 				vTop = p75.value - slope * (0.25 * svgHeight);
 				vBot = p75.value + slope * (0.75 * svgHeight);
 				return {
-					ready: true,
 					kind: 'dbm',
 					unit: 'dBm',
 					decimals: 0,
@@ -253,7 +243,6 @@
 				};
 			}
 			return {
-				ready: true,
 				kind: 'dbm',
 				unit: 'dBm',
 				decimals: 0,
@@ -278,7 +267,6 @@
 			yTop = 1;
 
 		return {
-			ready: true,
 			kind: ref.kind,
 			unit: ref.unit,
 			decimals: ref.decimals,
@@ -637,10 +625,13 @@
 				btn.appendChild(dot);
 				btn.appendChild(lbl);
 				btn.addEventListener('click', function() {
+					if (destroyed)
+						return;
 					hiddenState[id] = !hiddenState[id];
 					btn.classList.toggle('is-off', !!hiddenState[id]);
 					chart.setDatasetVisibility(idx, !hiddenState[id]);
-					chart.update('none');
+					if (isVisible()) chart.update('none');
+					else dirty = true;
 				});
 				legendWrap.appendChild(btn);
 				legendButtons.push({ btn: btn, dot: dot, id: id, idx: idx });
@@ -649,7 +640,11 @@
 
 		renderLegendButtons();
 
-		var hasFirstRender = false;
+		var destroyed = false;
+		var dirty = true;
+		var themeDirty = false;
+		var intersecting = true;
+		var observers = [];
 		var pendingFrame = null;
 		var lastSvgSig = '';
 
@@ -687,6 +682,20 @@
 
 		function syncFromSvg() {
 			pendingFrame = null;
+			if (destroyed)
+				return;
+			if (!document.body.contains(svg)) {
+				destroy();
+				return;
+			}
+			if (!isVisible())
+				return;
+			dirty = false;
+			if (themeDirty) {
+				themeDirty = false;
+				applyTheme();
+			}
+			chart.resize();
 			var rect = svg.getBoundingClientRect();
 			var svgW = Math.max(100, (box.offsetWidth || rect.width || svg.clientWidth || 600) - 2);
 			var svgH = detectBaselineHeight(298);
@@ -727,7 +736,6 @@
 				chart.options.scales.y.max = currentScale.maxVal > 0 ? currentScale.maxVal : 1;
 			}
 
-			var hasPoints = false;
 			var parsedSeries = polylines.map(function(pl) {
 				return parsePolylinePoints(pl.getAttribute('points'), svgH);
 			});
@@ -745,24 +753,31 @@
 					var val = currentScale.yToValue(rawPts[i].y);
 					mapped.push({ x: -secAgo, y: val });
 				}
-				if (mapped.length)
-					hasPoints = true;
 				chart.data.datasets[idx].data = mapped;
 				chart.data.datasets[idx].pointRadius = mapped.length <= 2 ? 3 : 0;
 			});
 
 			chart.update('none');
-			if (hasPoints)
-				hasFirstRender = true;
+		}
+
+		function isVisible() {
+			if (document.hidden || !intersecting || box.offsetWidth <= 0 || !box.getClientRects().length)
+				return false;
+			var style = getComputedStyle(box);
+			return style.visibility !== 'hidden' && style.visibility !== 'collapse' && style.display !== 'none';
 		}
 
 		function scheduleSync() {
-			if (pendingFrame)
+			if (destroyed)
 				return;
-			pendingFrame = setTimeout(syncFromSvg, 16);
+			dirty = true;
+			if (pendingFrame !== null || !isVisible())
+				return;
+			pendingFrame = requestAnimationFrame(syncFromSvg);
 		}
 
 		var svgObserver = new MutationObserver(scheduleSync);
+		observers.push(svgObserver);
 		svgObserver.observe(svg, {
 			attributes: true,
 			attributeFilter: ['points', 'd'],
@@ -774,18 +789,19 @@
 		// Lightweight fallback poll in case any browser/LuCI update bypasses MutationObserver
 		var fallbackTimer = setInterval(function() {
 			if (!document.body.contains(svg)) {
-				clearInterval(fallbackTimer);
+				destroy();
 				return;
 			}
-			if (box.offsetWidth <= 0)
+			if (!isVisible())
 				return;
-			var sig = getSvgSignature();
-			if (sig !== lastSvgSig)
+			if (dirty || getSvgSignature() !== lastSvgSig)
 				scheduleSync();
 		}, 1500);
 
 		if (scaleNote && scaleNote.el) {
-			new MutationObserver(scheduleSync).observe(scaleNote.el, {
+			var noteObserver = new MutationObserver(scheduleSync);
+			observers.push(noteObserver);
+			noteObserver.observe(scaleNote.el, {
 				childList: true,
 				characterData: true,
 				subtree: true
@@ -793,6 +809,13 @@
 		}
 
 		function applyTheme() {
+			if (destroyed)
+				return;
+			if (!isVisible()) {
+				themeDirty = true;
+				dirty = true;
+				return;
+			}
 			var curDark = isDark();
 			var t = getChartThemeOptions();
 			chart.options.scales.x.grid.color = t.gridColor;
@@ -824,51 +847,139 @@
 
 		// Re-resize cleanly when hidden cbi-tabmenu tab becomes visible
 		if (typeof ResizeObserver === 'function') {
-			new ResizeObserver(function() {
-				if (box.offsetWidth > 0) {
-					chart.resize();
+			var resizeObserver = new ResizeObserver(scheduleSync);
+			observers.push(resizeObserver);
+			resizeObserver.observe(box);
+		}
+		if (typeof IntersectionObserver === 'function') {
+			var intersectionObserver = new IntersectionObserver(function(entries) {
+				if (destroyed)
+					return;
+				intersecting = entries[entries.length - 1].isIntersecting;
+				if (intersecting)
 					scheduleSync();
-				}
-			}).observe(box);
+			});
+			observers.push(intersectionObserver);
+			intersectionObserver.observe(box);
 		}
 
-		instances.push({
+		function destroy() {
+			if (destroyed)
+				return;
+			destroyed = true;
+			observers.forEach(function(observer) { observer.disconnect(); });
+			clearInterval(fallbackTimer);
+			if (pendingFrame !== null)
+				cancelAnimationFrame(pendingFrame);
+			pendingFrame = null;
+			chart.destroy();
+			if (overlay.parentNode)
+				overlay.parentNode.removeChild(overlay);
+			svg.classList.remove('mf-rt-svg-live');
+			box.classList.remove('mf-rt-stage-box');
+			if (scaleNote && scaleNote.wrap)
+				scaleNote.wrap.classList.remove('mf-rt-scale-hidden');
+			delete svg._mfChartBound;
+			var index = instances.indexOf(instance);
+			if (index !== -1)
+				instances.splice(index, 1);
+		}
+
+		var instance = {
 			svg: svg,
 			chart: chart,
 			applyTheme: applyTheme,
-			sync: scheduleSync
-		});
+			sync: scheduleSync,
+			affectedBy: function(node) {
+				if (node && node.nodeType !== 1) node = node.parentElement;
+				return node && (node.contains(box) || svg.contains(node) ||
+					(statsTable && statsTable.contains(node)) ||
+					(scaleNote && scaleNote.el.contains(node)));
+			},
+			destroy: destroy
+		};
+		instances.push(instance);
 
 		scheduleSync();
 	}
 
-	function scanAll() {
-		var main = document.getElementById('maincontent') || document.body;
-		if (!main)
+	function discover(node) {
+		if (!node || node.nodeType !== 1 || !document.body.contains(node) || node.closest('.mf-rt-overlay'))
 			return;
-		var svgs = main.querySelectorAll('svg');
+		var ownerSvg = node.closest('svg');
+		if (ownerSvg)
+			enhanceRealtimeSvg(ownerSvg);
+		var svgs = node.querySelectorAll('svg');
 		for (var i = 0; i < svgs.length; i++)
 			enhanceRealtimeSvg(svgs[i]);
 	}
 
-	// Sync dark/light mode changes across all charts
+	function handleMutations(mutations, roots) {
+		instances.slice().forEach(function(inst) {
+			if (!document.body.contains(inst.svg))
+				inst.destroy();
+		});
+		var candidates = [];
+		function add(node) {
+			if (node && node.nodeType === 1 && candidates.indexOf(node) === -1)
+				candidates.push(node);
+		}
+		mutations.forEach(function(mutation) {
+			if (mutation.type === 'childList') {
+				Array.from(mutation.addedNodes || []).forEach(add);
+				// A graph can become eligible when labels/polylines arrive later.
+				var target = mutation.target;
+				if (target && target.nodeType === 1)
+					add(target.closest('svg'));
+			} else {
+				var element = mutation.target && (mutation.target.nodeType === 1 ? mutation.target : mutation.target.parentElement);
+				if (element)
+					add(element.closest('svg'));
+			}
+		});
+		// Records identify narrower subtrees than dispatcher roots (often maincontent).
+		if (!mutations.length)
+			(roots || []).forEach(add);
+		candidates.filter(function(node) {
+			return !candidates.some(function(other) { return other !== node && other.contains(node); });
+		}).forEach(discover);
+		instances.forEach(function(inst) {
+			var affected = mutations.length ? mutations.some(function(mutation) {
+				return inst.affectedBy(mutation.target);
+			}) : (roots || []).some(inst.affectedBy);
+			if (affected) inst.sync();
+		});
+	}
+
+	var discoveryObserver = null;
+	document.addEventListener('mf:luci-mutations', function(event) {
+		if (discoveryObserver) {
+			discoveryObserver.disconnect();
+			discoveryObserver = null;
+		}
+		var detail = event.detail || {};
+		handleMutations(Array.from(detail.mutations || []), detail.roots || []);
+	});
+	document.addEventListener('visibilitychange', function() {
+		if (!document.hidden)
+			instances.slice().forEach(function(inst) {
+				if (document.body.contains(inst.svg)) inst.sync();
+				else inst.destroy();
+			});
+	});
+
+	// Standalone fallback; retire it as soon as the shell dispatcher is seen.
 	if (typeof MutationObserver === 'function') {
 		new MutationObserver(function() {
 			instances.forEach(function(inst) { inst.applyTheme(); });
 		}).observe(root, { attributes: true, attributeFilter: ['data-darkmode'] });
-
-		var main = document.getElementById('maincontent') || document.body;
-		if (main) {
-			new MutationObserver(function(mutations) {
-				for (var i = 0; i < mutations.length; i++) {
-					if (mutations[i].addedNodes && mutations[i].addedNodes.length) {
-						scanAll();
-						return;
-					}
-				}
-			}).observe(main, { childList: true, subtree: true });
+		if (document.body) {
+			discoveryObserver = new MutationObserver(function(mutations) {
+				handleMutations(mutations, []);
+			});
+			discoveryObserver.observe(document.body, { childList: true, subtree: true });
 		}
 	}
 
-	scanAll();
+	discover(document.getElementById('maincontent') || document.body);
 })();

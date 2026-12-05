@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=maofan-data
-PKG_VERSION:=1.3.4
-PKG_RELEASE:=11
+PKG_VERSION:=1.4.0
+PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -44,8 +44,8 @@ define Package/maofan-data/prerm
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
 /etc/init.d/maofan-collector stop >/dev/null 2>&1 || true
-/etc/init.d/maofan-collector disable >/dev/null 2>&1 || true
-rm -f /tmp/maofan-history.json /tmp/maofan-history.json.new
+[ "$$1" = upgrade ] || /etc/init.d/maofan-collector disable >/dev/null 2>&1 || true
+[ "$$1" = upgrade ] || rm -f /tmp/maofan-history.json /tmp/maofan-history.json.new
 exit 0
 endef
 

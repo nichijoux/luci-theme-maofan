@@ -7,8 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LIMIT = 1200
 SOURCE_TYPES = {'.c', '.css', '.htm', '.js', '.lua', '.mjs', '.py', '.sh'}
 LEGACY_LIMITS = {
-	'packages/luci-app-maofan/htdocs/luci-static/resources/maofan/dashboard.js': 1719,
-	'packages/luci-theme-maofan/htdocs/luci-static/maofan/bootstrap.css': 2629,
+	'packages/luci-theme-maofan/htdocs/luci-static/maofan/bootstrap.css': 2450,
 }
 
 

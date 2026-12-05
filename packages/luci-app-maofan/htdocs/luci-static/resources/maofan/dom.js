@@ -62,7 +62,58 @@ function dismissOnBackdrop(backdrop, panel, dismiss) {
 	});
 }
 
+function copyText(text, triggerEl) {
+	var str = String(text || '');
+	if (!str)
+		return Promise.resolve(false);
+	function fallbackCopy() {
+		var ta = null;
+		var active = document.activeElement;
+		try {
+			ta = document.createElement('textarea');
+			ta.value = str;
+			ta.setAttribute('readonly', '');
+			ta.style.position = 'fixed';
+			ta.style.top = '0';
+			ta.style.left = '-9999px';
+			ta.style.fontSize = '16px';
+			ta.style.opacity = '0';
+			document.body.appendChild(ta);
+			ta.focus({ preventScroll: true });
+			ta.select();
+			ta.setSelectionRange(0, str.length);
+			return document.execCommand('copy');
+		} catch (e) {
+			return false;
+		} finally {
+			if (ta && ta.parentNode) ta.remove();
+			if (active && typeof active.focus === 'function') active.focus({ preventScroll: true });
+		}
+	}
+	function showCopied(ok) {
+		if (ok && triggerEl) {
+			triggerEl.classList.add('is-copied');
+			clearTimeout(triggerEl._copyTimer);
+			triggerEl._copyTimer = setTimeout(function() {
+				triggerEl.classList.remove('is-copied');
+			}, 1400);
+		}
+		return ok;
+	}
+	if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+		return Promise.resolve().then(function() {
+			return navigator.clipboard.writeText(str);
+		}).then(function() {
+			return true;
+		}).catch(function() {
+			return fallbackCopy();
+		}).then(showCopied);
+	}
+	return Promise.resolve(fallbackCopy()).then(showCopied);
+}
+
 return baseclass.extend({
+	copyText: copyText,
 	el: el,
 	add: add,
 	setText: setText,

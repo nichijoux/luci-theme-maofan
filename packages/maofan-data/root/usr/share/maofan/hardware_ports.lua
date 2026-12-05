@@ -46,7 +46,9 @@ end
 local function read_switch_links(swname)
 	local links = {}
 	if #swname > 32 or not swname:match("^[A-Za-z0-9_.%-]+$") then return links end
-	local out = common.run_cmd("/sbin/swconfig dev " .. swname .. " show 2>/dev/null", 65536)
+	local out = common.cached("swconfig-" .. swname, 12, nil, function()
+		return common.run_cmd("/sbin/swconfig dev " .. swname .. " show 2>/dev/null", 65536)
+	end)
 	if #out == 0 then return links end
 	local cur = nil
 	for _, line in ipairs(common.split_lines(out)) do
@@ -95,7 +97,9 @@ local function collect_ports(cfg, wans, lan_status, uplink_role)
 	local ports = common.arr()
 	local seen = {}
 	local wan_phys_devs = {}
-	local board_cfg = common.json_parse(common.readfile("/etc/board.json") or "")
+	local board_cfg = common.cached("board", 86400, nil, function()
+		return common.json_parse(common.readfile("/etc/board.json") or "") or {}
+	end)
 
 	local switch_cpu_devs = {}
 	local sfp_masks = {}
@@ -284,18 +288,24 @@ local function collect_usb_ports()
 		local segs = common.split_sep(p, "/")
 		local name = segs[#segs]
 		if name and not name:find(":", 1, true) then
-			local cls = common.read_str(p .. "/bDeviceClass")
+			local desc = common.cached("usb-device-" .. name, 300, common.read_str(p .. "/devnum"), function()
+				local cls = common.read_str(p .. "/bDeviceClass")
+				if not cls then return nil end
+				return { class = cls, maxchild = common.read_num(p .. "/maxchild"),
+					product = common.read_str(p .. "/product"), manufacturer = common.read_str(p .. "/manufacturer") }
+			end) or {}
+			local cls = desc.class
 			if cls then
 				local spd = common.read_num(p .. "/speed")
 				if name:match("^usb%d+$") then
-					local mc = common.read_num(p .. "/maxchild") or 1
+					local mc = desc.maxchild or 1
 					hubs[#hubs + 1] = { name = name, bus = tonumber(name:sub(4)) or 0, speed = spd or 480, maxchild = mc > 0 and mc or 1 }
 				elseif name:match("^%d+%-%d+") then
 					if cls ~= "09" then
 						local bus_s, rest = name:match("^(%d+)%-(.+)$")
 						local port_s = rest and rest:match("^(%d+)") or "1"
-						local prod = common.read_str(p .. "/product")
-						local mfg = common.read_str(p .. "/manufacturer")
+						local prod = desc.product
+						local mfg = desc.manufacturer
 						local label
 						if prod then
 							if mfg and not prod:lower():find(mfg:lower(), 1, true) then
@@ -358,8 +368,22 @@ local function collect_usb_ports()
 end
 
 local function collect(cfg, wans, lan_status, uplink_role)
-	local ports = collect_ports(cfg, wans, lan_status, uplink_role)
-	return ports, collect_usb_ports()
+	local signature = { uplink_role, lan_status.l3_device, common.readfile("/etc/config/network") or "" }
+	for _, w in ipairs(wans or {}) do
+		signature[#signature + 1] = { w.name, w.label, w.phys_device, w.device }
+	end
+	local ports = common.cached("port-map", 300, common.json_encode(signature), function()
+		return collect_ports(cfg, wans, lan_status, uplink_role)
+	end)
+	-- Cached descriptors retain topology; each request refreshes only live link attributes.
+	for _, p in ipairs(ports) do
+		local sw, num = p.name:match("^([A-Za-z0-9_.%-]+):p(%d+)$")
+		local live
+		if sw then live = read_switch_links(sw)[tonumber(num)] or { up = false }
+		else live = read_netdev_port(p.name, p.label, p.role, p.media) end
+		p.up, p.speed, p.duplex = live.up, live.speed, live.duplex
+	end
+	return common.arr(ports), collect_usb_ports()
 end
 
 return { collect = collect }

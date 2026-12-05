@@ -185,10 +185,6 @@ html {
 	height: 100%;
 }
 
-a:focus {
-	outline: thin dotted;
-}
-
 a:hover, a:active {
 	outline: 0;
 }
@@ -209,7 +205,6 @@ sub {
 }
 
 img {
-	-ms-interpolation-mode: bicubic;
 }
 
 button,
@@ -260,11 +255,6 @@ textarea {
 	font-family: monospace;
 }
 
-.control-group {
-	display: inline-flex;
-	gap: .2em;
-}
-
 .control-group > input + :not(input):not(select),
 .control-group > select + :not(input):not(select) {
 	margin-left: calc(-.2em + -2px);
@@ -277,17 +267,8 @@ textarea {
  * Basic and global styles for generating a grid system, structural layout, and page templates
  * ------------------------------------------------------------------------------------------- */
 body {
-	background-color: var(--background-color-high);
-	font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-	font-size: 13px;
 	font-weight: normal;
 	line-height: 18px;
-	color: var(--text-color-high);
-	padding: 5px;
-	min-height: 100%;
-	display: flex;
-	flex-direction: column;
-	overflow-y: scroll;
 }
 
 .container {
@@ -615,13 +596,6 @@ select,
 }
 
 .cbi-dynlist > .item {
-	margin-bottom: 4px;
-	box-shadow: 0 0 2px var(--border-color-high);
-	background: var(--background-color-high);
-	padding: 6px 2em 6px 4px;
-	border: 1px solid var(--border-color-high);
-	border-radius: 3px;
-	color: var(--text-color-high);
 	position: relative;
 	pointer-events: auto; /* needed for drag-and-drop in UIDynamicList */
 	overflow: hidden;
@@ -646,11 +620,6 @@ select,
 	pointer-events: auto;
 }
 
-/* indication line for drag-and-drop in UIDynamicList*/
-.cbi-dynlist > .item.drag-over { 
-	border-top: 1px solid var(--text-color-highest);
-}
-
 /* Make item being dragged in UIDynamicList partially transparent*/
 .cbi-dynlist > .item.dragging {
 	opacity: 0.5;
@@ -663,16 +632,6 @@ select,
 
 .cbi-dynlist > .add-item {
 	display: flex;
-}
-
-/* indication line for drag-and-drop in UIDynamicList*/
-.cbi-dynlist > .add-item > .cbi-input-text.drag-over {
-	border-top: 1px solid var(--text-color-highest);
-}
-
-/* indication line for drag-and-drop in UIDynamicList*/
-.cbi-dynlist > .add-item > .cbi-button-add.drag-over {
-	border-top: 1px solid var(--text-color-highest);
 }
 
 .cbi-dynlist > .add-item > input,
@@ -1211,17 +1170,11 @@ a.menu:after {
 
 .tabs, .cbi-tabmenu {
 	--tab-bar-background-color: var(--background-color-high);
-	--tab-inactive-background-color-h: var(--border-color-low-h);
-	--tab-inactive-background-color-s: var(--border-color-low-s);
-	--tab-inactive-background-color-l: var(--border-color-low-l);
 	--tab-inactive-background-color: var(--border-color-low);
 	--tab-inactive-border-color: var(--border-color-medium);
-	--tab-inactive-text-color-delta-l: 33.33%;
-	--tab-inactive-text-color-l: calc(var(--tab-inactive-background-color-l) + var(--background-color-delta-l-sign) * var(--tab-inactive-text-color-delta-l));
 	--tab-inactive-text-color: hsl(var(--tab-inactive-background-color-hsl));
 	--tab-inactive-hover-background-color: var(--background-color-high);
 	--tab-active-background-color: var(--background-color-high);
-	--tab-active-text-color: #0069d6;
 	--tab-active-border-color: var(--border-color-medium);
 
 	margin: 0 -5px 18px;
@@ -1296,10 +1249,6 @@ a.menu:after {
 .cbi-tabmenu.map > li {
 	font-size: 16.5px;
 	font-weight: bold;
-}
-
-.cbi-tab-descr {
-	margin: -9px 0 18px 0;
 }
 
 .tabs .menu-dropdown, .tabs .dropdown-menu {
@@ -1398,11 +1347,6 @@ footer ul.breadcrumb {
 	margin: 5em auto;
 	min-height: 32px;
 	max-width: 600px;
-	border-radius: 3px;
-	background: var(--background-color-high);
-	border: 1px solid var(--border-color-low);
-	box-shadow: 0 0 3px var(--background-color-low);
-	padding: 1em 1em .5em 1em;
 	min-width: 270px;
 }
 
@@ -1426,15 +1370,6 @@ footer ul.breadcrumb {
 
 .modal > .button-row > button:not(:last-of-type) {
 	margin-right: .5em;
-}
-
-.modal > .button-row > button:first-of-type {
-	margin-right: auto;
-}
-
-body.modal-overlay-active {
-	overflow: hidden;
-	height: 100vh;
 }
 
 body.modal-overlay-active #modal_overlay {
@@ -1475,12 +1410,6 @@ body.modal-overlay-active #modal_overlay {
 	background: linear-gradient(var(--background-color-low), var(--background-color-medium));
 	border-color: var(--background-color-high) var(--background-color-high) var(--background-color-low);
 	color: var(--text-color-high);
-}
-
-.alert-message.warning {
-	background: linear-gradient(var(--warn-color-low), var(--warn-color-medium));
-	border-color: var(--warn-color-high) var(--warn-color-high) var(--warn-color-low);
-	color: var(--on-warn-color);
 }
 
 .modal.alert-message {
@@ -1599,13 +1528,6 @@ body.modal-overlay-active #modal_overlay {
 	padding: 0 !important;
 }
 
-.cbi-dropdown:not(.btn):not(.cbi-button) {
-	background: linear-gradient(var(--background-color-high) 0%, var(--border-color-low) 100%);
-	border: 1px solid var(--border-color-high);
-	border-radius: 3px;
-	color: var(--text-color-high);
-}
-
 .cbi-dropdown img {
 	/* the following are necessary to constrain (vector) images of any size */
 	max-height: 1.6em;  /* Adjusts image height to fit slightly larger than text line height */
@@ -1683,10 +1605,6 @@ body.modal-overlay-active #modal_overlay {
 .cbi-dropdown > ul > li .hide-open { display: block; display: initial; }
 .cbi-dropdown > ul > li .hide-close { display: none; }
 
-.cbi-dropdown > ul > li[display]:not([display="0"]) {
-	border-left: 1px solid var(--border-color-high);
-}
-
 .cbi-dropdown[empty] > ul {
 	max-width: 1px;
 }
@@ -1752,15 +1670,6 @@ body.modal-overlay-active #modal_overlay {
 .cbi-dropdown[open] > ul.dropdown > li .hide-open { display: none; }
 .cbi-dropdown[open] > ul.dropdown > li .hide-close { display: block; display: initial; }
 
-.cbi-dropdown[open] > ul.dropdown > li {
-	border-bottom: 1px solid var(--border-color-high);
-}
-
-.cbi-dropdown[open] > ul.dropdown > li[selected] {
-	background: var(--primary-color-medium);
-	color: var(--on-primary-color);
-}
-
 .cbi-dropdown[open] > ul.dropdown > li.focus,
 .cbi-dropdown[open] > ul.dropdown > li:hover {
 	background: var(--primary-color-low);
@@ -1801,11 +1710,7 @@ body.modal-overlay-active #modal_overlay {
 	position: absolute;
 	z-index: 1000;
 	left: -10000px;
-	box-shadow: 0 0 2px var(--border-color-high);
-	border-radius: 3px;
-	background: var(--background-color-high);
 	white-space: pre;
-	padding: 2px 5px;
 	opacity: 0;
 	transition: opacity .25s ease-in;
 }
@@ -1857,11 +1762,6 @@ body.modal-overlay-active #modal_overlay {
 	margin: 1px;
 	z-index: 2;
 	position: relative;
-}
-
-.zone-forwards {
-	display: flex;
-	flex-wrap: nowrap;
 }
 
 .zone-forwards > * {
@@ -2115,11 +2015,6 @@ th[data-sortable-row] { cursor: pointer; }
 th[data-sort-direction="asc"]::after { content: "\a0\25b2"; }
 th[data-sort-direction="desc"]::after { content: "\a0\25bc"; }
 
-.cbi-value-description {
-	margin: .25em 0 0 1.25em;
-	position: relative;
-}
-
 .cbi-value-description:not(:empty)::before {
 	--help-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><path d='M10 0A10 10 0 000 10a10 10 0 0010 10 10 10 0 0010-10A10 10 0 0010 0zm1 17H9v-2h2v2zm2.1-7.7l-.9.9c-.8.7-1.2 1.3-1.2 2.8H9v-.5c0-1.1.4-2.1 1.2-2.8l1.2-1.3c.4-.3.6-.8.6-1.4a2 2 0 00-2-2 2 2 0 00-2 2H6a4 4 0 014-4 4 4 0 014 4c0 .9-.4 1.7-.9 2.3z'/></svg>");
 
@@ -2137,50 +2032,12 @@ th[data-sort-direction="desc"]::after { content: "\a0\25bc"; }
 	-webkit-mask-size: cover;
 }
 
-.cbi-section-error {
-	border: 1px solid #f00;
-	border-radius: 3px;
-	background-color: #fce6e6;
-	padding: 5px;
-	margin-bottom: 18px;
-}
-
-.cbi-section-error ul { margin: 0 0 0 20px; }
-
-.cbi-section-error ul li {
-	color: #f00;
-	font-weight: bold;
-}
-
 .ifacebox {
-	border: 1px solid var(--border-color-high);
-	margin: 0 10px;
 	text-align: center;
 	white-space: nowrap;
-	background: linear-gradient(var(--background-color-high), var(--background-color-medium));
-	border-radius: 4px;
-	box-shadow: inset 0 1px 0 hsla(var(--text-color-low-hsl), 0.05);
 	display: inline-flex;
 	flex-direction: column;
 	line-height: 1.2em;
-	min-width: 100px;
-}
-
-.ifacebox .ifacebox-head {
-	border-bottom: 1px solid var(--border-color-high);
-	border-radius: 3px 3px 0 0;
-	padding: 2px;
-	background: #eee;
-	color: var(--text-color-high);
-}
-
-.ifacebox .ifacebox-head[style] {
-	text-shadow: 0 1px 1px hsla(var(--background-color-high-hsl), 0.75);
-}
-
-.ifacebox .ifacebox-head.active {
-	background: var(--primary-color-high);
-	color: var(--on-primary-color);
 }
 
 [data-darkmode="true"] .zonebadge[style],
@@ -2188,38 +2045,13 @@ th[data-sort-direction="desc"]::after { content: "\a0\25bc"; }
 	background: linear-gradient(rgba(var(--zone-color-rgb), .4), rgba(var(--zone-color-rgb), .3)) !important;
 }
 
-.ifacebox .ifacebox-body {
-	padding: .25em;
-}
-
 #cbi-network-interface .ifacebox-body {
 	white-space: normal;
 }
 
 .ifacebadge {
-	display: inline-block;
-	flex-direction: row;
 	white-space: nowrap;
-	border: 1px solid var(--border-color-high);
-	padding: 2px;
-	background: linear-gradient(var(--background-color-high), var(--background-color-high) 25%, var(--background-color-medium));
-	color: var(--text-color-high);
-	text-shadow: 0 1px 1px hsla(var(--background-color-high-hsl), 0.75);
-	border-radius: 4px;
-	box-shadow: inset 0 1px 0 hsla(var(--background-color-high-hsl), 0.05);
 	cursor: default;
-	line-height: 1.2em;
-}
-
-.ifacebadge img {
-	width: 32px;
-	height: 32px;
-	vertical-align: middle;
-}
-
-.ifacebadge-active {
-	border-color: #000;
-	font-weight: bold;
 }
 
 .network-status-table {
@@ -2237,10 +2069,6 @@ th[data-sort-direction="desc"]::after { content: "\a0\25bc"; }
 	flex-direction: column;
 	height: 100%;
 	text-align: left;
-}
-
-.network-status-table .ifacebox-body > * {
-	margin: .25em;
 }
 
 .network-status-table .ifacebox-body > span {
@@ -2266,10 +2094,6 @@ th[data-sort-direction="desc"]::after { content: "\a0\25bc"; }
 	padding: .25em;
 	min-width: 220px;
 	margin: .125em;
-}
-
-.ifacebadge.large {
-	display: inline-flex;
 }
 
 .network-status-table .ifacebox-body .ifacebadge > span {
@@ -2299,10 +2123,6 @@ th[data-sort-direction="desc"]::after { content: "\a0\25bc"; }
 
 .zonebadge input {
 	width: 6em;
-}
-
-.zonebadge > .ifacebadge {
-	margin-left: 2px;
 }
 
 .zonebadge-empty {

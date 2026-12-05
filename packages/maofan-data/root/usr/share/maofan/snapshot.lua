@@ -5,6 +5,7 @@ package.path = _dir .. "/?.lua;/usr/share/maofan/?.lua;" .. package.path
 local common = require "common"
 local wan_mod = require "wan"
 local hardware_ports = require "hardware_ports"
+local clients = require "clients"
 
 local HISTORY_PATH = "/tmp/maofan-history.json"
 local bus = common.ubus_connect()
@@ -27,7 +28,6 @@ local iface = (primary and primary.name) or "wan"
 local lan = wan_info.by_name["lan"] or call("network.interface.lan", "status")
 
 local counters = nil
-local wan_counters = {}
 local seen_cdev = {}
 local sum_rx, sum_tx, have_counters = 0, 0, false
 for _, w in ipairs(wan_info.wans) do
@@ -36,7 +36,6 @@ for _, w in ipairs(wan_info.wans) do
 		local rx = common.read_num("/sys/class/net/" .. wdev .. "/statistics/rx_bytes")
 		local tx = common.read_num("/sys/class/net/" .. wdev .. "/statistics/tx_bytes")
 		if rx ~= nil and tx ~= nil then
-			wan_counters[w.name] = common.obj({ rx = rx, tx = tx })
 			if not seen_cdev[wdev] then
 				seen_cdev[wdev] = true
 				sum_rx = sum_rx + rx
@@ -94,14 +93,19 @@ local storage = nil
 if type(info.root) == "table" and info.root.total ~= nil then
 	storage = common.obj({ bavail = info.root.avail, btotal = info.root.total, frsize = 1024 })
 else
-	local df_out = common.run_cmd("df -k /overlay 2>/dev/null || df -k / 2>/dev/null", 1024)
-	local lines = common.split_lines(df_out)
-	if lines[2] then
-		local cols = common.split_ws(lines[2])
-		local tot = tonumber(cols[2])
-		local avail = tonumber(cols[4])
-		if tot and avail and tot > 0 then
-			storage = common.obj({ bavail = avail, btotal = tot, frsize = 1024 })
+	local vfs = common.statvfs("/overlay") or common.statvfs("/")
+	if vfs and vfs.blocks and (vfs.frsize or vfs.bsize) then
+		storage = common.obj({ bavail = vfs.bavail, btotal = vfs.blocks, frsize = vfs.frsize or vfs.bsize })
+	else
+		local df_out = common.run_cmd("df -k /overlay 2>/dev/null || df -k / 2>/dev/null", 1024)
+		local lines = common.split_lines(df_out)
+		if lines[2] then
+			local cols = common.split_ws(lines[2])
+			local tot = tonumber(cols[2])
+			local avail = tonumber(cols[4])
+			if tot and avail and tot > 0 then
+				storage = common.obj({ bavail = avail, btotal = tot, frsize = 1024 })
+			end
 		end
 	end
 end
@@ -112,114 +116,13 @@ for mac, v in pairs(hints) do
 	names[tostring(mac):lower()] = v
 end
 
-local STATE_RANK = {
-	REACHABLE = 5,
-	DELAY = 4,
-	PROBE = 3,
-	STALE = 2,
-	PERMANENT = 1
-}
-
-local function is_ipv4(addr)
-	return type(addr) == "string" and addr:match("^%d+%.%d+%.%d+%.%d+$") ~= nil
-end
-
-local function is_link_local6(addr)
-	return type(addr) == "string" and addr:lower():sub(1, 5) == "fe80:"
-end
-
 local daily_raw = common.json_parse(common.readfile("/tmp/maofan-daily.json") or "")
 	or common.json_parse(common.readfile("/etc/maofan/daily-stats.json") or "")
 local known_map = (type(daily_raw) == "table" and type(daily_raw.known_clients) == "table") and daily_raw.known_clients or {}
 
-local neigh_clients = {}
-local neigh_out = common.run_cmd("ip neigh show 2>/dev/null")
-if #neigh_out > 0 then
-	for _, line in ipairs(common.split_lines(neigh_out)) do
-		local addr, dev, mac_raw = line:match("^([0-9a-fA-F:.]+)%s+dev%s+([A-Za-z0-9_.:%-]+).*lladdr%s+([0-9a-fA-F:]+)")
-		local state = line:match("%s+(REACHABLE)%s*$") or line:match("%s+(STALE)%s*$") or line:match("%s+(DELAY)%s*$") or line:match("%s+(PROBE)%s*$") or line:match("%s+(PERMANENT)%s*$")
-			or line:match("%s+(REACHABLE)%s+") or line:match("%s+(STALE)%s+") or line:match("%s+(DELAY)%s+") or line:match("%s+(PROBE)%s+") or line:match("%s+(PERMANENT)%s+")
-		if addr and dev and mac_raw and #mac_raw == 17 and state and dev == lan.l3_device then
-			local mac = mac_raw:lower()
-			local rank = STATE_RANK[state] or 0
-			local is_active = (state == "REACHABLE" or state == "DELAY" or state == "PROBE" or state == "PERMANENT")
-			local is_router = line:find(" router ", 1, true) ~= nil
-
-			local entry = neigh_clients[mac]
-			if not entry then
-				entry = {
-					mac = mac,
-					name = (names[mac] and names[mac].name) or mac,
-					ip = nil,
-					ipv6 = nil,
-					device = dev,
-					state = state,
-					_rank = rank,
-					_v4rank = -1,
-					_v6rank = -1,
-					_v4_active = false,
-					_v4_stale = false,
-					_v6_active = false
-				}
-				neigh_clients[mac] = entry
-			end
-
-			if rank > entry._rank then
-				entry.state = state
-				entry._rank = rank
-			end
-
-			if is_ipv4(addr) then
-				if rank > entry._v4rank or entry.ip == nil then
-					entry.ip = addr
-					entry._v4rank = rank
-				end
-				if is_active then entry._v4_active = true
-				elseif state == "STALE" then entry._v4_stale = true end
-			else
-				local v6rank = (is_link_local6(addr) and 0 or 10) + rank
-				if v6rank > entry._v6rank or entry.ipv6 == nil then
-					entry.ipv6 = addr
-					entry._v6rank = v6rank
-				end
-				if is_active and not is_router then entry._v6_active = true end
-			end
-		end
-	end
-else
-	local arp_raw = common.readfile("/proc/net/arp") or ""
-	for _, line in ipairs(common.split_lines(arp_raw)) do
-		local addr, _, flags, mac_raw, _, dev = line:match("^(%d+%.%d+%.%d+%.%d+)%s+(%S+)%s+(%S+)%s+([0-9a-fA-F:]+)%s+(%S+)%s+(%S+)")
-		if addr and mac_raw and #mac_raw == 17 and dev == lan.l3_device and flags ~= "0x0" then
-			local mac = mac_raw:lower()
-			neigh_clients[mac] = {
-				mac = mac,
-				name = (names[mac] and names[mac].name) or mac,
-				ip = addr,
-				ipv6 = nil,
-				device = dev,
-				state = "REACHABLE",
-				_rank = 5,
-				_v4rank = 5,
-				_v6rank = -1,
-				_v4_active = true,
-				_v4_stale = false,
-				_v6_active = false
-			}
-		end
-	end
-end
-
-local custom_devices = {}
-if cfg then
-	cfg:foreach("maofan", "device", function(s)
-		if type(s.mac) == "string" then
-			local nm = (type(s.name) == "string" and #common.trim(s.name) > 0) and common.trim(s.name) or nil
-			local ic = (type(s.icon) == "string" and #common.trim(s.icon) > 0) and common.trim(s.icon) or nil
-			custom_devices[s.mac:lower()] = { name = nm, icon = ic }
-		end
-	end)
-end
+local neigh_clients = clients.neighbors(lan.l3_device)
+for mac, entry in pairs(neigh_clients) do entry.name = (names[mac] and names[mac].name) or mac end
+local custom_devices = clients.custom(cfg)
 
 local dhcp_leases_map = {}
 for _, lease in ipairs((call("luci-rpc", "getDHCPLeases")).dhcp_leases or {}) do
@@ -285,9 +188,8 @@ end
 
 local wireless = {}
 local radios = common.arr()
-for _, radio in ipairs((call("iwinfo", "devices")).devices or {}) do
-	local rinfo = call("iwinfo", "info", { device = radio })
-	local assoc = (call("iwinfo", "assoclist", { device = radio })).results or {}
+for _, cached_radio in ipairs(clients.wifi(call)) do
+	local radio, rinfo, assoc = cached_radio.device, cached_radio.info, cached_radio.assoc
 	local freq = tonumber(rinfo.frequency) or 0
 	local band = (freq >= 5000) and "5 GHz" or "2.4 GHz"
 	if rinfo.mode == "Master" and type(rinfo.ssid) == "string" and #rinfo.ssid > 0 then
@@ -349,7 +251,9 @@ if #wifi_temps == 0 and #radios > 0 then
 		local seen_bands = {}
 		for _, r in ipairs(radios) do
 			if #r.device <= 24 and r.device:match("^[A-Za-z0-9_.%-]+$") and not seen_bands[r.band] then
-				local out = common.run_cmd(iwpriv .. " " .. r.device .. " stat 2>/dev/null", 8192)
+				local out = common.cached("iwpriv-" .. r.device, 15, nil, function()
+					return common.run_cmd(iwpriv .. " " .. r.device .. " stat 2>/dev/null", 8192)
+				end)
 				local tv = tonumber(out:match("CurrentTemperature%s*=%s*(%-?%d+)"))
 				if tv and tv > 0 and tv < 150 then
 					wifi_temps[#wifi_temps + 1] = common.obj({ band = r.band, temp = tv })
@@ -367,17 +271,20 @@ end
 local features = require("network_features").collect(cfg)
 
 -- Fast per-IP active connection counter
-local conn_by_ip = {}
-local raw_ct = common.readfile("/proc/net/nf_conntrack")
-if raw_ct then
-	for _, line in ipairs(common.split_lines(raw_ct)) do
-		local s_ip, d_ip = line:match("%ssrc=([0-9a-fA-F:.]+)%s+dst=([0-9a-fA-F:.]+)")
-		if s_ip and d_ip then
-			conn_by_ip[s_ip] = (conn_by_ip[s_ip] or 0) + 1
-			if d_ip ~= s_ip then
-				conn_by_ip[d_ip] = (conn_by_ip[d_ip] or 0) + 1
+local conn_by_ip = common.cache_read("conn-by-ip", 20)
+if type(conn_by_ip) ~= "table" then
+	conn_by_ip = {}
+	local f = io.open("/proc/net/nf_conntrack", "r")
+	if f then
+		for line in f:lines() do
+			local src, dst = line:match("%ssrc=([0-9a-fA-F:.]+)%s+dst=([0-9a-fA-F:.]+)")
+			if src and dst then
+				conn_by_ip[src] = (conn_by_ip[src] or 0) + 1
+				if dst ~= src then conn_by_ip[dst] = (conn_by_ip[dst] or 0) + 1 end
 			end
 		end
+		f:close()
+		common.cache_write("conn-by-ip", common.obj(conn_by_ip))
 	end
 end
 
@@ -452,22 +359,9 @@ for mac, client in pairs(online_map) do
 	})
 end
 
-local usage = common.json_parse(common.run_cmd("/usr/libexec/maofan-run accounting 2>/dev/null"))
-local totals = common.obj()
-if type(usage) == "table" and type(usage.columns) == "table" then
-	local cols = {}
-	for i, k in ipairs(usage.columns) do cols[k] = i end
-	for _, row in ipairs(usage.data or {}) do
-		if type(row) == "table" then
-			local mac = tostring(row[cols.mac] or ""):lower()
-			if #mac > 0 and mac ~= "00:00:00:00:00:00" then
-				if not totals[mac] then totals[mac] = common.obj({ rx = 0, tx = 0 }) end
-				totals[mac].rx = totals[mac].rx + (tonumber(row[cols.rx_bytes]) or 0)
-				totals[mac].tx = totals[mac].tx + (tonumber(row[cols.tx_bytes]) or 0)
-			end
-		end
-	end
-end
+local totals = clients.accounting()
+local accounting_available = totals ~= nil
+totals = totals or common.obj()
 
 local ports, usb_ports = hardware_ports.collect(cfg, wan_info.wans, lan, wan_info.role)
 
@@ -658,6 +552,11 @@ if type(cache) == "table" then
 	end
 end
 
+local device_cache = common.json_parse(common.readfile("/tmp/maofan-devices.json") or "")
+if cache_valid and type(device_cache) == "table" and device_cache.updated == cache.device_updated then
+	cache.devices = device_cache.devices
+end
+
 local cached_rates = nil
 if cache_valid and type(cache.devices) == "table" then
 	cached_rates = common.obj()
@@ -678,14 +577,11 @@ if cache_valid and type(cache.devices) == "table" then
 	end
 end
 
-local accounting_available = (usage ~= nil)
-local accounting_source = accounting_available and "nlbwmon" or "none"
 if not accounting_available and (
 	(cache_valid and cache.accounting_source == "conntrack") or
 	(common.fs_access("/proc/net/nf_conntrack") and (common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or "") == "1")
 ) then
 	accounting_available = true
-	accounting_source = "conntrack"
 	nlbw_period = "近 7 天"
 	for mac, series in pairs(daily_by_mac) do
 		local rx7, tx7 = 0, 0
@@ -716,10 +612,7 @@ for _, w in ipairs(wan_info.wans) do
 		bypass = w.bypass,
 		up = w.up,
 		device = w.device,
-		phys_device = w.phys_device,
 		proto = w.proto,
-		metric = w.metric,
-		uptime = w.uptime,
 		ip = w.ip,
 		gateway = w.gateway,
 		gateway_latency_ms = wlat,
@@ -727,7 +620,6 @@ for _, w in ipairs(wan_info.wans) do
 		ipv6 = w.ipv6,
 		ipv6_addr = w.ipv6_addr,
 		ipv6_prefix = w.ipv6_prefix,
-		counters = wan_counters[w.name],
 		rate = wrate,
 		nat = wnat
 	})
@@ -772,7 +664,6 @@ local response = common.obj({
 	uptime = info.uptime,
 	board = common.obj({
 		model = board.model,
-		release = type(board.release) == "table" and board.release.description or nil
 	}),
 	wan = common.obj({
 		name = iface,
@@ -788,10 +679,6 @@ local response = common.obj({
 		ipv6 = primary_out and primary_out.ipv6 or nil,
 		ipv6_addr = primary_out and primary_out.ipv6_addr or nil,
 		ipv6_prefix = primary_out and primary_out.ipv6_prefix or nil,
-		online_count = wan_info.online_count,
-		total_count = wan_info.total_count,
-		multi = (wan_info.total_count > 1),
-		devices = wan_info.up_devices
 	}),
 	wans = wans_out,
 	counters = counters,
@@ -824,10 +711,7 @@ local response = common.obj({
 	}),
 	accounting = common.obj({
 		available = accounting_available,
-		source = accounting_source,
 		period = nlbw_period,
-		interval = cache_valid and (cache.device_interval or 30) or 30,
-		updated = cache_valid and cache.device_updated or nil,
 		totals = totals,
 		today = today_totals,
 		daily = common.obj({
@@ -835,12 +719,6 @@ local response = common.obj({
 			by_mac = daily_by_mac
 		}),
 		rates = cached_rates
-	}),
-	collector = common.obj({
-		running = cache_valid,
-		interval = cache_valid and cache.interval or nil,
-		updated = cache_valid and cache.updated or nil,
-		samples = (cache_valid and type(cache.wan_samples) == "table") and #cache.wan_samples or 0
 	}),
 	ports = ports,
 	usb_ports = usb_ports,
@@ -871,9 +749,7 @@ if include_history and cache_valid then
 		end
 	end
 	response.history = common.obj({
-		interval = cache.interval,
 		wan = wan_hist,
-		devices = type(cache.devices) == "table" and common.obj(cache.devices) or common.obj()
 	})
 end
 

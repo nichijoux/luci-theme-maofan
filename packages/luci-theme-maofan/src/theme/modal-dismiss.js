@@ -30,9 +30,12 @@ function mountThemeLuciModalDismiss(observeLuciContainers) {
 	var activeClass = 'modal-overlay-active';
 	var progressSelector = '.alert-message.spinning';
 
-	observeLuciContainers(function(overlay) {
-		if (overlay.id !== 'modal_overlay' || !overlay.firstElementChild)
+	var boundOverlays = new WeakSet();
+	observeLuciContainers(function(root) {
+		var overlay = root.id === 'modal_overlay' ? root : root.closest('#modal_overlay');
+		if (!overlay || !overlay.firstElementChild || boundOverlays.has(overlay))
 			return;
+		boundOverlays.add(overlay);
 
 		var panel = overlay.firstElementChild;
 		var dismissedProgress = false;

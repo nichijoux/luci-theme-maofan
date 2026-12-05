@@ -47,28 +47,6 @@
 	font-weight: 650;
 }
 
-/* NAT card bottom row with external test link */
-.mf-nat-refresh-btn {
-	margin-left: auto;
-	width: 26px;
-	height: 26px;
-	border-radius: 8px;
-}
-
-.mf-nat-refresh-btn .mf-btn-ico {
-	width: 14px;
-	height: 14px;
-}
-
-.mf-nat-refresh-btn.is-spinning .mf-btn-ico {
-	animation: mf-spin 0.9s linear infinite;
-}
-
-.mf-nat-refresh-btn:disabled {
-	opacity: 0.55;
-	cursor: wait;
-}
-
 .mf-nat-foot {
 	display: flex;
 	align-items: center;

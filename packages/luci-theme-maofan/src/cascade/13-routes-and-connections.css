@@ -22,23 +22,9 @@ body[data-page="admin-status-routes"] #maincontent #view > p {
 	overflow: hidden;
 }
 
+/* Shared heading declarations live in 10-status.css; retain the local padding contract. */
 :is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card > h3.mf-fw-table-head {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	margin: 0;
 	padding: 13px 18px;
-	border: 0;
-	border-bottom: 1px solid var(--mf-border);
-	border-radius: 15px 15px 0 0;
-	background: var(--mf-card);
-	color: var(--mf-ink);
-	font-size: 15px;
-	font-weight: 650;
-	line-height: 1.4;
-	cursor: pointer;
-	user-select: none;
-	transition: background-color 0.15s ease;
 }
 
 :is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card[data-mf-collapsed="1"] > h3.mf-fw-table-head {
@@ -96,7 +82,7 @@ body[data-page="admin-status-routes"] .cbi-section .cbi-section-descr {
 }
 
 /* Status → Realtime: tabs/cards and active connection table */
-body[data-page^="admin-status-realtime"] :is(.tabs, ul.cbi-tabmenu, .mf-rt-card, .mf-rt-stage-box) {
+body[data-page^="admin-status-realtime"] :is(.tabs, ul.cbi-tabmenu, .mf-rt-stage-box) {
 	margin-bottom: 14px;
 }
 

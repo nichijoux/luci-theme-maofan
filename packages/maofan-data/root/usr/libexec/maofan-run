@@ -1,16 +1,63 @@
 #!/bin/sh
-# Fixed commands only. Bounded runtime even on images without BusyBox timeout.
+# Fixed commands, isolated process groups, bounded runtime and descendant cleanup.
+locked=0
+if [ "$1" = "--locked" ]; then locked=1; shift; fi
 case "$1" in
- accounting) limit=3; /usr/sbin/nlbw -c json & ;;
- nat) limit=60; /usr/bin/lua /usr/share/maofan/stun.lua & ;;
- wallpapers) limit=8; /usr/bin/lua /usr/share/maofan/wallpapers.lua & ;;
+ accounting) limit=3; set -- /usr/sbin/nlbw -c json ;;
+ nat) limit=60; set -- /usr/bin/lua /usr/share/maofan/stun.lua; lock=/tmp/maofan-nat.lock ;;
+ wallpapers) limit=8; set -- /usr/bin/lua /usr/share/maofan/wallpapers.lua; lock=/tmp/maofan-wallpapers.lock ;;
  *) exit 2 ;;
 esac
+if [ "$locked" -eq 1 ]; then
+ [ -n "$lock" ] || exit 2
+ if ! mkdir "$lock" 2>/dev/null; then
+  owner=$(read -r pid < "$lock/pid" && printf '%s' "$pid")
+  case "$owner" in ''|*[!0-9]*) exit 1 ;; esac
+  [ ! -d "/proc/$owner" ] || exit 1
+  mkdir "$lock/reap" 2>/dev/null || exit 1
+  current=$(read -r pid < "$lock/pid" && printf '%s' "$pid")
+  if [ "$current" != "$owner" ] || [ -d "/proc/$owner" ]; then rmdir "$lock/reap"; exit 1; fi
+  rm -f "$lock/pid"
+  rmdir "$lock/reap" && rmdir "$lock" && mkdir "$lock" 2>/dev/null || exit 1
+ fi
+ printf '%s\n' "$$" > "$lock/pid" || { rmdir "$lock"; exit 1; }
+fi
+cleanup_lock() {
+ if [ "$locked" -eq 1 ]; then rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null; fi
+}
+trap cleanup_lock EXIT
+if command -v setsid >/dev/null 2>&1; then
+ setsid "$@" &
+else
+ # nixio is already required by the data package; exec retains the session PID.
+ /usr/bin/lua -e 'local n=require "nixio"; assert(n.setsid()); n.exec(arg[0], unpack(arg)); os.exit(127)' -- "$@" &
+fi
 child=$!
-(sleep "$limit"; kill -TERM "$child" 2>/dev/null) >/dev/null 2>&1 &
+kill_group() { kill "-$1" "-$child" 2>/dev/null; }
+(
+ expired=0
+ sleeper=
+ trap 'if [ "$expired" -eq 1 ]; then wait "$sleeper"; else kill "$sleeper" 2>/dev/null; wait "$sleeper" 2>/dev/null; exit 0; fi' USR1
+ trap 'kill "$sleeper" 2>/dev/null; exit 0' INT TERM
+ sleep "$limit" & sleeper=$!
+ wait "$sleeper"
+ expired=1
+ kill_group TERM
+ sleep 2 & sleeper=$!
+ wait "$sleeper"
+ kill_group KILL
+) >/dev/null 2>&1 &
 guard=$!
-trap 'kill -TERM "$child" "$guard" 2>/dev/null; exit 1' INT TERM
+interrupted=0
+trap 'interrupted=1; kill_group TERM' INT TERM
 wait "$child"; status=$?
-kill -TERM "$guard" 2>/dev/null
+if [ "$interrupted" -eq 1 ]; then
+ sleep 2
+ kill_group KILL
+ status=1
+fi
+# The guardian finishes an active TERM/KILL grace period before returning.
+kill -USR1 "$guard" 2>/dev/null
 wait "$guard" 2>/dev/null
+kill_group KILL
 exit "$status"

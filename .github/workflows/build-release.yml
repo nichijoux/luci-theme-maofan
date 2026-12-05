@@ -21,6 +21,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Validate release tag against package Makefiles
+        env:
+          RELEASE_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+        run: |
+          python3 - <<'PY'
+          import importlib.util
+          import os
+          spec = importlib.util.spec_from_file_location('maofan_build', 'scripts/build-ipk.py')
+          builder = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(builder)
+          version = next(iter(builder.package_versions().values()))
+          tag = os.environ['RELEASE_TAG']
+          allowed = ('v' + version, 'v' + version.rsplit('-r', 1)[0])
+          if tag and tag not in allowed:
+              raise SystemExit(f'Release tag {tag!r} does not match package version {version}; expected {allowed}')
+          print(f'Package version: {version}; release tag: {tag or "(artifact build)"}')
+          PY
+
       - name: Install Zig 0.13.0 (musl cross-compiler)
         uses: mlugg/setup-zig@v2
         with:
@@ -29,14 +55,10 @@ jobs:
       - name: Run unit tests & lint
         run: |
           sh -n install.sh
-          node --check packages/luci-app-maofan/htdocs/luci-static/resources/maofan/dashboard.js
-          node --check packages/luci-app-maofan/htdocs/luci-static/resources/maofan/release_updates.js
-          node --check packages/luci-app-maofan/htdocs/luci-static/resources/maofan/router_status.js
-          node --check packages/luci-app-maofan/htdocs/luci-static/resources/maofan/settings_dialog.js
-          for source in packages/luci-theme-maofan/src/theme/*.js; do node --check "$source" || exit 1; done
-          python3 scripts/check-js.py
-          node --test tests/core.test.mjs tests/settings_dialog.test.mjs
+          python3 scripts/check-js.py --check
+          node --test tests/*.test.mjs
           python3 tests/check_source_size.py
+          python3 tests/validate_lua.py
 
       - name: Build static musl maofan-stun for all OpenWrt architectures
         run: |
@@ -75,8 +97,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          TAG="${{ inputs.tag }}"
+          TAG="$RELEASE_TAG"
           if [ -z "$TAG" ]; then
             TAG="${GITHUB_REF#refs/tags/}"
           fi

@@ -5,6 +5,9 @@ package.path = _dir .. "/?.lua;/usr/share/maofan/?.lua;" .. package.path
 local common = require "common"
 local ct_acct = require "conntrack_accounting"
 local wan_mod = require "wan"
+local clients = require "clients"
+local collector_pid = common.nixio and common.nixio.getpid()
+if collector_pid then common.writefile("/tmp/maofan-collector.pid", tostring(collector_pid)) end
 
 local HISTORY_PATH = "/tmp/maofan-history.json"
 local HISTORY_TMP = "/tmp/maofan-history.json.new"
@@ -114,26 +117,7 @@ local function calc_cpu(now_ticks, prev_ticks)
 end
 
 local function read_nlbw_totals()
-	local raw = common.run_cmd("/usr/libexec/maofan-run accounting 2>/dev/null")
-	if not raw or #raw == 0 then return nil end
-	local usage = common.json_parse(raw)
-	if type(usage) ~= "table" or type(usage.columns) ~= "table" then return nil end
-	local cols = {}
-	for i, k in ipairs(usage.columns) do
-		cols[k] = i
-	end
-	local totals = {}
-	for _, row in ipairs(usage.data or {}) do
-		if type(row) == "table" then
-			local mac = tostring(row[cols.mac] or ""):lower()
-			if #mac > 0 and mac ~= "00:00:00:00:00:00" then
-				if not totals[mac] then totals[mac] = { rx = 0, tx = 0 } end
-				totals[mac].rx = totals[mac].rx + (tonumber(row[cols.rx_bytes]) or 0)
-				totals[mac].tx = totals[mac].tx + (tonumber(row[cols.tx_bytes]) or 0)
-			end
-		end
-	end
-	return totals
+	return clients.accounting(true)
 end
 
 local function load_existing(now, wan_info)
@@ -385,53 +369,17 @@ local function poll_known_clients(now_ts)
 	end
 
 	local wifi_band = {}
-	local iw_devs = ubus_call("iwinfo", "devices")
-	for _, radio in ipairs(iw_devs.devices or {}) do
-		local rinfo = ubus_call("iwinfo", "info", { device = radio })
+	for _, radio in ipairs(clients.wifi(ubus_call, true)) do
+		local rinfo = radio.info
 		local band = ((tonumber(rinfo.frequency) or 0) >= 5000) and "5 GHz" or "2.4 GHz"
-		local assoc = ubus_call("iwinfo", "assoclist", { device = radio })
-		for _, st in ipairs(assoc.results or {}) do
+		for _, st in ipairs(radio.assoc) do
 			if type(st) == "table" and st.mac then
 				wifi_band[st.mac:lower()] = band
 			end
 		end
 	end
 
-	local neigh_map = {}
-	local neigh_out = common.run_cmd("ip neigh show 2>/dev/null")
-	if #neigh_out > 0 then
-		for _, line in ipairs(common.split_lines(neigh_out)) do
-			local addr, dev, mac_raw = line:match("^([0-9a-fA-F:.]+)%s+dev%s+([A-Za-z0-9_.:%-]+).*lladdr%s+([0-9a-fA-F:]+)")
-			local state = line:match("%s+(REACHABLE)%s*$") or line:match("%s+(STALE)%s*$") or line:match("%s+(DELAY)%s*$") or line:match("%s+(PROBE)%s*$") or line:match("%s+(PERMANENT)%s*$")
-				or line:match("%s+(REACHABLE)%s+") or line:match("%s+(STALE)%s+") or line:match("%s+(DELAY)%s+") or line:match("%s+(PROBE)%s+") or line:match("%s+(PERMANENT)%s+")
-			if addr and dev and mac_raw and #mac_raw == 17 and state and dev == lan_dev then
-				local mac = mac_raw:lower()
-				local is_v4 = addr:match("^%d+%.%d+%.%d+%.%d+$") ~= nil
-				local is_active = (state == "REACHABLE" or state == "DELAY" or state == "PROBE" or state == "PERMANENT")
-				local is_router = line:find(" router ", 1, true) ~= nil
-				local cur = neigh_map[mac] or { ip = nil, ipv6 = nil, v4_active = false, v4_stale = false, v6_active = false }
-				if is_v4 then
-					if not cur.ip or is_active then cur.ip = addr end
-					if is_active then cur.v4_active = true
-					elseif state == "STALE" then cur.v4_stale = true end
-				else
-					if not cur.ipv6 or is_active then cur.ipv6 = addr end
-					if is_active and not is_router then cur.v6_active = true end
-				end
-				neigh_map[mac] = cur
-			end
-		end
-	else
-		local arp_raw = common.readfile("/proc/net/arp") or ""
-		for _, line in ipairs(common.split_lines(arp_raw)) do
-			local addr, _, flags, mac_raw, _, dev = line:match("^(%d+%.%d+%.%d+%.%d+)%s+(%S+)%s+(%S+)%s+([0-9a-fA-F:]+)%s+(%S+)%s+(%S+)")
-			if addr and mac_raw and #mac_raw == 17 and dev == lan_dev and flags ~= "0x0" then
-				local mac = mac_raw:lower()
-				neigh_map[mac] = { ip = addr, ipv6 = nil, v4_active = true, v4_stale = false, v6_active = false }
-			end
-		end
-	end
-
+	local neigh_map = clients.neighbors(lan_dev, true)
 	local seen_now = {}
 	for mac in pairs(wifi_band) do
 		local n = neigh_map[mac] or {}
@@ -441,7 +389,7 @@ local function poll_known_clients(now_ts)
 		if not seen_now[mac] then
 			local prev_acc = (known_clients[mac] and known_clients[mac].access) or ""
 			local was_wifi = prev_acc:find("Wi-Fi", 1, true) ~= nil
-			if n.v4_active or n.v6_active or (n.v4_stale and not was_wifi) then
+			if n._v4_active or n._v6_active or (n._v4_stale and not was_wifi) then
 				seen_now[mac] = { ip = n.ip, ipv6 = n.ipv6 }
 			end
 		end
@@ -501,25 +449,31 @@ end
 
 local function poll_conntrack_accounting(mono)
 	if not common.fs_access("/proc/net/nf_conntrack") then return false end
-	if not ct_enabled_tried then
+	if not nlbw_available and not ct_enabled_tried then
 		ct_enabled_tried = true
 		local acct = common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or ""
 		if acct == "0" then
 			common.writefile("/proc/sys/net/netfilter/nf_conntrack_acct", "1\n")
 		end
 	end
-	local raw = common.readfile("/proc/net/nf_conntrack")
-	if not raw then return false end
+	local f = io.open("/proc/net/nf_conntrack", "r")
+	if not f then return false end
+	local conn_by_ip = {}
 
 	local has_any_bytes = false
-	for _, line in ipairs(common.split_lines(raw)) do
-		if #line > 0 then
+	for line in f:lines() do
+		local src, dst = line:match("%ssrc=([0-9a-fA-F:.]+)%s+dst=([0-9a-fA-F:.]+)")
+		if src and dst then
+			conn_by_ip[src] = (conn_by_ip[src] or 0) + 1
+			if dst ~= src then conn_by_ip[dst] = (conn_by_ip[dst] or 0) + 1 end
+		end
+		if #line > 0 and not nlbw_available then
 			local parts = common.split_ws(line)
 			local plen = #parts
 			if plen >= 12 then
 				local proto = parts[3]
 				local s1, d1, sp1, dp1, b1 = nil, nil, "", "", nil
-				local s2, d2, b2 = nil, nil, nil
+				local s2, b2 = nil, nil
 				for i = 5, plen do
 					local tok = parts[i]
 					local p4 = tok:sub(1, 4)
@@ -527,8 +481,7 @@ local function poll_conntrack_accounting(mono)
 						if s1 == nil then s1 = tok:sub(5)
 						elseif s2 == nil then s2 = tok:sub(5) end
 					elseif p4 == "dst=" then
-						if d1 == nil then d1 = tok:sub(5)
-						elseif d2 == nil then d2 = tok:sub(5) end
+						if d1 == nil then d1 = tok:sub(5) end
 					else
 						local p6 = tok:sub(1, 6)
 						if p6 == "sport=" then
@@ -568,6 +521,8 @@ local function poll_conntrack_accounting(mono)
 			end
 		end
 	end
+	f:close()
+	common.cache_write("conn-by-ip", common.obj(conn_by_ip))
 	ct_acct.prune_conntrack_flows(ct_flow_baselines, mono)
 	local acct_now = common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or ""
 	return has_any_bytes or acct_now == "1"
@@ -613,7 +568,7 @@ local function maybe_trigger_nat(now, mono, wan_info)
 	end
 
 	if not auto_nat or #online_wans == 0 then return end
-	if common.fs_access(NAT_LOCK) then return end
+	if common.lock_busy(NAT_LOCK) then return end
 	if not reconnected and mono ~= nil and (mono - last_nat_attempt_mono) < NAT_RETRY_COOLDOWN then
 		return
 	end
@@ -644,7 +599,7 @@ local function maybe_trigger_nat(now, mono, wan_info)
 
 	if not need then return end
 	last_nat_attempt_mono = mono or 0
-	os.execute("/bin/sh -c 'if mkdir /tmp/maofan-nat.lock 2>/dev/null; then ( trap \"rmdir /tmp/maofan-nat.lock 2>/dev/null\" EXIT; /usr/libexec/maofan-run nat > /tmp/maofan-nat.log 2>&1 ) </dev/null >/dev/null 2>&1 & fi'")
+	os.execute("/usr/libexec/rpcd/maofan call nat_start </dev/null >/dev/null 2>&1")
 end
 
 -- Warm restore recent RAM history on service reload/restart
@@ -663,6 +618,10 @@ if existing then
 				wan_samples[#wan_samples + 1] = common.arr({ pt[1], pt[2], pt[3] })
 			end
 		end
+	end
+	local saved_devices = common.json_parse(common.readfile("/tmp/maofan-devices.json") or "")
+	if type(saved_devices) == "table" and saved_devices.updated == existing.device_updated then
+		existing.devices = saved_devices.devices
 	end
 	if type(existing.devices) == "table" then
 		local now_ts = os.time()
@@ -690,15 +649,6 @@ if existing then
 end
 
 local function write_history(now, mono, primary_name)
-	local exported_devices = common.obj()
-	for mac, item in pairs(devices) do
-		exported_devices[mac] = common.obj({
-			rx = item.rx,
-			tx = item.tx,
-			history = item.history,
-			seen = item.seen
-		})
-	end
 	local exported_lat = common.obj()
 	for name, st in pairs(wan_latencies) do
 		exported_lat[name] = common.obj({ ms = st.ms, ip = st.ip })
@@ -722,11 +672,12 @@ local function write_history(now, mono, primary_name)
 		wan_samples = wan_samples,
 		accounting_source = accounting_source,
 		device_interval = (accounting_source == "conntrack") and CT_DEVICE_INTERVAL or DEVICE_INTERVAL,
-		device_updated = device_updated,
-		devices = exported_devices
+		device_updated = device_updated
 	})
 	common.writefile_atomic(HISTORY_PATH, HISTORY_TMP, common.json_encode(payload))
 end
+
+local devices_encoded = nil
 
 while true do
 	local now = os.time()
@@ -837,12 +788,12 @@ while true do
 		end
 	end
 
-	if not nlbw_available and mono ~= nil then
+	if mono ~= nil then
 		local ct_cnt = common.read_num("/proc/sys/net/netfilter/nf_conntrack_count") or 0
 		local ct_gap = (ct_cnt > 5000) and 15 or CT_POLL_INTERVAL
 		if (mono - ct_last_poll_mono) >= ct_gap then
 			ct_last_poll_mono = mono
-			if poll_conntrack_accounting(mono) then
+			if poll_conntrack_accounting(mono) and not nlbw_available then
 				accounting_source = "conntrack"
 			end
 		end
@@ -931,6 +882,12 @@ while true do
 			end
 		end
 
+		local encoded = common.json_encode({ updated = device_updated, devices = common.obj(devices) })
+		if encoded ~= devices_encoded then
+			if common.writefile_atomic("/tmp/maofan-devices.json", "/tmp/maofan-devices.json.new", encoded) then
+				devices_encoded = encoded
+			end
+		end
 		if need_daily_write then
 			write_daily_ram(now)
 		end
@@ -951,7 +908,7 @@ while true do
 
 	-- 6. Refresh Bing daily wallpaper URL cache in RAM
 	if wallpaper_mode == "bing" and wan_info.any_up and mono ~= nil and
-		(mono - last_wp_attempt_mono) >= WALLPAPER_RETRY_COOLDOWN and not common.fs_access(WALLPAPER_LOCK) then
+		(mono - last_wp_attempt_mono) >= WALLPAPER_RETRY_COOLDOWN and not common.lock_busy(WALLPAPER_LOCK) then
 		local wp_need = true
 		local wp = common.json_parse(common.readfile(WALLPAPER_PATH) or "")
 		if type(wp) == "table" and type(wp.items) == "table" and #wp.items > 0 and
@@ -960,7 +917,7 @@ while true do
 		end
 		if wp_need then
 			last_wp_attempt_mono = mono
-			os.execute("if mkdir '" .. WALLPAPER_LOCK .. "' 2>/dev/null; then ( trap 'rmdir \"" .. WALLPAPER_LOCK .. "\" 2>/dev/null' EXIT; /usr/libexec/maofan-run wallpapers ) </dev/null >/dev/null 2>&1 & fi")
+			os.execute("/usr/libexec/maofan-run --locked wallpapers </dev/null >/dev/null 2>&1 &")
 		end
 	end
 

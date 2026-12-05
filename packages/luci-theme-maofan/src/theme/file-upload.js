@@ -3,18 +3,6 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 	 * Drag-and-Drop File Upload Enhancer (.mf-dropzone)
 	 * Upgrades LuCI ui.uploadFile() modals & inline <input type="file"> natively
 	 * ============================================================================ */
-	function formatFileSize(bytes) {
-		if (bytes == null || !Number.isFinite(bytes) || bytes < 0)
-			return '';
-		if (bytes < 1024)
-			return bytes + ' B';
-		if (bytes < 1048576)
-			return (bytes / 1024).toFixed(1) + ' KB';
-		if (bytes < 1073741824)
-			return (bytes / 1048576).toFixed(2) + ' MB';
-		return (bytes / 1073741824).toFixed(2) + ' GB';
-	}
-
 	function matchesAcceptRule(file, acceptStr) {
 		if (!acceptStr || !String(acceptStr).trim())
 			return true;
@@ -53,9 +41,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 		var icoBox = document.createElement('div');
 		icoBox.className = 'mf-dz-ico-box';
 		var upSvg = createSvgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', 'class': 'mf-dz-svg' });
-		upSvg.appendChild(createSvgEl('path', { d: 'M12 16V5' }));
-		upSvg.appendChild(createSvgEl('path', { d: 'M7.5 9.5L12 5l4.5 4.5' }));
-		upSvg.appendChild(createSvgEl('path', { d: 'M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2' }));
+		THEME_ICON_PATHS.upload.forEach(function(d) { upSvg.appendChild(createSvgEl('path', { d: d })); });
 		icoBox.appendChild(upSvg);
 
 		var titleEl = document.createElement('div');
@@ -243,7 +229,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 			}
 		}
 
-		var dragDepth = 0;
+		var dragDepth = createDragDepth();
 		function setDragActive(active) {
 			zone.classList.toggle('is-dragover', active);
 			if (active) {
@@ -300,7 +286,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 				return;
 			ev.preventDefault();
 			ev.stopPropagation();
-			dragDepth++;
+			dragDepth.enter();
 			setDragActive(true);
 		});
 
@@ -318,15 +304,14 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 		zone.addEventListener('dragleave', function(ev) {
 			ev.preventDefault();
 			ev.stopPropagation();
-			dragDepth = Math.max(0, dragDepth - 1);
-			if (dragDepth === 0)
+			if (dragDepth.leave() === 0)
 				setDragActive(false);
 		});
 
 		zone.addEventListener('drop', function(ev) {
 			ev.preventDefault();
 			ev.stopPropagation();
-			dragDepth = 0;
+			dragDepth.reset();
 			setDragActive(false);
 			if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length)
 				assignDroppedFiles(ev.dataTransfer.files);
@@ -360,6 +345,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 				if (!dz || dz.style.display === 'none' || dz.classList.contains('is-disabled'))
 					return;
 				ev.preventDefault();
+				ev.stopPropagation();
 				if (dz._mfSetDrag)
 					dz._mfSetDrag(false);
 				if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length && dz._mfAssignFiles)
@@ -426,23 +412,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 	}
 
 	function initFileDropzones() {
-		observeLuciContainers(function(target) {
-			enhanceFileInputsIn(target);
-			if (typeof MutationObserver === 'function') {
-				new MutationObserver(function(mutations) {
-					for (var i = 0; i < mutations.length; i++) {
-						var mut = mutations[i];
-						if (mut.addedNodes && mut.addedNodes.length) {
-							for (var j = 0; j < mut.addedNodes.length; j++) {
-								var n = mut.addedNodes[j];
-								if (n && n.nodeType === 1 && !n.classList.contains('mf-dropzone'))
-									enhanceFileInputsIn(n);
-							}
-						}
-					}
-				}).observe(target, { childList: true, subtree: true });
-			}
-		});
+		observeLuciContainers(enhanceFileInputsIn);
 	}
 
 	initFileDropzones();

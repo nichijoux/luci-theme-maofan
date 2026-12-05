@@ -1,20 +1,5 @@
 
 /* Drag-and-Drop File Upload Zone (.mf-dropzone) & File Browser */
-input[type="file"].mf-native-file-hidden {
-	position: absolute !important;
-	width: 1px !important;
-	height: 1px !important;
-	min-height: 0 !important;
-	padding: 0 !important;
-	margin: 0 !important;
-	border: 0 !important;
-	opacity: 0 !important;
-	pointer-events: none !important;
-	overflow: hidden !important;
-	clip: rect(0 0 0 0) !important;
-	clip-path: inset(50%) !important;
-}
-
 .mf-dropzone {
 	position: relative;
 	display: block;
@@ -285,13 +270,6 @@ input[type="file"].mf-native-file-hidden {
 
 .modal.mf-upload-modal > .mf-upload-footer > button:first-of-type {
 	margin-right: 0;
-}
-
-.mf-upload-dropzone.is-uploading {
-	cursor: default;
-	border-style: solid;
-	border-color: rgba(24, 163, 186, 0.36);
-	background: var(--mf-card);
 }
 
 .mf-up-progress {

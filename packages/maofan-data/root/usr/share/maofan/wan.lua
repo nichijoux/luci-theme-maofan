@@ -32,7 +32,7 @@ function M.parse_wan_config(raw_val)
 		if tok:lower() == "auto" then
 			return { mode = "auto", names = {} }
 		end
-		if #tok <= 32 and tok:match("^[A-Za-z0-9_]+$") then
+		if common.valid_wan_token(tok) then
 			if not seen[tok] then
 				seen[tok] = true
 				names[#names + 1] = tok
@@ -572,8 +572,7 @@ function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
 			ipv6 = v6.ipv6,
 			ipv6_addr = v6.ipv6_addr,
 			ipv6_prefix = v6.ipv6_prefix,
-			status = st,
-			status6 = st6_list[1] or {}
+			status = st
 		}
 		wans[#wans + 1] = entry
 		if not primary and is_up then
@@ -627,26 +626,61 @@ function M.discover_wans(cfg, ubus_call_fn)
 		return res
 	end
 
-	local opts = { kernel_v6 = {} }
 	if need_sys_gw then
-		local route_out = common.run_cmd("ip -4 route show default 2>/dev/null", 4096)
-		local gw = route_out:match("default via (%d+%.%d+%.%d+%.%d+)")
+		local gw = common.cached("system-gateway", 15, nil, function()
+			return common.run_cmd("ip -4 route show default 2>/dev/null", 4096):match("default via (%d+%.%d+%.%d+%.%d+)") or false
+		end)
 		if gw then
-			opts.system_gateway = gw
+			for _, w in ipairs(res.wans) do
+				if w.role == "lan" and not w.gateway then w.gateway, w.bypass = gw, true end
+			end
+			res.bypass = (res.primary and res.primary.bypass) and true or false
 		end
 	end
 	local probed = {}
-	for _, dev in ipairs(missing_v6_devs) do
-		if not probed[dev] then
-			probed[dev] = true
-			local out = common.run_cmd("ip -6 addr show dev " .. dev .. " scope global 2>/dev/null", 16384)
-			local addr = M.parse_kernel_global_ipv6(out)
-			if addr then
-				opts.kernel_v6[dev] = addr
+	for _, w in ipairs(res.wans) do
+		local dev = w.device
+		if w.up and not w.ipv6_addr and type(dev) == "string" and #dev <= 32 and dev:match("^[A-Za-z0-9_.:%-]+$") then
+			-- ifindex/IP and elapsed interface uptime invalidate replacement/reconnect caches.
+			local signature = (common.read_str("/sys/class/net/" .. dev .. "/ifindex") or "") .. "|" .. tostring(w.ip or "")
+			local addr = probed[dev]
+			if addr == nil then
+				local key = "ipv6-" .. dev
+				local cached = common.cache_read(key, 45, signature)
+				local now, uptime = os.time(), tonumber(w.uptime)
+				if type(cached) == "table" and uptime and cached.uptime and
+					math.abs(uptime - cached.uptime - (now - cached.sampled)) > 3 then cached = nil end
+				local function probe()
+					local f = io.open("/proc/net/if_inet6", "r")
+					if f then
+						local found
+						for line in f:lines() do
+							local hex, scope, flags, name = line:match("^(%x+)%s+%x+%s+%x+%s+(%x+)%s+(%x+)%s+(%S+)%s*$")
+							local bits = tonumber(flags or "", 16) or 0
+							if name == dev and scope == "00" and #hex == 32 and hex:match("^[23]") and
+								math.floor(bits / 64) % 2 == 0 and math.floor(bits / 8) % 2 == 0 and math.floor(bits / 32) % 2 == 0 then
+								local groups = {}
+								for group in hex:gmatch("%x%x%x%x") do groups[#groups + 1] = string.format("%x", tonumber(group, 16)) end
+								found = table.concat(groups, ":")
+								break
+							end
+						end
+						f:close()
+						return found or false
+					end
+					return M.parse_kernel_global_ipv6(common.run_cmd("ip -6 addr show dev " .. dev .. " scope global 2>/dev/null", 16384)) or false
+				end
+				if type(cached) ~= "table" then
+					cached = { address = probe(), uptime = uptime, sampled = now }
+					common.cache_write(key, cached, signature)
+				end
+				addr = cached.address
+				probed[dev] = addr
 			end
+			if addr then w.ipv6_addr, w.ipv6 = addr, addr end
 		end
 	end
-	return M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
+	return res
 end
 
 function M.collect_router_ips(dump_list)

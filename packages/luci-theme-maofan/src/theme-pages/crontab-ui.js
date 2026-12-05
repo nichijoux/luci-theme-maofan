@@ -5,7 +5,8 @@ function mountThemeCrontabUI(observeLuciContainers) {
 	 * Preserves the single native <textarea> for LuCI handleSave() compatibility.
 	 * Page gated: zero work on every other page.
 	 * ============================================================================ */
-	var page = (document.body && document.body.getAttribute('data-page')) || '';
+	var runtime = typeof window !== 'undefined' && window.__mfThemeRuntime;
+	var page = runtime && runtime.resolvePage ? runtime.resolvePage() : (document.body && document.body.getAttribute('data-page')) || '';
 	if (page !== 'admin-system-crontab')
 		return;
 
@@ -54,7 +55,6 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		var baselineValue = String(textarea.value || '').replace(/\r\n/g, '\n');
 
 		var state = {
-			tab: 'visual',
 			entries: [],
 			errors: [],
 			builderOpen: false,
@@ -68,7 +68,6 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			weekdays: [1],
 			customFields: ['0', '3', '*', '*', '*'],
 			cmd: '',
-			enabled: true,
 			syntaxHelpOpen: false
 		};
 
@@ -424,7 +423,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 				var n = parseInt(inp.value, 10);
 				if (!isNaN(n)) {
 					onChange(Math.max(min, Math.min(max, n)));
-					updateBuilderPreview();
+					scheduleBuilderPreview();
 				}
 			});
 			wrap.appendChild(sp);
@@ -526,7 +525,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 					inp.setAttribute('spellcheck', 'false');
 					inp.addEventListener('input', function() {
 						state.customFields[idx] = inp.value.trim();
-						updateBuilderPreview();
+						scheduleBuilderPreview();
 					});
 					cell.appendChild(lbl);
 					cell.appendChild(inp);
@@ -536,7 +535,16 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			}
 		}
 
+		var previewTimer = null;
+
+		function scheduleBuilderPreview() {
+			clearTimeout(previewTimer);
+			previewTimer = setTimeout(updateBuilderPreview, 150);
+		}
+
 		function updateBuilderPreview() {
+			clearTimeout(previewTimer);
+			previewTimer = null;
 			var fields = currentBuilderFields();
 			var expr = fields.join(' ');
 			var valid = !!parseCronExpression(fields);
@@ -558,7 +566,6 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			state.builderOpen = true;
 			state.editingIndex = -1;
 			state.cmd = presetCmd || '';
-			state.enabled = true;
 			cmdInput.value = state.cmd;
 			enableInput.checked = true;
 			builderTitle.textContent = '新建计划任务';
@@ -577,7 +584,6 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			state.builderOpen = true;
 			state.editingIndex = entryIdx;
 			state.cmd = entry.cmd;
-			state.enabled = entry.enabled;
 			cmdInput.value = entry.cmd;
 			enableInput.checked = entry.enabled;
 			builderTitle.textContent = '编辑计划任务';
@@ -588,6 +594,8 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		}
 
 		function closeBuilder() {
+			clearTimeout(previewTimer);
+			previewTimer = null;
 			state.builderOpen = false;
 			state.editingIndex = -1;
 			builderCard.hidden = true;
@@ -595,9 +603,8 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		}
 
 		function updateDirtyIndicator() {
-			var cur = String(textarea.value || '').replace(/\r\n/g, '\n').trim();
-			var base = baselineValue.trim();
-			dirtyPill.hidden = (cur === base);
+			var cur = String(textarea.value || '').replace(/\r\n/g, '\n');
+			dirtyPill.hidden = (cur === baselineValue);
 		}
 
 		function commitEntriesToTextarea() {
@@ -798,7 +805,6 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		}
 
 		function setMode(mode) {
-			state.tab = mode;
 			var isVisual = mode === 'visual';
 			visualPane.hidden = !isVisual;
 			rawPane.hidden = isVisual;
@@ -840,10 +846,6 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			builderError.hidden = true;
 		});
 
-		enableInput.addEventListener('change', function() {
-			state.enabled = !!enableInput.checked;
-		});
-
 		submitBtn.addEventListener('click', function() {
 			var fields = currentBuilderFields();
 			if (!parseCronExpression(fields)) {
@@ -882,36 +884,55 @@ function mountThemeCrontabUI(observeLuciContainers) {
 
 		textarea.addEventListener('input', syncFromTextarea);
 
-		/* Reset dirty indicator when user clicks native Save button */
-		document.addEventListener('click', function(ev) {
-			var saveBtn = ev.target && ev.target.closest
-				? ev.target.closest('.cbi-page-actions .cbi-button-save, .cbi-page-actions button')
-				: null;
-			if (saveBtn) {
-				setTimeout(function() {
-					baselineValue = String(textarea.value || '').replace(/\r\n/g, '\n');
-					updateDirtyIndicator();
-				}, 600);
-			}
-		}, true);
+		/* The native handler catches write failures, so its resolved promise
+		 * is not proof of a save. Track the actual crontab write instead. */
+		var luci = typeof window !== 'undefined' && window.L;
+		if (luci && typeof luci.require === 'function') {
+			luci.require('fs').then(function(fs) {
+				var originalWrite = fs.write;
+				var saveSequence = 0;
+				var successfulSave = 0;
+				fs.write = function(path, value) {
+					if (path !== '/etc/crontabs/root')
+						return originalWrite.apply(this, arguments);
+					var submitted = String(value || '').replace(/\r\n/g, '\n');
+					var sequence = ++saveSequence;
+					return originalWrite.apply(this, arguments).then(function(result) {
+						if (sequence > successfulSave) {
+							successfulSave = sequence;
+							baselineValue = submitted;
+							updateDirtyIndicator();
+							// The native save continuation normalizes the textarea.
+							setTimeout(syncFromTextarea, 0);
+						}
+						return result;
+					});
+				};
+			}, function() { /* Keep the original baseline if fs is unavailable. */ });
+		}
 
 		syncFromTextarea();
 		setMode('visual');
 	}
 
-	observeLuciContainers(function(target) {
-		mountOnRoot(target);
-		if (typeof MutationObserver === 'function') {
-			var pending = false;
-			new MutationObserver(function() {
-				if (pending || target._mfCrontabMounted)
-					return;
-				pending = true;
-				requestAnimationFrame(function() {
-					pending = false;
-					mountOnRoot(target);
-				});
-			}).observe(target, { childList: true, subtree: true });
-		}
-	});
+	var mounted = false;
+	var unsubscribe;
+	function tryMount() {
+		if (mounted)
+			return;
+		// Shared notifications can be the textarea itself or a small affected
+		// subtree. Always resolve the page root before attempting the mount.
+		var root = document.querySelector('#view') || document.body;
+		mountOnRoot(root);
+		mounted = !!root._mfCrontabMounted;
+		if (mounted && unsubscribe)
+			unsubscribe();
+	}
+	unsubscribe = observeLuciContainers(tryMount);
+	// The initial scan may run synchronously before unsubscribe is assigned.
+	if (mounted && unsubscribe)
+		unsubscribe();
 }
+
+if (typeof window !== 'undefined' && window.__mfThemeRuntime && typeof window.__mfThemeRuntime.registerPage === 'function')
+	window.__mfThemeRuntime.registerPage('crontab', mountThemeCrontabUI);

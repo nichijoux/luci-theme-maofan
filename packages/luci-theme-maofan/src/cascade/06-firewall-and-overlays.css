@@ -409,14 +409,10 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	align-items: center;
 	padding: 24px 16px;
 	box-sizing: border-box;
-	background: rgba(15, 23, 42, 0.36);
+	background: var(--mf-overlay-bg);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
 	overscroll-behavior: contain;
-}
-
-html[data-darkmode="true"] #modal_overlay {
-	background: rgba(0, 0, 0, 0.58);
 }
 
 #modal_overlay > .modal {
@@ -432,13 +428,8 @@ html[data-darkmode="true"] #modal_overlay {
 	padding: 20px 22px;
 	background: var(--mf-card);
 	color: var(--mf-ink);
-	border: 1px solid var(--mf-border);
-	box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
-}
-
-html[data-darkmode="true"] .modal {
-	border-color: var(--border-color-high);
-	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+	border: 1px solid var(--mf-dialog-border);
+	box-shadow: var(--mf-dialog-shadow);
 }
 
 /* Hide scrollbars inside all modals and dialogs while preserving smooth scrolling */

@@ -16,7 +16,6 @@
 	--mf-down: #e67e22;
 	--mf-up: #18a3ba;
 	--mf-green: #1d8f4c;
-	--mf-yellow: #b07400;
 	--mf-danger: #d93036;
 	--mf-ok-bg: #e7f8ee;
 	--mf-ok-fg: #1d8f4c;
@@ -62,7 +61,6 @@ html[data-darkmode="true"] {
 	--mf-down: #f39c4b;
 	--mf-up: #3ccae0;
 	--mf-green: #52dc8b;
-	--mf-yellow: #f5cd64;
 	--mf-danger: #ff777d;
 	--mf-ok-bg: rgba(44, 200, 109, 0.14);
 	--mf-ok-fg: #52dc8b;
@@ -94,6 +92,25 @@ html[data-darkmode="true"] {
 	--mf-scroll-thumb-hover: rgba(152, 162, 179, 0.44);
 	--mf-scroll-thumb-active: rgba(152, 162, 179, 0.62);
 	--mf-scroll-track: transparent;
+}
+
+/* Declare backdrop tokens directly for browsers where ::backdrop does not inherit. */
+:root,
+::backdrop {
+	--mf-dialog-border: var(--mf-border);
+	--mf-dialog-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+	--mf-overlay-bg: rgba(15, 23, 42, 0.36);
+	--mf-dialog-backdrop: rgba(15, 23, 42, 0.42);
+	--mf-menu-backdrop: rgba(15, 23, 42, 0.44);
+}
+
+html[data-darkmode="true"],
+html[data-darkmode="true"] ::backdrop {
+	--mf-dialog-border: var(--border-color-high);
+	--mf-dialog-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+	--mf-overlay-bg: rgba(0, 0, 0, 0.58);
+	--mf-dialog-backdrop: var(--mf-overlay-bg);
+	--mf-menu-backdrop: var(--mf-overlay-bg);
 }
 
 /* Legacy focus and hover reset; component states refine these defaults below. */
@@ -701,27 +718,18 @@ body > footer a:hover {
 	box-sizing: border-box;
 	margin: auto;
 	padding: 0;
-	border: 1px solid var(--mf-border);
+	border: 1px solid var(--mf-dialog-border);
 	border-radius: 16px;
 	background: var(--mf-card);
 	color: var(--mf-ink);
-	box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+	box-shadow: var(--mf-dialog-shadow);
 	overflow: hidden;
 }
 
 .mf-changelog::backdrop {
-	background: rgba(15, 23, 42, 0.42);
+	background: var(--mf-dialog-backdrop);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
-}
-
-html[data-darkmode="true"] .mf-changelog[open] {
-	border-color: var(--border-color-high);
-	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
-}
-
-html[data-darkmode="true"] .mf-changelog::backdrop {
-	background: rgba(0, 0, 0, 0.58);
 }
 
 html:has(.mf-changelog[open]) {

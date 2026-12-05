@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+const helpersSrc = readFileSync(new URL(
+	'../packages/luci-theme-maofan/src/theme/00-helpers.js', import.meta.url
+), 'utf8');
+
 const source = readFileSync(new URL(
-	'../packages/luci-theme-maofan/src/theme/package-upload.js',
+	'../packages/luci-theme-maofan/src/theme-pages/package-upload.js',
 	import.meta.url
 ), 'utf8');
 
@@ -140,7 +144,7 @@ function makeNode(tag, attrs = {}, children = []) {
 	return node;
 }
 
-async function setupPicker() {
+async function setupPicker(bridge = false) {
 	let modalEl = null;
 	const overlay = makeNode('div', { class: 'modal-overlay' });
 	overlay.id = 'modal_overlay';
@@ -186,9 +190,16 @@ async function setupPicker() {
 	};
 	const E = (tag, attrs, children) => makeNode(tag, attrs, children);
 
-	const mount = new Function('window', 'document', 'E', `${source}\nreturn mountThemePackageUpload;`)(
-		windowObj, documentObj, E
-	);
+	let registered;
+	if (bridge) {
+		windowObj.__mfThemeRuntime = new Function('document', `${helpersSrc}\nreturn { createSvgIcon, formatFileSize, createDragDepth, THEME_ICON_PATHS };`)(documentObj);
+		windowObj.__mfThemeRuntime.registerPage = (key, mount) => {
+			assert.equal(key, 'package-upload'); registered = mount;
+		};
+	}
+	const mount = bridge
+		? new Function('window', 'document', 'E', `(function() { "use strict"; ${source}\n})();`)(windowObj, documentObj, E) || registered
+		: new Function('window', 'document', 'E', `${helpersSrc}\n${source}\nreturn mountThemePackageUpload;`)(windowObj, documentObj, E);
 	mount(cb => cb(main));
 	await new Promise(r => setTimeout(r, 10));
 
@@ -196,6 +207,133 @@ async function setupPicker() {
 	await new Promise(r => setTimeout(r, 10));
 	return { modal: modalEl, overlay };
 }
+
+test('package upload standalone IIFE registers and opens picker with runtime helpers', async () => {
+	const { modal } = await setupPicker(true);
+	assert.ok(modal);
+});
+
+test('file-upload modal blank-area drops stop at the modal and overlay drops assign once', () => {
+	const fileUploadSrc = readFileSync(new URL(
+		'../packages/luci-theme-maofan/src/theme/file-upload.js', import.meta.url
+	), 'utf8');
+
+	// Deliver one event up the real parent chain so a missing stopPropagation()
+	// in the modal handler also invokes the overlay handler and duplicates events.
+	function dispatchBubbling(target, event) {
+		let stopped = false;
+		event.target = target;
+		event.preventDefault = () => { event.defaultPrevented = true; };
+		event.stopPropagation = () => { stopped = true; };
+		for (let current = target; current; current = current.parentNode) {
+			event.currentTarget = current;
+			current.dispatch(event.type, event);
+			if (stopped || !event.bubbles) break;
+		}
+		return !event.defaultPrevented;
+	}
+
+	function createElement(tag) {
+		const node = makeNode(tag);
+		node.dataset = {};
+		node.insertBefore = function(child, ref) {
+			const index = this.children.indexOf(ref);
+			if (index < 0) return this.appendChild(child);
+			child.parentNode = this;
+			this.children.splice(index, 0, child);
+			return child;
+		};
+		node.querySelectorAll = function(selector) {
+			const result = [];
+			function visit(parent) {
+				for (const child of parent.children) {
+					if ((selector === 'input[type="file"]' && child.tagName === 'INPUT' && child.type === 'file')
+						|| (selector === 'button, .btn' && (child.tagName === 'BUTTON' || child.classList.contains('btn'))))
+						result.push(child);
+					visit(child);
+				}
+			}
+			visit(this);
+			return result;
+		};
+		node.dispatchEvent = event => dispatchBubbling(node, event);
+		return node;
+	}
+
+	class MockEvent {
+		constructor(type, options = {}) { this.type = type; Object.assign(this, options); }
+	}
+	class MockDataTransfer {
+		constructor() {
+			this.files = [];
+			this.items = { add: file => this.files.push(file) };
+		}
+	}
+
+	const overlay = createElement('div');
+	overlay.id = 'modal_overlay';
+	const modal = createElement('div');
+	modal.className = 'modal';
+	const blankArea = createElement('p');
+	blankArea.textContent = 'Drop a file anywhere in this dialog';
+	const row = createElement('div');
+	const input = createElement('input');
+	input.type = 'file';
+	row.appendChild(input);
+	modal.appendChild(blankArea);
+	modal.appendChild(row);
+	overlay.appendChild(modal);
+
+	const document = { createElement, createElementNS: (_, tag) => createElement(tag) };
+	const mount = new Function('document', 'DataTransfer', 'Event', 'MutationObserver',
+		`${helpersSrc}\n${fileUploadSrc}\nreturn function(observe) { mountThemeFileUploads(observe, createSvgEl); };`
+	)(document, MockDataTransfer, MockEvent, undefined);
+	mount(cb => cb(overlay));
+
+	const zone = modal.querySelector('.mf-dropzone');
+	assert.ok(zone, 'full mount should discover and enhance the native file input');
+	assert.equal(input.classList.contains('mf-native-file-hidden'), true);
+	const counts = { input: 0, change: 0 };
+	input.addEventListener('input', () => counts.input++);
+	input.addEventListener('change', () => counts.change++);
+	let overlayDrops = 0;
+	overlay.addEventListener('drop', () => overlayDrops++);
+
+	for (const [target, name, expectedOverlayDrops] of [
+		[blankArea, 'modal-blank.txt', 0],
+		[overlay, 'overlay.txt', 1]
+	]) {
+		counts.input = 0;
+		counts.change = 0;
+		const file = { name, size: 2048, type: 'text/plain' };
+		const event = new MockEvent('drop', { bubbles: true, dataTransfer: { files: [file] } });
+		dispatchBubbling(target, event);
+		assert.equal(event.defaultPrevented, true, `${name}: browser drop navigation is prevented`);
+		assert.deepEqual(counts, { input: 1, change: 1 }, `${name}: native input events fire exactly once`);
+		assert.deepEqual(input.files, [file], `${name}: the dropped file reaches the native input`);
+		assert.equal(zone.querySelector('.mf-dz-file-name').textContent, name);
+		assert.equal(overlayDrops, expectedOverlayDrops, 'modal-handled drops must not reach the overlay');
+	}
+});
+
+test('shared upload helpers preserve size precision and nested drag depth', () => {
+	const { formatFileSize, createDragDepth, normalizePath } = new Function(
+		`${helpersSrc}\nreturn { formatFileSize, createDragDepth, normalizePath };`
+	)();
+	for (const [bytes, expected] of [
+		[null, ''], [-1, ''], [NaN, ''], [Infinity, ''], [0, '0 B'], [1023, '1023 B'],
+		[1024, '1.0 KB'], [47127, '46.0 KB'], [1048576, '1.00 MB'], [1073741824, '1.00 GB']
+	]) assert.equal(formatFileSize(bytes), expected);
+	const depth = createDragDepth();
+	assert.equal(depth.enter(), 1);
+	assert.equal(depth.enter(), 2);
+	assert.equal(depth.leave(), 1);
+	depth.reset();
+	assert.equal(depth.leave(), 0);
+	assert.equal(depth.enter(), 1);
+	assert.equal(normalizePath('/admin/status///'), '/admin/status');
+	assert.equal(normalizePath('/'), '');
+});
 
 test('package upload hides native input, supports drag-and-drop, deduplicates, filters invalid files, and removes items', async () => {
 	const { modal } = await setupPicker();

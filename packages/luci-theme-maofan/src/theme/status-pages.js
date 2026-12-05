@@ -158,21 +158,7 @@ function mountThemeStatusPages(observeLuciContainers) {
 				decorateTable(list[i]);
 		}
 
-		observeLuciContainers(function(target) {
-			scan(target);
-			if (typeof MutationObserver !== 'function')
-				return;
-			var pending = false;
-			new MutationObserver(function() {
-				if (pending)
-					return;
-				pending = true;
-				requestAnimationFrame(function() {
-					pending = false;
-					scan(target);
-				});
-			}).observe(target, { childList: true, subtree: true });
-		});
+		observeLuciContainers(scan);
 	}
 
 	initFirewallTargetPills();
@@ -395,21 +381,7 @@ function mountThemeStatusPages(observeLuciContainers) {
 				enhance(list[i]);
 		}
 
-		observeLuciContainers(function(target) {
-			scan(target);
-			if (typeof MutationObserver !== 'function')
-				return;
-			var pending = false;
-			new MutationObserver(function() {
-				if (pending)
-					return;
-				pending = true;
-				requestAnimationFrame(function() {
-					pending = false;
-					scan(target);
-				});
-			}).observe(target, { childList: true, subtree: true });
-		});
+		observeLuciContainers(scan);
 	}
 
 	initLogViewerToolbar();
@@ -506,21 +478,7 @@ function mountThemeStatusPages(observeLuciContainers) {
 				decorateTable(tables[i]);
 		}
 
-		observeLuciContainers(function(target) {
-			scan(target);
-			if (typeof MutationObserver !== 'function')
-				return;
-			var pending = false;
-			new MutationObserver(function() {
-				if (pending)
-					return;
-				pending = true;
-				requestAnimationFrame(function() {
-					pending = false;
-					scan(target);
-				});
-			}).observe(target, { childList: true, subtree: true });
-		});
+		observeLuciContainers(scan);
 	}
 
 	initStatusRoutesPills();
@@ -576,21 +534,7 @@ function mountThemeStatusPages(observeLuciContainers) {
 				decorateTable(tables[i]);
 		}
 
-		observeLuciContainers(function(target) {
-			scan(target);
-			if (typeof MutationObserver !== 'function')
-				return;
-			var pending = false;
-			new MutationObserver(function() {
-				if (pending)
-					return;
-				pending = true;
-				requestAnimationFrame(function() {
-					pending = false;
-					scan(target);
-				});
-			}).observe(target, { childList: true, subtree: true });
-		});
+		observeLuciContainers(scan);
 	}
 
 	initRealtimeConnectionPills();
@@ -604,7 +548,10 @@ function mountThemeStatusPages(observeLuciContainers) {
 		function polish(container) {
 			if (!container || container.nodeType !== 1)
 				return;
-			var btns = container.querySelectorAll('.cbi-section-actions button, .cbi-section-actions .cbi-button, .cbi-section-actions .btn');
+			var selector = '.cbi-section-actions button, .cbi-section-actions .cbi-button, .cbi-section-actions .btn';
+			var btns = Array.from(container.querySelectorAll(selector));
+			if (container.matches && container.matches(selector))
+				btns.unshift(container);
 			for (var i = 0; i < btns.length; i++) {
 				var btn = btns[i];
 				if (btn.children && btn.children.length)
@@ -616,21 +563,7 @@ function mountThemeStatusPages(observeLuciContainers) {
 			}
 		}
 
-		observeLuciContainers(function(target) {
-			polish(target);
-			if (typeof MutationObserver !== 'function')
-				return;
-			var pending = false;
-			new MutationObserver(function() {
-				if (pending)
-					return;
-				pending = true;
-				requestAnimationFrame(function() {
-					pending = false;
-					polish(target);
-				});
-			}).observe(target, { childList: true, subtree: true });
-		});
+		observeLuciContainers(polish);
 	}
 
 	initActionButtonLabelPolish();

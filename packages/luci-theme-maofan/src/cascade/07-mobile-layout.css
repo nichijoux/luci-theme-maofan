@@ -990,20 +990,6 @@
 	.assoclist .ifacebadge {
 		white-space: normal;
 	}
-	.mf-rt-card {
-		padding: 12px 12px 10px !important;
-		border-radius: 14px !important;
-	}
-	.mf-rt-stage {
-		height: 230px;
-	}
-	.mf-rt-stage-box {
-		height: 296px !important;
-		border-radius: 14px !important;
-	}
-	.mf-rt-stage-box > .mf-rt-overlay {
-		padding: 12px 12px 10px;
-	}
 	.mf-dropzone {
 		padding: 18px 14px;
 	}

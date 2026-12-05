@@ -1,6 +1,67 @@
+function initThemePageRuntime(observeLuciContainers, version) {
+	var mounts = Object.create(null);
+	var mounted = Object.create(null);
+	var loads = Object.create(null);
+	var runtime = {
+		normalizeText: normalizeText, setAttrIfChanged: setAttrIfChanged,
+		removeAttrIfPresent: removeAttrIfPresent, setTextIfChanged: setTextIfChanged,
+		createSvgEl: createSvgEl, createSvgIcon: createSvgIcon, THEME_ICON_PATHS: THEME_ICON_PATHS,
+		formatFileSize: formatFileSize, normalizePath: normalizePath, createDragDepth: createDragDepth,
+		observeLuciContainers: observeLuciContainers,
+		resolvePage: function() {
+			var page = (document.body && (document.body.getAttribute('data-page') || document.body.dataset.page)) || '';
+			var path = (window.location && window.location.pathname) || '';
+			var match = path.match(/\/admin\/(system|status)\/(crontab|iptables|nftables|routes|processes|opkg|packages|package-manager)\/?$/);
+			return match ? 'admin-' + match[1] + '-' + match[2] : page;
+		},
+		registerPage: function(key, mount) {
+			if (mounted[key] || typeof mount !== 'function') return;
+			mounts[key] = mount;
+			mounted[key] = true;
+			try { mount(observeLuciContainers, createSvgEl); }
+			catch (error) { delete mounted[key]; delete mounts[key]; throw error; }
+		},
+		loadPage: function() {
+			var page = runtime.resolvePage();
+			var key = page === 'admin-system-crontab' ? 'crontab'
+				: /^admin-status-(iptables|nftables)$/.test(page) ? 'firewall-status'
+				: /^admin-status-(routes|processes)$/.test(page) ? 'routes-processes'
+				: /^admin-system-(opkg|packages|package-manager)$/.test(page) ? 'package-upload' : null;
+			if (!key) return Promise.resolve();
+			if (key === 'package-upload' && (!window.L || !window.L.hasViewPermission() || !window.crypto))
+				return Promise.resolve();
+			if (loads[key]) return loads[key];
+			if (mounted[key]) return Promise.resolve();
+			var base = '/luci-static/maofan';
+			var scripts = document.getElementsByTagName('script');
+			for (var i = scripts.length - 1; i >= 0; i--) {
+				var match = (scripts[i].getAttribute('src') || '').match(/^(.*)\/theme\.js(?:[?#].*)?$/);
+				if (match) { base = match[1]; break; }
+			}
+			loads[key] = new Promise(function(resolve, reject) {
+				var script = document.createElement('script');
+				script.src = base + '/pages/' + key + '.js?v=' + version;
+				script.async = true;
+				script.onload = function() {
+					if (mounted[key]) resolve();
+					else { script.remove(); reject(new Error('Page bundle did not register: ' + key)); }
+				};
+				script.onerror = function() { script.remove(); reject(new Error('Unable to load ' + script.src)); };
+				document.head.appendChild(script);
+			}).catch(function(error) { delete loads[key]; throw error; });
+			return loads[key];
+		}
+	};
+	window.__mfThemeRuntime = runtime;
+	function discover() { runtime.loadPage().catch(function() {}); }
+	document.addEventListener('mf:luci-mutations', discover);
+	discover();
+	return runtime;
+}
+
 function mountTheme() {
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.3.4-r11';
+	var THEME_VER = '1.4.0-r1';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -120,59 +181,94 @@ function mountTheme() {
 	 * Shared LuCI Container Observer (#maincontent + dynamically created #modal_overlay)
 	 * ============================================================================ */
 	var luciContainerListeners = [];
-	var luciContainerBodyObserved = false;
+	var luciContainers = new Map();
+	var pendingLuciRoots = new Set();
+	var pendingLuciMutations = [];
+	var luciFrame = null;
 
-	function observeLuciContainers(attachFn) {
-		var attached = [];
-		function tryAttach(el) {
-			if (!el || attached.indexOf(el) !== -1)
-				return;
-			attached.push(el);
-			attachFn(el);
-		}
-
-		var mc = document.getElementById('maincontent');
-		var mo = document.getElementById('modal_overlay');
-		if (mc)
-			tryAttach(mc);
-		if (mo)
-			tryAttach(mo);
-		if (!mc && !mo && document.body)
-			tryAttach(document.body);
-
-		luciContainerListeners.push(tryAttach);
-		if (!luciContainerBodyObserved && document.body && typeof MutationObserver === 'function') {
-			luciContainerBodyObserved = true;
-			new MutationObserver(function(mutations) {
-				for (var i = 0; i < mutations.length; i++) {
-					var added = mutations[i].addedNodes;
-					if (!added || !added.length)
-						continue;
-					for (var j = 0; j < added.length; j++) {
-						var n = added[j];
-						if (n && n.nodeType === 1 && (n.id === 'modal_overlay' || n.id === 'maincontent')) {
-							for (var k = 0; k < luciContainerListeners.length; k++)
-								luciContainerListeners[k](n);
-						}
-					}
-				}
-			}).observe(document.body, { childList: true });
-		}
+	function flushLuciMutations() {
+		luciFrame = null;
+		var roots = Array.from(pendingLuciRoots).filter(function(root, i, all) {
+			return root.isConnected !== false && !all.some(function(other) {
+				return other !== root && other.contains(root);
+			});
+		});
+		var records = pendingLuciMutations;
+		pendingLuciRoots.clear();
+		pendingLuciMutations = [];
+		luciContainerListeners.slice().forEach(function(listener) {
+			roots.forEach(listener.scan);
+			if (listener.batch)
+				listener.batch(records, roots);
+		});
+		document.dispatchEvent(new CustomEvent('mf:luci-mutations', { detail: { roots: roots, mutations: records } }));
 	}
 
-	var LUCI_SVG_NS = 'http://www.w3.org/2000/svg';
+	function queueLuciMutations(records) {
+		records.forEach(function(record) {
+			var target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+			if (!target)
+				return;
+			var context = target.closest('.table, table, .cbi-value, .zonebadge, .ifacebox-head, .zone-forwards');
+			if (context)
+				pendingLuciRoots.add(context);
+			else if (record.type !== 'childList' || !record.addedNodes.length)
+				pendingLuciRoots.add(target);
+			Array.from(record.addedNodes || []).forEach(function(node) {
+				if (node.nodeType === 1)
+					pendingLuciRoots.add(node);
+				else
+					pendingLuciRoots.add(target);
+			});
+		});
+		pendingLuciMutations.push.apply(pendingLuciMutations, records);
+		if (luciFrame === null)
+			luciFrame = requestAnimationFrame(flushLuciMutations);
+	}
 
-	function createSvgEl(tag, attrs) {
-		var node = document.createElementNS(LUCI_SVG_NS, tag);
-		if (attrs) {
-			Object.keys(attrs).forEach(function(k) {
-				node.setAttribute(k, String(attrs[k]));
+	function attachLuciContainer(container) {
+		if (!container || luciContainers.has(container))
+			return;
+		var observer = null;
+		if (typeof MutationObserver === 'function') {
+			observer = new MutationObserver(queueLuciMutations);
+			observer.observe(container, {
+				childList: true, subtree: true, characterData: true,
+				attributes: true, attributeFilter: ['src', 'style', 'title', 'data-tab-active', 'data-hide-empty']
 			});
 		}
-		return node;
+		luciContainers.set(container, observer);
+		luciContainerListeners.slice().forEach(function(listener) { listener.scan(container); });
+	}
+
+	function observeLuciContainers(scan, batch) {
+		var listener = { scan: scan, batch: batch };
+		luciContainerListeners.push(listener);
+		luciContainers.forEach(function(observer, container) { scan(container); });
+		return function() {
+			var index = luciContainerListeners.indexOf(listener);
+			if (index !== -1)
+				luciContainerListeners.splice(index, 1);
+		};
+	}
+
+	attachLuciContainer(document.getElementById('maincontent'));
+	attachLuciContainer(document.getElementById('modal_overlay'));
+	if (document.body && typeof MutationObserver === 'function') {
+		new MutationObserver(function(records) {
+			luciContainers.forEach(function(observer, container) {
+				if (!container.isConnected) {
+					if (observer) observer.disconnect();
+					luciContainers.delete(container);
+				}
+			});
+			attachLuciContainer(document.getElementById('maincontent'));
+			attachLuciContainer(document.getElementById('modal_overlay'));
+		}).observe(document.body, { childList: true });
 	}
 
 	mountThemeLegacyIcons(observeLuciContainers, createSvgEl);
+	initThemePageRuntime(observeLuciContainers, THEME_VER);
 
 	/* ============================================================================
 	 * Firewall Zone Badges, Forwarding Arrows & Sortable Drag-Handle Modernizer
@@ -231,14 +327,18 @@ function mountTheme() {
 		} else if (r >= g + 35 && r >= b + 35) {
 			tone = 'danger';
 		}
-		el.setAttribute('data-mf-zone', tone);
+		setAttrIfChanged(el, 'data-mf-zone', tone);
 		if (tone === 'custom') {
-			el.style.setProperty('--mf-zone-rgb', r + ', ' + g + ', ' + b);
+			var rgbValue = r + ', ' + g + ', ' + b;
+			if (el.style.getPropertyValue('--mf-zone-rgb') !== rgbValue)
+				el.style.setProperty('--mf-zone-rgb', rgbValue);
 			// Deepen pastel custom RGB slightly for crisp readable foreground text in light mode
 			var fgR = Math.max(20, Math.round(r * 0.56));
 			var fgG = Math.max(20, Math.round(g * 0.56));
 			var fgB = Math.max(20, Math.round(b * 0.56));
-			el.style.setProperty('--mf-zone-fg-rgb', fgR + ', ' + fgG + ', ' + fgB);
+			var fgValue = fgR + ', ' + fgG + ', ' + fgB;
+			if (el.style.getPropertyValue('--mf-zone-fg-rgb') !== fgValue)
+				el.style.setProperty('--mf-zone-fg-rgb', fgValue);
 		}
 	}
 
@@ -316,21 +416,7 @@ function mountTheme() {
 	}
 
 	function initFirewallUiEnhancer() {
-		observeLuciContainers(function(target) {
-			enhanceFirewallUiIn(target);
-			if (typeof MutationObserver === 'function') {
-				var pending = false;
-				new MutationObserver(function() {
-					if (pending)
-						return;
-					pending = true;
-					requestAnimationFrame(function() {
-						pending = false;
-						enhanceFirewallUiIn(target);
-					});
-				}).observe(target, { childList: true, subtree: true });
-			}
-		});
+		observeLuciContainers(enhanceFirewallUiIn);
 	}
 
 	initFirewallUiEnhancer();
@@ -495,68 +581,55 @@ function mountTheme() {
 	 * Zero network overhead on non-chart pages
 	 * ============================================================================ */
 	function initRealtimeChartsLoader() {
-		var loaded = false;
-
+		var loadPromise = null;
+		var pages = ['admin-status-realtime', 'admin-status-realtime-load', 'admin-status-realtime-traffic',
+			'admin-status-realtime-wireless', 'admin-status-realtime-connections'];
 		function getMediaBase() {
 			var scripts = document.getElementsByTagName('script');
 			for (var i = scripts.length - 1; i >= 0; i--) {
-				var s = scripts[i].getAttribute('src') || '';
-				var m = s.match(/^(.*)\/theme\.js(?:[?#].*)?$/);
-				if (m)
-					return m[1];
+				var match = (scripts[i].getAttribute('src') || '').match(/^(.*)\/theme\.js(?:[?#].*)?$/);
+				if (match) return match[1];
 			}
 			return '/luci-static/maofan';
 		}
-
-		function loadScript(src, onload) {
-			var el = document.createElement('script');
-			el.src = src;
-			el.async = false;
-			if (onload)
-				el.onload = onload;
-			document.head.appendChild(el);
-		}
-
-		function triggerLoad() {
-			if (loaded)
-				return;
-			loaded = true;
-			var base = getMediaBase();
-			var start = function() {
-				loadScript(base + '/realtime-charts.js?v=' + THEME_VER);
-			};
-			if (window.Chart)
-				start();
-			else
-				loadScript(base + '/vendor/chart.umd.min.js?v=4.4.7', start);
-		}
-
-		var page = (document.body && document.body.getAttribute('data-page')) || '';
-		if (/^admin-status-realtime/.test(page)) {
-			triggerLoad();
-			return;
-		}
-
-		var main = document.getElementById('maincontent');
-		if (!main)
-			return;
-
-		var hasGraph = function() {
-			return !!main.querySelector('svg polyline[id]');
-		};
-		if (hasGraph()) {
-			triggerLoad();
-			return;
-		}
-		if (typeof MutationObserver === 'function') {
-			var obs = new MutationObserver(function() {
-				if (hasGraph()) {
-					obs.disconnect();
-					triggerLoad();
-				}
+		function loadScript(src) {
+			return new Promise(function(resolve, reject) {
+				var script = document.createElement('script');
+				script.src = src;
+				script.async = false;
+				script.onload = resolve;
+				script.onerror = function() {
+					script.remove();
+					reject(new Error('Unable to load ' + src));
+				};
+				document.head.appendChild(script);
 			});
-			obs.observe(main, { childList: true, subtree: true });
 		}
+		function triggerLoad() {
+			if (loadPromise) return loadPromise;
+			var base = getMediaBase();
+			loadPromise = (window.Chart ? Promise.resolve() : loadScript(base + '/vendor/chart.umd.min.js?v=4.4.7'))
+				.then(function() { return loadScript(base + '/realtime-charts.js?v=' + THEME_VER); })
+				.then(function() { document.removeEventListener('mf:luci-mutations', discover); })
+				.catch(function() { loadPromise = null; });
+			return loadPromise;
+		}
+		function discover(event) {
+			if (loadPromise) return;
+			var records = event.detail.mutations || [];
+			var found = records.some(function(record) {
+				return Array.from(record.addedNodes || []).some(function(node) {
+					return node.nodeType === 1 && ((node.matches && node.matches('svg polyline[id]'))
+						|| !!node.querySelector('svg polyline[id]'));
+				});
+			});
+			if (found) triggerLoad();
+		}
+		document.addEventListener('mf:luci-mutations', discover);
+		var page = (document.body && document.body.getAttribute('data-page')) || '';
+		var main = document.getElementById('maincontent');
+		if (pages.indexOf(page) !== -1 || (main && main.querySelector('svg polyline[id]')))
+			triggerLoad();
 	}
 
 	initRealtimeChartsLoader();
@@ -565,7 +638,6 @@ function mountTheme() {
 
 	mountThemeFileUploads(observeLuciContainers, createSvgEl);
 	mountThemeLuciModalDismiss(observeLuciContainers);
-	mountThemePackageUpload(observeLuciContainers, createSvgEl);
 
 	/* ============================================================================
 	 * Semantic Progress Bar Levels (cbi-progressbar: ok / warn / danger)
@@ -622,36 +694,11 @@ function mountTheme() {
 	}
 
 	function initProgressBarLevels() {
-		observeLuciContainers(function(target) {
-			enhanceProgressBarsIn(target);
-			if (typeof MutationObserver !== 'function')
-				return;
-			new MutationObserver(function(mutations) {
-				for (var i = 0; i < mutations.length; i++) {
-					var mut = mutations[i];
-					if (mut.type === 'attributes') {
-						var t = mut.target;
-						if (!t || !t.classList)
-							continue;
-						if (t.classList.contains('cbi-progressbar'))
-							applyProgressLevel(t);
-						else if (t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('cbi-progressbar'))
-							applyProgressLevel(t.parentNode);
-						continue;
-					}
-					if (mut.addedNodes && mut.addedNodes.length) {
-						for (var j = 0; j < mut.addedNodes.length; j++) {
-							var n = mut.addedNodes[j];
-							if (n && n.nodeType === 1)
-								enhanceProgressBarsIn(n);
-						}
-					}
-				}
-			}).observe(target, {
-				childList: true,
-				subtree: true,
-				attributes: true,
-				attributeFilter: ['style', 'title']
+		observeLuciContainers(enhanceProgressBarsIn, function(records, roots) {
+			roots.forEach(function(root) {
+				var bar = root.closest('.cbi-progressbar');
+				if (bar) applyProgressLevel(bar);
+				enhanceProgressBarsIn(root);
 			});
 		});
 	}
@@ -659,9 +706,6 @@ function mountTheme() {
 	initProgressBarLevels();
 
 	mountThemeStatusPages(observeLuciContainers);
-	mountThemeFirewallStatus(observeLuciContainers);
-	mountThemeRoutesAndProcesses(observeLuciContainers);
-	mountThemeCrontabUI(observeLuciContainers);
 
 	if (!nav)
 		return;
@@ -757,7 +801,7 @@ function mountTheme() {
 			var sub = direct(li, 'UL');
 			var lblNode = a.querySelector('.mf-nav-label');
 			var lbl = (lblNode ? lblNode.textContent : a.textContent).replace(/&darr;|↓/g, '').replace(/\s+/g, ' ').trim();
-			var href = sub ? '#' : (a.getAttribute('href') || '').replace(/\/+$/, '');
+			var href = sub ? '#' : normalizePath(a.getAttribute('href'));
 			var key = (sub ? 'B:' : 'L:' + href + ':') + lbl;
 			if (!lbl)
 				return;
@@ -801,8 +845,8 @@ function mountTheme() {
 				a.appendChild(arrow);
 				var current = Array.from(list.querySelectorAll('a[href]')).some(function(child) {
 					try {
-						var childPath = new URL(child.href).pathname.replace(/\/+$/, '');
-						var nowPath = location.pathname.replace(/\/+$/, '');
+						var childPath = normalizePath(new URL(child.href).pathname);
+						var nowPath = normalizePath(location.pathname);
 						return childPath === nowPath || (childPath && nowPath.indexOf(childPath + '/') === 0);
 					} catch (e) {
 						return false;
@@ -814,8 +858,8 @@ function mountTheme() {
 				a.setAttribute('aria-expanded', String(autoOpen));
 			} else {
 				try {
-					var targetPath = new URL(a.href).pathname.replace(/\/+$/, '');
-					var curPath = location.pathname.replace(/\/+$/, '');
+					var targetPath = normalizePath(new URL(a.href).pathname);
+					var curPath = normalizePath(location.pathname);
 					var isHomeRoot = /\/dashboard$/.test(targetPath) && (curPath === '' || /\/cgi-bin\/luci(\/admin)?$/.test(curPath));
 					var isSubPath = targetPath && curPath.indexOf(targetPath + '/') === 0;
 					if (targetPath === curPath || isHomeRoot || isSubPath) {
@@ -993,5 +1037,11 @@ function mountTheme() {
 	}
 
 	decorate();
-	new MutationObserver(decorate).observe(nav, { childList: true, subtree: true });
+	document.addEventListener('mf:menu-rebuilt', function(event) {
+		if (event.detail.menu !== nav)
+			return;
+		decorate();
+		if (sidebarHeader && window.innerWidth > 800)
+			sidebarHeader.scrollTop = event.detail.scrollTop;
+	});
 }

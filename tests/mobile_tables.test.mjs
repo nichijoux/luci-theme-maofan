@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+const helpersSrc = readFileSync(new URL('../packages/luci-theme-maofan/src/theme/00-helpers.js', import.meta.url), 'utf8');
+
 const mobileTablesSrc = readFileSync(new URL(
 	'../packages/luci-theme-maofan/src/theme/mobile-tables.js',
 	import.meta.url
@@ -245,7 +247,7 @@ function runMobileTables(page, container) {
 	const body = createEl('body', { attrs: { 'data-page': page } }, [container]);
 	const document = { body, createElement: tag => createEl(tag) };
 	const fn = new Function('document', 'MutationObserver', 'requestAnimationFrame',
-		`${mobileTablesSrc}\nreturn mountThemeMobileTables;`
+		`${helpersSrc}\n${mobileTablesSrc}\nreturn mountThemeMobileTables;`
 	)(document, undefined, cb => cb());
 	fn(cb => cb(container));
 }

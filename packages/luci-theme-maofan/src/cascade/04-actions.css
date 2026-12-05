@@ -207,7 +207,6 @@ html[data-darkmode="true"] .cbi-button:focus-visible {
 	border-radius: 14px;
 	box-shadow: var(--mf-shadow);
 	text-align: right;
-	border-top: 1px solid var(--mf-border);
 }
 
 .cbi-page-actions > * {

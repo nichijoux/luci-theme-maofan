@@ -42,14 +42,6 @@ local function valid_mac(mac)
 	return common.trim(mac):lower():match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") ~= nil
 end
 
-local function clean_name(val)
-	if type(val) ~= "string" then
-		return ""
-	end
-	local s = common.trim(val:gsub("[%z\1-\31\127]", ""))
-	return common.truncate_utf8(s, 48)
-end
-
 local function normalize_mac_list(val)
 	local out = {}
 	if type(val) == "table" then
@@ -200,6 +192,14 @@ end
 
 local mac = common.trim(req.mac):lower()
 local dg_avail = has_device_gateway()
+local config_lock
+if MODE_ARG ~= "get" then
+	config_lock = common.nixio and common.nixio.open("/var/lock/maofan-network.lock", "w", 384)
+	if not config_lock or not config_lock:lock("tlock") then
+		respond(common.obj({ ok = false, error = "网络设置正在应用或无法加锁，请稍后重试。" }))
+	end
+end
+
 local cfg = common.uci_cursor()
 if not cfg then
 	respond(common.obj({ ok = false, error = "无法读取 UCI 配置" }))
@@ -352,7 +352,7 @@ if not valid_ipv4(ip) then
 	respond(common.obj({ ok = false, error = "请输入有效的 IPv4 地址（例如 192.168.1.100）" }))
 end
 
-local name = clean_name(req.name)
+local name = common.clean_name(req.name)
 local conflict = check_ip_conflict(cfg, ip, mac, dg_avail)
 if conflict then
 	respond(common.obj({ ok = false, error = conflict }))

@@ -12,20 +12,6 @@ function mountThemeMobileTables(observeLuciContainers) {
 	var FLOW_SKIP_CONTAINER_SELECTOR = '.ifacebadge, .ifacebox, .zonebadge, .cbi-progressbar, .cbi-dropdown, .mf-select, .cbi-tooltip, pre, textarea, table, ul, ol';
 	var FLOW_BLOCK_DESCENDANT_SELECTOR = 'pre, textarea, table, ul, ol, ' + COMPLEX_WIDGET_SELECTOR + ', ' + BUTTON_SELECTOR;
 
-	function setAttrIfChanged(el, name, val) {
-		if (el.getAttribute(name) !== val)
-			el.setAttribute(name, val);
-	}
-
-	function removeAttrIfPresent(el, name) {
-		if (el.hasAttribute(name))
-			el.removeAttribute(name);
-	}
-
-	function normalizeText(str) {
-		return String(str || '').replace(/\s+/g, ' ').trim();
-	}
-
 	function visualLen(str) {
 		var s = normalizeText(str);
 		var len = 0;
@@ -247,8 +233,7 @@ function mountThemeMobileTables(observeLuciContainers) {
 	function enhanceStatusItemLists(container) {
 		if (!container || !container.querySelectorAll)
 			return;
-		var targets = container.querySelectorAll(
-			'.network-status-table .ifacebox-body > span, '
+		var selector = '.network-status-table .ifacebox-body > span, '
 			+ '.network-status-table .ifacebadge.large > span, '
 			+ '#cbi-network-interface .td[data-name="_ifacestat"], '
 			+ '#cbi-network-interface .td[data-name="_ifacestat"] > span, '
@@ -258,8 +243,10 @@ function mountThemeMobileTables(observeLuciContainers) {
 			+ '#cbi-network-interface .td[data-name="_stat"] > div, '
 			+ '#cbi-wireless-wifi-device .td[data-name="_stat"], '
 			+ '#cbi-wireless-wifi-device .td[data-name="_stat"] > span, '
-			+ '#cbi-wireless-wifi-device .td[data-name="_stat"] > div'
-		);
+			+ '#cbi-wireless-wifi-device .td[data-name="_stat"] > div';
+		var targets = Array.from(container.querySelectorAll(selector));
+		if (container.matches && container.matches(selector))
+			targets.unshift(container);
 		for (var i = 0; i < targets.length; i++) {
 			var el = targets[i];
 			if (el.closest && el.closest('.cbi-tooltip'))
@@ -518,28 +505,15 @@ function mountThemeMobileTables(observeLuciContainers) {
 	function annotateLuciTablesIn(container) {
 		if (!container || container.nodeType !== 1)
 			return;
-		if (container.classList && container.classList.contains('table'))
-			annotateLuciTable(container);
+		var table = container.closest && container.closest('.table, table.table');
+		if (table)
+			annotateLuciTable(table);
 		var list = container.querySelectorAll('.table, table.table');
 		for (var i = 0; i < list.length; i++)
 			annotateLuciTable(list[i]);
-		enhanceStatusItemLists(container);
+		var statusRoot = container.closest && container.closest('.ifacebox-body, .ifacebadge.large, .td[data-name="_stat"], .td[data-name="_ifacestat"]');
+		enhanceStatusItemLists(statusRoot || container);
 	}
 
-	observeLuciContainers(function(target) {
-		annotateLuciTablesIn(target);
-		if (typeof MutationObserver === 'function') {
-			var pending = false;
-			var mo = new MutationObserver(function() {
-				if (pending)
-					return;
-				pending = true;
-				requestAnimationFrame(function() {
-					pending = false;
-					annotateLuciTablesIn(target);
-				});
-			});
-			mo.observe(target, { childList: true, subtree: true });
-		}
-	});
+	observeLuciContainers(annotateLuciTablesIn);
 }

@@ -310,12 +310,6 @@
 	font-weight: 600;
 }
 
-.mf-hw-load {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--mf-muted);
-}
-
 /* Wireless Summary Card */
 .mf-card-link {
 	font-size: 12px;

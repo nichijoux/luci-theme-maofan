@@ -8,9 +8,6 @@ local ok_ubus, ubus = pcall(require, "ubus")
 local ok_uci, uci = pcall(require, "uci")
 
 M.nixio = ok_nixio and nixio or nil
-M.fs = ok_fs and nfs or nil
-M.ubus = ok_ubus and ubus or nil
-M.uci = ok_uci and uci or nil
 
 local ARR_MT = { __maofan_json = "array" }
 local OBJ_MT = { __maofan_json = "object" }
@@ -198,7 +195,7 @@ function M.run_cmd(cmd, max_bytes)
 	local chunks = {}
 	local total = 0
 	while total < max_bytes do
-		local chunk = p:read(65536)
+		local chunk = p:read(math.min(65536, max_bytes - total))
 		if not chunk or #chunk == 0 then
 			break
 		end
@@ -209,13 +206,21 @@ function M.run_cmd(cmd, max_bytes)
 	return table.concat(chunks)
 end
 
-function M.run_cmd_status(cmd)
+function M.run_cmd_status(cmd, max_bytes)
 	local p = io.popen(cmd .. " 2>&1; printf '\\n__MF_RC__%d' $?", "r")
 	if not p then
 		return -1, "无法启动系统命令"
 	end
-	local raw = p:read("*a") or ""
+	local chunks, total = {}, 0
+	max_bytes = max_bytes or 262144
+	while total <= max_bytes do
+		local chunk = p:read(math.min(65536, max_bytes + 1 - total))
+		if not chunk or #chunk == 0 then break end
+		chunks[#chunks + 1], total = chunk, total + #chunk
+	end
 	p:close()
+	local raw = table.concat(chunks)
+	if total > max_bytes then return -1, "系统命令输出超过限制" end
 	local body, rc_str = raw:match("^(.*)\n__MF_RC__(%d+)%s*$")
 	if not rc_str then
 		return 0, M.trim(raw)
@@ -390,6 +395,65 @@ end
 
 function M.round(n)
 	return math.floor(n + 0.5)
+end
+
+function M.clean_name(val)
+	if type(val) ~= "string" then return "" end
+	return M.truncate_utf8(M.trim(val:gsub("[%z\1-\31\127]", "")), 48)
+end
+
+function M.valid_wan_token(tok)
+	return type(tok) == "string" and #tok > 0 and #tok <= 32 and tok:match("^[A-Za-z0-9_]+$") ~= nil
+end
+
+-- Cache files are boot-local; unique temporary files permit concurrent readers/fallbacks.
+function M.cache_read(key, ttl, signature)
+	local data = M.json_parse(M.readfile("/tmp/maofan-cache-" .. key .. ".json") or "")
+	local now = os.time()
+	if type(data) == "table" and type(data.updated) == "number" and
+		now >= data.updated and now - data.updated <= ttl and data.signature == signature then
+		return data.value
+	end
+	return nil
+end
+
+function M.cache_write(key, value, signature)
+	local path = "/tmp/maofan-cache-" .. key .. ".json"
+	local pid = M.nixio and M.nixio.getpid() or tostring({}):gsub("[^%w]", "")
+	return M.writefile_atomic(path, path .. "." .. tostring(pid) .. ".new",
+		M.json_encode({ updated = os.time(), signature = signature, value = value }))
+end
+
+function M.cached(key, ttl, signature, collect)
+	local value = M.cache_read(key, ttl, signature)
+	if value ~= nil then return value end
+	value = collect()
+	if value ~= nil then M.cache_write(key, value, signature) end
+	return value
+end
+
+function M.statvfs(path)
+	if ok_fs and nfs and nfs.statvfs then
+		local ok, value = pcall(nfs.statvfs, path)
+		if ok and type(value) == "table" then return value end
+	end
+	return nil
+end
+
+-- Never remove an unowned/in-progress lock; stale recovery first atomically claims it.
+function M.lock_busy(path)
+	if not M.fs_access(path) then return false end
+	local pid = M.read_str(path .. "/pid")
+	if not pid or not pid:match("^%d+$") or M.fs_access("/proc/" .. pid) then return true end
+	if not nfs or not nfs.mkdir or not nfs.rmdir or not nfs.mkdir(path .. "/reap") then return true end
+	local current = M.read_str(path .. "/pid")
+	if current ~= pid or M.fs_access("/proc/" .. pid) then
+		if nfs and nfs.rmdir then nfs.rmdir(path .. "/reap") end
+		return true
+	end
+	M.fs_unlink(path .. "/pid")
+	if nfs and nfs.rmdir then nfs.rmdir(path .. "/reap"); nfs.rmdir(path) end
+	return M.fs_access(path)
 end
 
 return M

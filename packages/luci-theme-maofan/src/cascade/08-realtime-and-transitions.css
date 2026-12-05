@@ -2,20 +2,6 @@
 /* ============================================================================
  * Modernized LuCI Realtime Charts (Chart.js Canvas Card + Harmonized Stats)
  * ============================================================================ */
-.mf-rt-card {
-	position: relative !important;
-	width: 100% !important;
-	height: auto !important;
-	box-sizing: border-box !important;
-	background: var(--mf-card) !important;
-	border: 1px solid var(--mf-border) !important;
-	border-radius: 16px !important;
-	box-shadow: var(--mf-shadow) !important;
-	padding: 16px 18px 14px !important;
-	margin: 0 0 14px !important;
-	overflow: hidden;
-}
-
 .mf-rt-head {
 	display: flex;
 	align-items: center;
@@ -127,27 +113,16 @@
 	height: auto;
 }
 
-.mf-rt-stage {
-	position: relative;
-	width: 100%;
-	height: 292px;
-}
+/* Keep narrow-screen overrides after the desktop stage defaults. */
+@media (max-width: 640px) {
+	.mf-rt-stage-box {
+		height: 296px !important;
+		border-radius: 14px !important;
+	}
 
-.mf-rt-svg-source {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	opacity: 0;
-	pointer-events: none;
-	z-index: 0;
-	overflow: hidden;
-}
-
-.mf-rt-svg-source > svg {
-	width: 100%;
-	height: 100%;
-	display: block;
+	.mf-rt-stage-box > .mf-rt-overlay {
+		padding: 12px 12px 10px;
+	}
 }
 
 .mf-rt-canvas-wrap {

@@ -401,6 +401,7 @@
 	overflow: visible;
 }
 
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card > h3.mf-fw-table-head,
 :is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-table] > h3.mf-fw-table-head {
 	display: flex;
 	align-items: center;
@@ -768,16 +769,6 @@ body[data-page="admin-status-overview"] .cbi-section > div[style*="grid-template
 	white-space: nowrap;
 }
 
-@media (max-width: 800px) {
-	:is(#lease_status_table, #lease6_status_table, #leases6_status_table, .table.leases, .table.leases6) :is(.tr, tr):not(.placeholder) > :is(.td, td):nth-child(2),
-	:is(#lease_status_table, #lease6_status_table, #leases6_status_table, .table.leases, .table.leases6) :is(.tr, tr):not(.placeholder) > :is(.td, td):nth-child(3),
-	:is(#wifi_assoclist_table, .assoclist) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td)[data-title*="MAC"] {
-		font-size: 11.5px;
-		white-space: normal;
-		overflow-wrap: anywhere;
-	}
-}
-
 /* Font safety: Chinese card labels must never inherit the mono columns above */
 :is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"], body[data-page="admin-status-overview"], body[data-page="admin-status-processes"]) :is(.td, td)[data-title]::before,
 :is(#lease_status_table, #lease6_status_table, #leases6_status_table, .table.leases, .table.leases6, #wifi_assoclist_table, .assoclist) :is(.td, td)[data-title]::before {
@@ -867,8 +858,16 @@ body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles
 	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
 }
 
-/* Mobile: keep graded signal colours, restore left-aligned card content */
+/* Mobile overrides follow their base rules; the two page groups are disjoint. */
 @media (max-width: 800px) {
+	:is(#lease_status_table, #lease6_status_table, #leases6_status_table, .table.leases, .table.leases6) :is(.tr, tr):not(.placeholder) > :is(.td, td):nth-child(2),
+	:is(#lease_status_table, #lease6_status_table, #leases6_status_table, .table.leases, .table.leases6) :is(.tr, tr):not(.placeholder) > :is(.td, td):nth-child(3),
+	:is(#wifi_assoclist_table, .assoclist) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td)[data-title*="MAC"] {
+		font-size: 11.5px;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
 	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > :is(td, .td) {
 		text-align: left !important;
 		white-space: normal;

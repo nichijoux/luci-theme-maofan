@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-theme-maofan
-PKG_VERSION:=1.3.4
-PKG_RELEASE:=11
+PKG_VERSION:=1.4.0
+PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -23,9 +23,23 @@ define Package/luci-theme-maofan/install
 	$(CP) ./htdocs/. $(1)/www/
 	export LC_ALL=C; cat ./src/cascade/*.css > $(1)/www/luci-static/maofan/cascade.css
 	{ set -e; export LC_ALL=C; printf '%s\n' '(function() {' '"use strict";'; \
-		cat ./src/theme/*.js; \
+		cat ./src/theme/*.js | tr -d '\r'; \
 		printf '%s\n' 'mountTheme();' '})();'; \
 	} > $(1)/www/luci-static/maofan/theme.js
+	$(INSTALL_DIR) $(1)/www/luci-static/maofan/pages
+	{ set -e; export LC_ALL=C; printf '%s\n' '(function() {' '"use strict";'; \
+		cat ./src/theme-pages/crontab-parser.js ./src/theme-pages/crontab-ui.js | tr -d '\r'; \
+		printf '%s\n' '})();'; \
+	} > $(1)/www/luci-static/maofan/pages/crontab.js
+	{ set -e; export LC_ALL=C; printf '%s\n' '(function() {' '"use strict";'; \
+		cat ./src/theme-pages/firewall-status.js | tr -d '\r'; printf '%s\n' '})();'; \
+	} > $(1)/www/luci-static/maofan/pages/firewall-status.js
+	{ set -e; export LC_ALL=C; printf '%s\n' '(function() {' '"use strict";'; \
+		cat ./src/theme-pages/routes-processes.js | tr -d '\r'; printf '%s\n' '})();'; \
+	} > $(1)/www/luci-static/maofan/pages/routes-processes.js
+	{ set -e; export LC_ALL=C; printf '%s\n' '(function() {' '"use strict";'; \
+		cat ./src/theme-pages/package-upload.js | tr -d '\r'; printf '%s\n' '})();'; \
+	} > $(1)/www/luci-static/maofan/pages/package-upload.js
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/view
 	$(CP) ./luasrc/view/. $(1)/usr/lib/lua/luci/view/
 	$(INSTALL_DIR) $(1)/usr/share/maofan

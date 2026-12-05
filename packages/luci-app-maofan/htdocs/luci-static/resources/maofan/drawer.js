@@ -2,11 +2,18 @@
 'require baseclass';
 'require maofan.core as core';
 'require maofan.dom as dom';
+'require maofan.format as format';
+'require maofan.drawer_charts as drawerCharts';
+'require maofan.drawer_static_ip as staticIp';
 
 var el = dom.el;
 var add = dom.add;
 var setText = dom.setText;
 var svgNode = dom.svgNode;
+var copyText = dom.copyText;
+var formatLastSeenText = format.formatLastSeen;
+var createMiniAreaChart = drawerCharts.createMiniAreaChart;
+var createDailyBarChart = drawerCharts.createDailyBarChart;
 
 var ICON_CHOICES = [
 	{ key: 'auto', label: '自动' },
@@ -20,57 +27,6 @@ var ICON_CHOICES = [
 	{ key: 'iot', label: '智能家居' },
 	{ key: 'devices', label: '其他设备' }
 ];
-
-function copyText(text, triggerEl) {
-	if (!text)
-		return;
-	function showCopied() {
-		if (!triggerEl)
-			return;
-		triggerEl.classList.add('is-copied');
-		clearTimeout(triggerEl._copyTimer);
-		triggerEl._copyTimer = setTimeout(function() {
-			triggerEl.classList.remove('is-copied');
-		}, 1400);
-	}
-	if (navigator.clipboard && navigator.clipboard.writeText) {
-		navigator.clipboard.writeText(text).then(showCopied, fallbackCopy);
-	} else {
-		fallbackCopy();
-	}
-	function fallbackCopy() {
-		var ta = document.createElement('textarea');
-		ta.value = text;
-		ta.style.position = 'fixed';
-		ta.style.opacity = '0';
-		document.body.appendChild(ta);
-		ta.select();
-		try {
-			document.execCommand('copy');
-			showCopied();
-		} catch (e) {}
-		ta.remove();
-	}
-}
-
-function formatLastSeenText(ts, nowSec) {
-	if (!ts || !Number.isFinite(ts))
-		return '近期曾在线';
-	var diff = Math.max(0, (nowSec || Math.floor(Date.now() / 1000)) - ts);
-	var d = new Date(ts * 1000);
-	var hh = String(d.getHours()).padStart(2, '0');
-	var mm = String(d.getMinutes()).padStart(2, '0');
-	if (diff < 120)
-		return '刚刚离线';
-	if (diff < 3600)
-		return Math.floor(diff / 60) + ' 分钟前 · ' + hh + ':' + mm;
-	if (diff < 86400)
-		return Math.floor(diff / 3600) + ' 小时前 · ' + hh + ':' + mm;
-	var days = Math.floor(diff / 86400);
-	if (days === 1)
-		return '昨天 ' + hh + ':' + mm;
-	return days + ' 天前 · ' + (d.getMonth() + 1) + '-' + d.getDate();
-}
 
 function formatDuration(sec) {
 	if (sec == null || !Number.isFinite(sec) || sec < 0)
@@ -113,215 +69,6 @@ function createSignalBarsSvg(bars, cls) {
 	return svg;
 }
 
-function createMiniAreaChart(history) {
-	var W = 388, H = 96, X0 = 8, X1 = 380, Y0 = 10, Y1 = 86;
-	var svg = svgNode('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': '设备近期流量趋势', class: 'mf-drawer-chart-svg' });
-
-	var defs = svgNode('defs');
-	var gD = svgNode('linearGradient', { id: 'mf-dev-gd', x1: '0', y1: '0', x2: '0', y2: '1' });
-	gD.appendChild(svgNode('stop', { offset: '0%', 'stop-color': 'var(--mf-down)', 'stop-opacity': '0.28' }));
-	gD.appendChild(svgNode('stop', { offset: '100%', 'stop-color': 'var(--mf-down)', 'stop-opacity': '0.01' }));
-	var gU = svgNode('linearGradient', { id: 'mf-dev-gu', x1: '0', y1: '0', x2: '0', y2: '1' });
-	gU.appendChild(svgNode('stop', { offset: '0%', 'stop-color': 'var(--mf-up)', 'stop-opacity': '0.18' }));
-	gU.appendChild(svgNode('stop', { offset: '100%', 'stop-color': 'var(--mf-up)', 'stop-opacity': '0.01' }));
-	defs.appendChild(gD);
-	defs.appendChild(gU);
-	svg.appendChild(defs);
-
-	for (var i = 0; i < 3; i++) {
-		var gy = Y0 + (i / 2) * (Y1 - Y0);
-		svg.appendChild(svgNode('line', {
-			x1: X0, x2: X1, y1: gy.toFixed(1), y2: gy.toFixed(1),
-			stroke: 'var(--mf-border)', 'stroke-dasharray': i === 2 ? '' : '3,3', 'stroke-width': 1
-		}));
-	}
-
-	var pts = (history || []).filter(function(p) { return Array.isArray(p) && p.length >= 2; });
-	if (pts.length < 2) {
-		var empty = svgNode('text', { x: W / 2, y: 52, 'font-size': 11, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
-		empty.textContent = '趋势数据积累中…';
-		svg.appendChild(empty);
-		return svg;
-	}
-
-	var max = 1;
-	pts.forEach(function(p) {
-		if (p[0] > max) max = p[0];
-		if (p[1] > max) max = p[1];
-	});
-
-	[0, 1].forEach(function(idx) {
-		var lineD = '';
-		var firstX = X0, lastX = X1;
-		pts.forEach(function(p, k) {
-			var x = X0 + (k / (pts.length - 1)) * (X1 - X0);
-			var y = Y1 - ((p[idx] || 0) / max) * (Y1 - Y0);
-			if (k === 0) firstX = x;
-			lastX = x;
-			lineD += (k === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
-		});
-		var areaD = lineD + 'L' + lastX.toFixed(1) + ',' + Y1 + 'L' + firstX.toFixed(1) + ',' + Y1 + 'Z';
-		svg.appendChild(svgNode('path', {
-			d: areaD,
-			fill: idx === 0 ? 'url(#mf-dev-gd)' : 'url(#mf-dev-gu)'
-		}));
-		svg.appendChild(svgNode('path', {
-			d: lineD,
-			fill: 'none',
-			stroke: idx === 0 ? 'var(--mf-down)' : 'var(--mf-up)',
-			'stroke-width': 2,
-			'stroke-linecap': 'round',
-			'stroke-linejoin': 'round'
-		}));
-	});
-
-	return svg;
-}
-
-function createDailyBarChart(dates, series) {
-	var W = 388, H = 114, X0 = 8, X1 = 380, Y0 = 12, Y1 = 88;
-	var wrap = el('div', 'mf-daily-chart-box');
-	var svg = svgNode('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': '最近 7 天每日上下行流量柱状图', class: 'mf-drawer-chart-svg mf-daily-svg' });
-	var tip = el('div', 'mf-chart-tip mf-daily-tip');
-	tip.style.display = 'none';
-
-	for (var g = 0; g < 3; g++) {
-		var gy = Y0 + (g / 2) * (Y1 - Y0);
-		svg.appendChild(svgNode('line', {
-			x1: X0, x2: X1, y1: gy.toFixed(1), y2: gy.toFixed(1),
-			stroke: 'var(--mf-border)', 'stroke-dasharray': g === 2 ? '' : '3,3', 'stroke-width': 1
-		}));
-	}
-
-	var rows = (series && series.length === 7)
-		? series
-		: [[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]];
-	var maxBytes = 0;
-	rows.forEach(function(pair) {
-		var rx = pair[0] || 0, tx = pair[1] || 0;
-		if (rx > maxBytes) maxBytes = rx;
-		if (tx > maxBytes) maxBytes = tx;
-	});
-
-	var hasAny = maxBytes > 0;
-	if (!hasAny)
-		maxBytes = 1;
-
-	var slotW = (X1 - X0) / 7;
-	var barW = 12;
-
-	var hoverRect = svgNode('rect', {
-		y: Y0 - 4,
-		width: (slotW - 6).toFixed(1),
-		height: (Y1 - Y0 + 8).toFixed(1),
-		rx: 6,
-		class: 'mf-daily-hover-bg'
-	});
-	hoverRect.style.display = 'none';
-	svg.appendChild(hoverRect);
-
-	function showDayTip(i, cx, dStr, shortLabel, rx, tx) {
-		hoverRect.setAttribute('x', (X0 + slotW * i + 3).toFixed(1));
-		hoverRect.style.display = '';
-
-		var dateTitle = i === 6 && dStr ? ('今日 · ' + dStr.slice(5)) : (dStr || shortLabel);
-		tip.replaceChildren(
-			el('div', 'mf-tip-time', dateTitle),
-			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), el('strong', '', core.bytes(rx))]),
-			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), el('strong', '', core.bytes(tx))]),
-			add(el('div', 'mf-tip-row mf-tip-total'), [el('span', '', '合计'), el('strong', '', core.bytes(rx + tx))])
-		);
-		tip.style.display = '';
-		var pct = (cx / W) * 100;
-		if (pct > 54) {
-			tip.style.left = '';
-			tip.style.right = ((100 - pct) + 2) + '%';
-			tip.classList.add('is-right');
-		} else {
-			tip.style.right = '';
-			tip.style.left = (pct + 2) + '%';
-			tip.classList.remove('is-right');
-		}
-	}
-
-	function hideDayTip() {
-		hoverRect.style.display = 'none';
-		tip.style.display = 'none';
-	}
-
-	rows.forEach(function(pair, i) {
-		var rx = pair[0] || 0;
-		var tx = pair[1] || 0;
-		var cx = X0 + slotW * (i + 0.5);
-		var dStr = (dates && dates[i]) ? dates[i] : '';
-		var shortLabel = i === 6 ? '今日' : (dStr.length >= 10 ? dStr.slice(5) : dStr);
-
-		var group = svgNode('g', { class: 'mf-daily-slot' });
-
-		var rxH = rx > 0 ? Math.max(3, (rx / maxBytes) * (Y1 - Y0)) : 2;
-		var txH = tx > 0 ? Math.max(3, (tx / maxBytes) * (Y1 - Y0)) : 2;
-
-		group.appendChild(svgNode('rect', {
-			x: (cx - barW - 1.5).toFixed(1),
-			y: (Y1 - rxH).toFixed(1),
-			width: barW,
-			height: rxH.toFixed(1),
-			rx: 3,
-			fill: rx > 0 ? 'var(--mf-down)' : 'var(--mf-border)',
-			opacity: rx > 0 ? '0.92' : '0.45'
-		}));
-		group.appendChild(svgNode('rect', {
-			x: (cx + 1.5).toFixed(1),
-			y: (Y1 - txH).toFixed(1),
-			width: barW,
-			height: txH.toFixed(1),
-			rx: 3,
-			fill: tx > 0 ? 'var(--mf-up)' : 'var(--mf-border)',
-			opacity: tx > 0 ? '0.88' : '0.45'
-		}));
-
-		var lbl = svgNode('text', {
-			x: cx.toFixed(1),
-			y: 106,
-			'font-size': 10,
-			'text-anchor': 'middle',
-			fill: i === 6 ? 'var(--mf-ink)' : 'var(--mf-muted)',
-			'font-weight': i === 6 ? '600' : '400'
-		});
-		lbl.textContent = shortLabel;
-		group.appendChild(lbl);
-
-		// Full-column hit area so hovering anywhere over a day triggers the tooltip immediately
-		var hit = svgNode('rect', {
-			x: (X0 + slotW * i).toFixed(1),
-			y: 0,
-			width: slotW.toFixed(1),
-			height: H,
-			fill: 'transparent'
-		});
-		hit.addEventListener('mouseenter', function() {
-			showDayTip(i, cx, dStr, shortLabel, rx, tx);
-		});
-		hit.addEventListener('click', function() {
-			showDayTip(i, cx, dStr, shortLabel, rx, tx);
-		});
-		group.appendChild(hit);
-
-		svg.appendChild(group);
-	});
-
-	svg.addEventListener('mouseleave', hideDayTip);
-
-	if (!hasAny) {
-		var note = svgNode('text', { x: W / 2, y: 48, 'font-size': 11, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
-		note.textContent = '近 7 天按日统计已开启，随流量自动累积';
-		svg.appendChild(note);
-	}
-
-	add(wrap, [svg, tip]);
-	return wrap;
-}
-
 function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	var isOpen = false;
 	var currentMac = null;
@@ -329,12 +76,9 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	var editOpen = false;
 	var selectedIcon = 'auto';
 	var saving = false;
-	var staticOpen = false;
-	var staticLoading = false;
-	var staticSaving = false;
-	var staticInfo = null;
 	var chartMode = 'realtime'; // 'realtime' | 'daily'
 	var lastDailySig = null;
+	var lastRealtimeSig = null;
 
 	var backdrop = el('div', 'mf-overlay-backdrop mf-drawer-backdrop');
 	backdrop.style.display = 'none';
@@ -526,124 +270,11 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		add(el('div', 'mf-dr-kv-list'), [ipv6Row, allocRow, origHostRow])
 	]);
 
-	// Inline Static IP (& optional device-gateway) Assignment Panel
-	var staticStatusBadge = el('span', 'mf-badge-sm muted', '动态分配');
-	var staticExtLink = el('a', 'mf-dr-static-link', 'DHCP 设置 ›');
-	staticExtLink.href = api.dhcpUrl || '/cgi-bin/luci/admin/network/dhcp';
+	var staticPanel = staticIp.create(api, helpers, callbacks, function() { return currentData; },
+		function() { toggleEdit(false); },
+		function(open) { staticIpBtn.classList.toggle('is-active', open); });
 
-	var staticHead = add(el('div', 'mf-dr-static-head'), [
-		add(el('div', 'mf-dr-static-title'), [
-			el('span', 'mf-dr-sec-title', '静态 IP 分配'),
-			staticStatusBadge
-		]),
-		staticExtLink
-	]);
-
-	var staticLoadingEl = el('div', 'mf-note mf-dr-static-loading', '正在读取静态 IP 配置…');
-	staticLoadingEl.style.display = 'none';
-
-	var staticIpInput = el('input', 'mf-dr-input');
-	staticIpInput.type = 'text';
-	staticIpInput.inputMode = 'decimal';
-	staticIpInput.placeholder = '例如 192.168.1.100';
-
-	var staticNameInput = el('input', 'mf-dr-input');
-	staticNameInput.type = 'text';
-	staticNameInput.maxLength = 48;
-	staticNameInput.placeholder = '可选，留空不修改';
-
-	var staticGwSelect = helpers.createSelect({
-		className: 'mf-dr-select',
-		ariaLabel: '指定网关',
-		options: [['inherit', '跟随主路由（不指定）']]
-	});
-	var staticGwRow = add(el('div', 'mf-dr-field'), [
-		el('label', 'mf-dr-edit-label', '指定网关'),
-		staticGwSelect.el
-	]);
-	staticGwRow.style.display = 'none';
-
-	var staticDnsSelect = helpers.createSelect({
-		className: 'mf-dr-select',
-		ariaLabel: '自定义 DNS',
-		options: [
-			['inherit', '跟随默认'],
-			['ali', '阿里 DNS (223.5.5.5 / 223.6.6.6)'],
-			['tencent', '腾讯 DNS (119.29.29.29)'],
-			['114', '114 DNS (114.114.114.114)'],
-			['custom', '自定义 DNS']
-		]
-	});
-	var staticDnsRow = add(el('div', 'mf-dr-field'), [
-		el('label', 'mf-dr-edit-label', '自定义 DNS'),
-		staticDnsSelect.el
-	]);
-	staticDnsRow.style.display = 'none';
-
-	var staticDnsInput = el('input', 'mf-dr-input');
-	staticDnsInput.type = 'text';
-	staticDnsInput.placeholder = '多个地址用空格或逗号分隔，如 223.5.5.5, 119.29.29.29';
-	var staticDnsCustomRow = add(el('div', 'mf-dr-field'), [
-		el('label', 'mf-dr-edit-label', 'DNS 服务器地址'),
-		staticDnsInput
-	]);
-	staticDnsCustomRow.style.display = 'none';
-
-	staticDnsSelect.onchange = function() {
-		staticDnsCustomRow.style.display = (staticDnsSelect.value === 'custom') ? '' : 'none';
-	};
-
-	var staticFormBody = add(el('div', 'mf-dr-static-form'), [
-		add(el('div', 'mf-dr-field'), [
-			el('label', 'mf-dr-edit-label', '静态 IPv4 地址'),
-			staticIpInput
-		]),
-		add(el('div', 'mf-dr-field'), [
-			el('label', 'mf-dr-edit-label', '主机名（可选）'),
-			staticNameInput
-		]),
-		staticGwRow,
-		staticDnsRow,
-		staticDnsCustomRow
-	]);
-
-	var staticMsgEl = el('div', 'mf-dr-static-msg', '');
-	staticMsgEl.style.display = 'none';
-
-	var unbindStaticBtn = el('button', 'mf-btn mf-btn-sm mf-btn-danger-soft', '取消静态绑定');
-	unbindStaticBtn.type = 'button';
-	unbindStaticBtn.style.display = 'none';
-	unbindStaticBtn.onclick = function() {
-		saveStaticIp('delete');
-	};
-
-	var closeStaticBtn = el('button', 'mf-btn mf-btn-sm', '收起');
-	closeStaticBtn.type = 'button';
-	closeStaticBtn.onclick = function() {
-		toggleStaticPanel(false);
-	};
-
-	var saveStaticBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '保存并生效');
-	saveStaticBtn.type = 'button';
-	saveStaticBtn.onclick = function() {
-		saveStaticIp('save');
-	};
-
-	var staticActions = add(el('div', 'mf-dr-static-actions'), [
-		unbindStaticBtn,
-		add(el('div', 'mf-dr-static-actions-right'), [closeStaticBtn, saveStaticBtn])
-	]);
-
-	var staticIpPanel = add(el('div', 'mf-dr-edit-panel mf-dr-static-panel'), [
-		staticHead,
-		staticLoadingEl,
-		staticFormBody,
-		staticMsgEl,
-		staticActions
-	]);
-	staticIpPanel.style.display = 'none';
-
-	add(body, [identityBlock, editPanel, trafficSection, qualitySection, netSection, staticIpPanel]);
+	add(body, [identityBlock, editPanel, trafficSection, qualitySection, netSection, staticPanel.el]);
 
 	// Sticky Footer
 	var viewConnsText = el('span', '', '查看该设备连接');
@@ -668,7 +299,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	staticIpBtn.type = 'button';
 	staticIpBtn.onclick = function() {
 		if (api.staticIpGet && api.staticIpSave) {
-			toggleStaticPanel(!staticOpen);
+			staticPanel.toggle(!staticPanel.isOpen());
 		} else {
 			location.href = api.dhcpUrl || '/cgi-bin/luci/admin/network/dhcp';
 		}
@@ -691,8 +322,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 
 	function toggleEdit(show) {
 		editOpen = !!show;
-		if (editOpen && staticOpen)
-			toggleStaticPanel(false);
+		if (editOpen && staticPanel.isOpen())
+			staticPanel.toggle(false);
 		editPanel.style.display = editOpen ? '' : 'none';
 		editBtn.classList.toggle('is-active', editOpen);
 		editErrorEl.style.display = 'none';
@@ -705,193 +336,6 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			setTimeout(function() { editNameInput.focus(); }, 50);
 		}
 	}
-
-	function showStaticMsg(text, kind) {
-		if (!text) {
-			staticMsgEl.style.display = 'none';
-			return;
-		}
-		staticMsgEl.className = 'mf-dr-static-msg ' + (kind || 'err');
-		setText(staticMsgEl, text);
-		staticMsgEl.style.display = '';
-	}
-
-	function looksLikeIpv4(s) {
-		return typeof s === 'string' && /^(\d{1,3}\.){3}\d{1,3}$/.test(s.trim());
-	}
-
-	function looksLikeMac(s) {
-		return typeof s === 'string' && /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(s.trim());
-	}
-
-	function applyStaticInfo(info) {
-		staticInfo = info;
-		var isDg = info && info.mode === 'device-gateway';
-		var b = (info && info.binding) || {};
-		var c = (currentData && currentData.client) || {};
-
-		staticStatusBadge.className = 'mf-badge-sm ' + (b.bound ? 'ok' : 'muted');
-		setText(staticStatusBadge, b.bound ? '已绑定' : '动态分配');
-
-		if (isDg) {
-			staticExtLink.href = api.deviceGatewayUrl || '/cgi-bin/luci/admin/network/device-gateway';
-			setText(staticExtLink, '指定网关 ›');
-		} else {
-			staticExtLink.href = api.dhcpUrl || '/cgi-bin/luci/admin/network/dhcp';
-			setText(staticExtLink, 'DHCP 设置 ›');
-		}
-
-		var defaultIp = b.ip || (looksLikeIpv4(c.ip) ? c.ip : '');
-		staticIpInput.value = defaultIp;
-		if (info && info.lan_ip) {
-			var prefix = info.lan_ip.split('.').slice(0, 3).join('.');
-			staticIpInput.placeholder = '例如 ' + prefix + '.100';
-		}
-
-		var defaultName = b.name || (c.name && !looksLikeMac(c.name) ? c.name : '') || (c.hostname && !looksLikeMac(c.hostname) ? c.hostname : '');
-		staticNameInput.value = defaultName;
-
-		if (isDg) {
-			staticGwRow.style.display = '';
-			staticDnsRow.style.display = '';
-			var gwOpts = [['inherit', '跟随主路由（不指定）']];
-			(info.presets || []).forEach(function(p) {
-				gwOpts.push([p.id, p.label + ' (' + p.address + ')']);
-			});
-			staticGwSelect.setOptions(gwOpts);
-			var targetGw = b.gateway_mode || 'inherit';
-			staticGwSelect.value = targetGw;
-			if (staticGwSelect.value !== targetGw)
-				staticGwSelect.value = 'inherit';
-
-			var targetDns = b.dns_mode || 'inherit';
-			staticDnsSelect.value = targetDns;
-			if (staticDnsSelect.value !== targetDns)
-				staticDnsSelect.value = 'inherit';
-			staticDnsInput.value = b.dns || '';
-			staticDnsCustomRow.style.display = (staticDnsSelect.value === 'custom') ? '' : 'none';
-		} else {
-			staticGwRow.style.display = 'none';
-			staticDnsRow.style.display = 'none';
-			staticDnsCustomRow.style.display = 'none';
-		}
-
-		unbindStaticBtn.style.display = b.bound ? '' : 'none';
-		if (isDg && info.dg_enabled === false) {
-			showStaticMsg('「指定网关」插件当前处于全局停用状态，保存前请先前往指定网关页面启用。', 'warn');
-		}
-	}
-
-	async function loadStaticIpInfo() {
-		if (!currentData || staticLoading)
-			return;
-		var targetMac = currentData.client.mac;
-		staticLoading = true;
-		staticLoadingEl.style.display = '';
-		staticFormBody.style.display = 'none';
-		staticActions.style.display = 'none';
-		showStaticMsg('');
-		try {
-			var info = await api.staticIpGet(targetMac);
-			if (!staticOpen || !currentData || currentData.client.mac !== targetMac)
-				return;
-			if (!info || !info.ok)
-				throw Error((info && info.error) || '读取静态 IP 配置失败');
-			applyStaticInfo(info);
-			staticLoadingEl.style.display = 'none';
-			staticFormBody.style.display = '';
-			staticActions.style.display = '';
-			setTimeout(function() {
-				if (staticOpen)
-					staticIpPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-			}, 40);
-		} catch (e) {
-			staticLoadingEl.style.display = 'none';
-			staticFormBody.style.display = 'none';
-			staticActions.style.display = 'none';
-			showStaticMsg('读取失败：' + (e.message || e), 'err');
-		} finally {
-			staticLoading = false;
-		}
-	}
-
-	function toggleStaticPanel(show) {
-		staticOpen = !!show;
-		if (!staticOpen && helpers && helpers.closeSelects)
-			helpers.closeSelects();
-		if (staticOpen && editOpen)
-			toggleEdit(false);
-		staticIpPanel.style.display = staticOpen ? '' : 'none';
-		staticIpBtn.classList.toggle('is-active', staticOpen);
-		showStaticMsg('');
-		if (staticOpen)
-			loadStaticIpInfo();
-	}
-
-	async function saveStaticIp(action) {
-		if (!currentData || staticSaving)
-			return;
-		var isDelete = action === 'delete';
-		var ipVal = staticIpInput.value.trim();
-		if (!isDelete && !looksLikeIpv4(ipVal)) {
-			showStaticMsg('请输入有效的 IPv4 地址，例如 192.168.1.100', 'err');
-			staticIpInput.focus();
-			return;
-		}
-		var isDg = staticInfo && staticInfo.mode === 'device-gateway';
-		var dnsMode = isDg ? staticDnsSelect.value : 'inherit';
-		var dnsVal = (isDg && dnsMode === 'custom') ? staticDnsInput.value.trim() : '';
-		if (!isDelete && isDg && dnsMode === 'custom' && !dnsVal) {
-			showStaticMsg('自定义 DNS 不能为空，请填写至少一个 IPv4 地址', 'err');
-			staticDnsInput.focus();
-			return;
-		}
-
-		staticSaving = true;
-		saveStaticBtn.disabled = true;
-		unbindStaticBtn.disabled = true;
-		closeStaticBtn.disabled = true;
-		saveStaticBtn.textContent = isDelete ? '保存并生效' : '应用中…';
-		unbindStaticBtn.textContent = isDelete ? '解绑中…' : '取消静态绑定';
-		showStaticMsg('');
-		try {
-			var res = await api.staticIpSave({
-				mac: currentData.client.mac,
-				action: isDelete ? 'delete' : 'save',
-				ip: ipVal,
-				name: staticNameInput.value.trim(),
-				gateway_mode: isDg ? staticGwSelect.value : 'inherit',
-				dns_mode: dnsMode,
-				dns: dnsVal
-			});
-			if (!res || !res.ok)
-				throw Error((res && res.error) || '保存失败');
-			var fresh = await api.staticIpGet(currentData.client.mac);
-			if (fresh && fresh.ok)
-				applyStaticInfo(fresh);
-			showStaticMsg(res.message || (isDelete ? '已取消静态绑定' : '静态 IP 配置已生效'), 'ok');
-			if (callbacks && callbacks.onSaved)
-				callbacks.onSaved();
-		} catch (e) {
-			showStaticMsg((isDelete ? '解绑失败：' : '保存失败：') + (e.message || e), 'err');
-		} finally {
-			staticSaving = false;
-			saveStaticBtn.disabled = false;
-			unbindStaticBtn.disabled = false;
-			closeStaticBtn.disabled = false;
-			saveStaticBtn.textContent = '保存并生效';
-			unbindStaticBtn.textContent = '取消静态绑定';
-		}
-	}
-
-	[staticIpInput, staticNameInput, staticDnsInput].forEach(function(inp) {
-		inp.addEventListener('keydown', function(ev) {
-			if (ev.key === 'Enter') {
-				ev.preventDefault();
-				saveStaticIp('save');
-			}
-		});
-	});
 
 	async function saveDeviceCustomization() {
 		if (!currentData || saving)
@@ -949,6 +393,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		setText(drUpVal, core.rate(item.tx));
 
 		if (chartMode === 'daily') {
+			lastRealtimeSig = null;
 			drRateBar.style.display = 'none';
 			var dates = item.dailyDates || [];
 			var series = item.dailySeries || [];
@@ -971,7 +416,11 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		} else {
 			lastDailySig = null;
 			drRateBar.style.display = '';
-			drChartWrap.replaceChildren(createMiniAreaChart(item.history));
+			var realtimeSig = item.client.mac + '|' + JSON.stringify(item.history || []);
+			if (lastRealtimeSig !== realtimeSig) {
+				drChartWrap.replaceChildren(createMiniAreaChart(item.history));
+				lastRealtimeSig = realtimeSig;
+			}
 			var pLabel = item.periodLabel || '本月';
 			setText(drTotLabel1, pLabel + '下载');
 			setText(drTotLabel2, pLabel + '上传');
@@ -1107,10 +556,10 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 
 	function open(item) {
 		currentMac = item.client.mac;
+		lastRealtimeSig = null;
 		lastDailySig = null;
-		staticInfo = null;
+		staticPanel.reset();
 		toggleEdit(false);
-		toggleStaticPanel(false);
 		render(item);
 		if (!isOpen) {
 			isOpen = true;
@@ -1142,9 +591,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		if (helpers && helpers.unlockScroll)
 			helpers.unlockScroll();
 		currentMac = null;
-		staticInfo = null;
+		staticPanel.reset();
 		toggleEdit(false);
-		toggleStaticPanel(false);
 		backdrop.classList.remove('is-open');
 		setTimeout(function() {
 			if (!isOpen)

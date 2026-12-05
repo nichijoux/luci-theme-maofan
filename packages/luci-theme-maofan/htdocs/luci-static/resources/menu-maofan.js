@@ -1,6 +1,5 @@
 'use strict';
 'require baseclass';
-'require rpc';
 'require ui';
 
 /* Self-contained LuCI menu renderer & upload modal enhancer for MaoFan theme */
@@ -146,8 +145,6 @@ return baseclass.extend({
 
 		if (!level && ul.children.length > 0) {
 			if (this.buildDomSignature(ul) === this.buildTreeSignature(tree, url)) {
-				ul.setAttribute('data-mf-synced', '1');
-				ul.style.display = '';
 				return ul;
 			}
 		}
@@ -168,9 +165,11 @@ return baseclass.extend({
 		}, this));
 
 		if (!level) {
-			ul.setAttribute('data-mf-rebuilt', '1');
+			var header = document.querySelector('body > header');
+			var scrollTop = header ? header.scrollTop : 0;
 			ul.textContent = '';
 			ul.appendChild(target);
+			document.dispatchEvent(new CustomEvent('mf:menu-rebuilt', { detail: { menu: ul, scrollTop: scrollTop } }));
 		}
 
 		ul.style.display = '';

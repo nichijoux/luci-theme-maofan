@@ -157,20 +157,34 @@ function createCrontabEngine() {
 		if (!parsed)
 			return [];
 		var limit = count || 3;
-		var cur = new Date((baseDate ? baseDate.getTime() : Date.now()));
+		var base = new Date(baseDate ? baseDate.getTime() : Date.now());
+		var cutoff = new Date(base.getTime());
+		cutoff.setFullYear(cutoff.getFullYear() + 1);
+		var cur = new Date(base.getTime());
 		cur.setSeconds(0, 0);
 		cur.setMinutes(cur.getMinutes() + 1);
 
 		var results = [];
-		var maxSteps = 527040;
-		var steps = 0;
-		while (results.length < limit && steps < maxSteps) {
-			steps++;
+		var firstDom = Math.min.apply(null, Object.keys(parsed.dom));
+		var checkedMonth = -1;
+		while (results.length < limit && cur <= cutoff) {
 			var mon = cur.getMonth() + 1;
 			if (!parsed.month[mon]) {
 				cur.setMonth(cur.getMonth() + 1, 1);
 				cur.setHours(0, 0, 0, 0);
 				continue;
+			}
+			// With a restricted weekday, DOM and DOW are ORed: even an
+			// impossible date such as February 31 can still match Mondays.
+			var monthKey = cur.getFullYear() * 12 + mon;
+			if (parsed.dowAny && !parsed.domAny && checkedMonth !== monthKey) {
+				checkedMonth = monthKey;
+				var lastDay = new Date(cur.getFullYear(), mon, 0).getDate();
+				if (firstDom > lastDay) {
+					cur.setMonth(cur.getMonth() + 1, 1);
+					cur.setHours(0, 0, 0, 0);
+					continue;
+				}
 			}
 			var d = cur.getDate();
 			var w = cur.getDay();
@@ -308,7 +322,7 @@ function createCrontabEngine() {
 		if (/^\d+$/.test(min) && /^\d+$/.test(hour) && /^\d+$/.test(dom) && month === '*' && dow === '*')
 			return { mode: 'monthly', dom: parseInt(dom, 10), hour: parseInt(hour, 10), minute: parseInt(min, 10) };
 
-		return { mode: 'custom', custom: fields.slice() };
+		return { mode: 'custom' };
 	}
 
 	return {

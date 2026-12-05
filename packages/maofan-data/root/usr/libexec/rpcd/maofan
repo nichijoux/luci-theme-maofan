@@ -1,4 +1,16 @@
 #!/bin/sh
+acquire_nat_lock() {
+ lock=/tmp/maofan-nat.lock
+ mkdir "$lock" 2>/dev/null && return 0
+ owner=$(read -r pid < "$lock/pid" && printf '%s' "$pid")
+ case "$owner" in ''|*[!0-9]*) return 1 ;; esac
+ [ ! -d "/proc/$owner" ] || return 1
+ mkdir "$lock/reap" 2>/dev/null || return 1
+ current=$(read -r pid < "$lock/pid" && printf '%s' "$pid")
+ if [ "$current" != "$owner" ] || [ -d "/proc/$owner" ]; then rmdir "$lock/reap"; return 1; fi
+ rm -f "$lock/pid"
+ rmdir "$lock/reap" && rmdir "$lock" && mkdir "$lock" 2>/dev/null
+}
 case "$1" in
  list) echo '{"snapshot":{"history":true},"connections":{"ip":"","proto":"","state":"","q":"","limit":200},"device_save":{"mac":"","name":"","icon":""},"static_ip_get":{"mac":""},"static_ip_save":{"mac":"","action":"","ip":"","name":"","gateway_mode":"","dns_mode":"","dns":""},"settings_save":{"wan":"","nav_layout":"","temp_layout":"","brand_title":"","wallpaper_mode":"","update_check":true},"network_get":{"key":""},"network_save":{"key":"","value":"","previous":""},"nat_start":{}}' ;;
  call)
@@ -12,8 +24,9 @@ case "$1" in
    network_get) exec /usr/bin/lua /usr/share/maofan/network_features.lua get ;;
    network_save) exec /usr/bin/lua /usr/share/maofan/network_features.lua save ;;
    nat_start)
-    if mkdir /tmp/maofan-nat.lock 2>/dev/null; then
-      ( trap 'rmdir /tmp/maofan-nat.lock 2>/dev/null' EXIT; /usr/libexec/maofan-run nat > /tmp/maofan-nat.log 2>&1 ) </dev/null >/dev/null 2>&1 &
+    if acquire_nat_lock; then
+      ( trap 'rm -f /tmp/maofan-nat.lock/pid; rmdir /tmp/maofan-nat.lock 2>/dev/null' EXIT; /usr/libexec/maofan-run nat > /tmp/maofan-nat.log 2>&1 ) </dev/null >/dev/null 2>&1 &
+      printf '%s\n' "$!" > /tmp/maofan-nat.lock/pid
       echo '{"started":true}'
     else echo '{"started":false,"reason":"检测正在进行"}'; fi ;;
   esac ;;

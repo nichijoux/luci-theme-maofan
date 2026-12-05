@@ -54,10 +54,29 @@ function createSparkline(values, colorVar) {
 }
 
 function createTrafficChart(container) {
-	var state = { mode: 'line', samples: [], seconds: 300, start: 0, end: 0, max: 10, hoverX: null, barSig: null };
+	var state = { mode: 'line', samples: [], seconds: 300, start: 0, max: 10, hoverX: null, barSig: null, lineSig: null };
+	var hoverFrame = null;
+	var lineAxisSig = null;
+	var clockLabels = [];
+	var destroyed = false;
 	var svg = svgNode('svg', { viewBox: '0 0 720 218', role: 'img', class: 'mf-chart-svg' });
 	var tooltip = el('div', 'mf-chart-tip');
 	tooltip.style.display = 'none';
+	var tipTime = el('div', 'mf-tip-time');
+	var tipDown = el('strong');
+	var tipUp = el('strong');
+	var tipTotal = el('strong');
+	var tipTotalRow = add(el('div', 'mf-tip-row mf-tip-total'), [el('span', '', '全家合计'), tipTotal]);
+	add(tooltip, [tipTime,
+		add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), tipDown]),
+		add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), tipUp]), tipTotalRow]);
+	function setTooltip(title, rx, tx, total) {
+		dom.setText(tipTime, title);
+		dom.setText(tipDown, rx);
+		dom.setText(tipUp, tx);
+		tipTotalRow.style.display = total == null ? 'none' : '';
+		if (total != null) dom.setText(tipTotal, total);
+	}
 	add(container, [svg, tooltip]);
 
 	var X0 = 58, X1 = 706, W = X1 - X0, Y0 = 18, Y1 = 178, H = Y1 - Y0;
@@ -115,17 +134,17 @@ function createTrafficChart(container) {
 			return;
 		}
 		var targetTime = state.start + ((svgX - X0) / W) * state.seconds;
-		var best = null;
-		var bestDist = Infinity;
-		state.samples.forEach(function(s) {
-			if (s.time < state.start || s.rx == null)
-				return;
-			var dist = Math.abs(s.time - targetTime);
-			if (dist < bestDist) {
-				bestDist = dist;
-				best = s;
-			}
-		});
+		// Samples are sorted once per data update; locate the two surrounding times.
+		var lo = 0, hi = state.samples.length;
+		while (lo < hi) {
+			var mid = (lo + hi) >>> 1;
+			if (state.samples[mid].time < targetTime) lo = mid + 1;
+			else hi = mid;
+		}
+		var before = state.samples[lo - 1];
+		var after = state.samples[lo];
+		var best = !before ? after : (!after || targetTime - before.time <= after.time - targetTime ? before : after);
+		var bestDist = best ? Math.abs(best.time - targetTime) : Infinity;
 		if (!best || bestDist > Math.max(15, state.seconds / 25)) {
 			hideHover();
 			return;
@@ -142,11 +161,7 @@ function createTrafficChart(container) {
 		dotUp.setAttribute('cy', yUp.toFixed(1));
 		hoverLayer.style.display = '';
 
-		tooltip.replaceChildren(
-			el('div', 'mf-tip-time', formatClock(best.time, true)),
-			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), el('strong', '', core.rate(best.rx))]),
-			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), el('strong', '', core.rate(best.tx))])
-		);
+		setTooltip(formatClock(best.time, true), core.rate(best.rx), core.rate(best.tx));
 		tooltip.style.display = '';
 		var leftPct = (px / 720) * 100;
 		tooltip.style.left = leftPct > 72 ? '' : (leftPct + '%');
@@ -156,6 +171,8 @@ function createTrafficChart(container) {
 
 	function hideHover() {
 		state.hoverX = null;
+		if (hoverFrame != null) cancelAnimationFrame(hoverFrame);
+		hoverFrame = null;
 		hoverLayer.style.display = 'none';
 		tooltip.style.display = 'none';
 	}
@@ -164,7 +181,12 @@ function createTrafficChart(container) {
 		if (state.mode !== 'line')
 			return;
 		state.hoverX = e.clientX;
-		updateHover(e.clientX);
+		if (hoverFrame == null) {
+			hoverFrame = requestAnimationFrame(function() {
+				hoverFrame = null;
+				if (!destroyed && state.hoverX != null) updateHover(state.hoverX);
+			});
+		}
 	});
 	svg.addEventListener('mouseleave', hideHover);
 
@@ -192,6 +214,7 @@ function createTrafficChart(container) {
 	}
 
 	function updateBars(mode, stats) {
+		if (destroyed) return;
 		var rows = [];
 		var labels = [];
 		var tipTitles = [];
@@ -224,6 +247,8 @@ function createTrafficChart(container) {
 		if (state.mode === mode && state.barSig === sig)
 			return;
 		state.mode = mode;
+		lineAxisSig = null;
+		clockLabels = [];
 		state.barSig = sig;
 		hideHover();
 
@@ -271,12 +296,7 @@ function createTrafficChart(container) {
 		function showSlot(idx, cx, rx, tx) {
 			hoverBg.setAttribute('x', (X0 + slotW * idx + 2).toFixed(1));
 			hoverBg.style.display = '';
-			tooltip.replaceChildren(
-				el('div', 'mf-tip-time', tipTitles[idx]),
-				add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), el('strong', '', core.bytes(rx))]),
-				add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), el('strong', '', core.bytes(tx))]),
-				add(el('div', 'mf-tip-row mf-tip-total'), [el('span', '', '全家合计'), el('strong', '', core.bytes(rx + tx))])
-			);
+			setTooltip(tipTitles[idx], core.bytes(rx), core.bytes(tx), core.bytes(rx + tx));
 			tooltip.style.display = '';
 			var leftPct = (cx / 720) * 100;
 			tooltip.style.left = leftPct > 68 ? '' : (leftPct + '%');
@@ -349,6 +369,10 @@ function createTrafficChart(container) {
 	}
 
 	function update(samples, seconds) {
+		if (destroyed) return;
+		var sig = seconds + '|' + JSON.stringify(samples.map(function(s) { return [s.time, s.rx, s.tx]; }));
+		if (state.mode === 'line' && state.lineSig === sig) return;
+		state.lineSig = sig;
 		state.mode = 'line';
 		state.barSig = null;
 		svg.onmouseleave = null;
@@ -356,13 +380,15 @@ function createTrafficChart(container) {
 		state.seconds = seconds;
 		svg.setAttribute('aria-label', '最近 ' + (seconds / 60) + ' 分钟上下行流量曲线');
 
-		gridLayer.replaceChildren();
 		areaLayer.replaceChildren();
 		lineLayer.replaceChildren();
-		axisLayer.replaceChildren();
 
 		var valid = samples.filter(function(s) { return s.rx != null; });
 		if (!valid.length) {
+			gridLayer.replaceChildren();
+			axisLayer.replaceChildren();
+			lineAxisSig = null;
+			clockLabels = [];
 			var emptyText = svgNode('text', { x: 360, y: 108, 'font-size': 13, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
 			emptyText.textContent = '正在采集真实流量…';
 			axisLayer.appendChild(emptyText);
@@ -386,33 +412,40 @@ function createTrafficChart(container) {
 			: Math.ceil(peakMbps / 100) * 100;
 
 		state.start = start;
-		state.end = end;
+		state.samples = inWindow.slice().sort(function(a, b) { return a.time - b.time; });
 		state.max = max;
 		setAxisLeft(max >= 1000 ? 62 : (max >= 100 ? 65 : 58));
 
-		// Horizontal dashed grid + Y labels
-		for (var i = 0; i < 5; i++) {
-			var y = Y0 + (i / 4) * H;
-			gridLayer.appendChild(svgNode('line', {
-				x1: X0,
-				x2: X1,
-				y1: y.toFixed(1),
-				y2: y.toFixed(1),
-				stroke: 'var(--mf-border)',
-				'stroke-dasharray': i === 4 ? '' : '3,3',
-				'stroke-width': 1
-			}));
-			var labelVal = max * (1 - i / 4);
-			var labelText;
-			if (labelVal >= 1000) {
-				var gbps = labelVal / 1000;
-				labelText = (gbps >= 10 ? Math.round(gbps) : gbps.toFixed(1).replace(/\.0$/, '')) + ' Gbps';
-			} else {
-				labelText = (max <= 2 ? labelVal.toFixed(1) : Math.round(labelVal)) + ' Mbps';
+		// Rebuild the static grid and Y labels only when the scale changes.
+		var axisSig = max + '|' + X0;
+		if (lineAxisSig !== axisSig) {
+			lineAxisSig = axisSig;
+			gridLayer.replaceChildren();
+			axisLayer.replaceChildren();
+			clockLabels = [];
+			for (var i = 0; i < 5; i++) {
+				var y = Y0 + (i / 4) * H;
+				gridLayer.appendChild(svgNode('line', {
+					x1: X0,
+					x2: X1,
+					y1: y.toFixed(1),
+					y2: y.toFixed(1),
+					stroke: 'var(--mf-border)',
+					'stroke-dasharray': i === 4 ? '' : '3,3',
+					'stroke-width': 1
+				}));
+				var labelVal = max * (1 - i / 4);
+				var labelText;
+				if (labelVal >= 1000) {
+					var gbps = labelVal / 1000;
+					labelText = (gbps >= 10 ? Math.round(gbps) : gbps.toFixed(1).replace(/\.0$/, '')) + ' Gbps';
+				} else {
+					labelText = (max <= 2 ? labelVal.toFixed(1) : Math.round(labelVal)) + ' Mbps';
+				}
+				var t = svgNode('text', { x: X0 - 8, y: (y + 4).toFixed(1), 'font-size': 11, 'text-anchor': 'end', fill: 'var(--mf-muted)' });
+				t.textContent = labelText;
+				axisLayer.appendChild(t);
 			}
-			var t = svgNode('text', { x: X0 - 8, y: (y + 4).toFixed(1), 'font-size': 11, 'text-anchor': 'end', fill: 'var(--mf-muted)' });
-			t.textContent = labelText;
-			axisLayer.appendChild(t);
 		}
 
 		// Split into continuous segments and render area + stroke
@@ -472,22 +505,30 @@ function createTrafficChart(container) {
 			var txPos = X0 + (k / ticks) * W;
 			var ts = Math.round(start + (k / ticks) * seconds);
 			var anchor = k === 0 ? 'start' : (k === ticks ? 'end' : 'middle');
-			var xLabel = svgNode('text', {
-				x: txPos.toFixed(1),
-				y: 204,
-				'font-size': 11,
-				'text-anchor': anchor,
-				fill: 'var(--mf-muted)'
-			});
-			xLabel.textContent = formatClock(ts, false);
-			axisLayer.appendChild(xLabel);
+			var xLabel = clockLabels[k];
+			if (!xLabel) {
+				xLabel = svgNode('text', {
+					x: txPos.toFixed(1), y: 204, 'font-size': 11,
+					'text-anchor': anchor, fill: 'var(--mf-muted)'
+				});
+				clockLabels[k] = xLabel;
+				axisLayer.appendChild(xLabel);
+			}
+			dom.setText(xLabel, formatClock(ts, false));
 		}
 
 		if (state.hoverX != null)
 			updateHover(state.hoverX);
 	}
 
-	return { update: update, updateBars: updateBars };
+	return {
+		update: update, updateBars: updateBars,
+		destroy: function() {
+			destroyed = true;
+			hideHover();
+			state.samples = [];
+		}
+	};
 }
 
 return baseclass.extend({

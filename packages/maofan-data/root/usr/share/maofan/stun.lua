@@ -12,7 +12,12 @@ local bit = nixio and nixio.bit or nil
 local c = common.uci_cursor()
 local host = (c and common.trim(tostring(c:get("maofan", "main", "stun_host") or ""))) or ""
 if #host == 0 then host = "stun6.gou.fan" end
-local port = (c and tonumber(c:get("maofan", "main", "stun_port"))) or 3478
+local raw_port = c and c:get("maofan", "main", "stun_port") or "3478"
+local port = tonumber(raw_port)
+if not tostring(raw_port):match("^%d+$") or not port or port < 1 or port > 65535 or port ~= math.floor(port) then
+	io.write(common.json_encode({ ok = false, error = "STUN 端口必须为 1–65535 的整数" }), "\n")
+	os.exit(1)
+end
 local bus = common.ubus_connect()
 
 local function ubus_call(obj, method, args)
@@ -300,21 +305,24 @@ local function parse_stun_pkt(data, id)
 	if #data < 20 or n16(data, 1) ~= 0x0101 or data:sub(5, 8) ~= MAGIC or data:sub(9, 20) ~= id then
 		return nil
 	end
-	local end_pos = 20 + n16(data, 3)
-	if end_pos > #data then return nil end
+	local msg_len = n16(data, 3)
+	local end_pos = 20 + msg_len
+	if msg_len % 4 ~= 0 or end_pos ~= #data then return nil end
 	local out = {}
 	local i = 21
 	while i + 3 <= end_pos do
 		local t = n16(data, i)
 		local n = n16(data, i + 2)
 		i = i + 4
-		if i + n - 1 > end_pos then return nil end
+		local padded = n + ((4 - (n % 4)) % 4)
+		if i + padded - 1 > end_pos then return nil end
 		local a = parse_stun_addr(data:sub(i, i + n - 1), t == 0x20)
 		if t == 0x20 then out.mapped = a
 		elseif t == 1 and not out.mapped then out.mapped = a
 		elseif t == 0x802c or t == 5 then out.other = a end
-		i = i + n + ((4 - (n % 4)) % 4)
+		i = i + padded
 	end
+	if i ~= end_pos + 1 then return nil end
 	return out.mapped and out or nil
 end
 
@@ -560,7 +568,6 @@ if main_entry.public_ip then result.public_ip = main_entry.public_ip end
 if main_entry.public_port ~= nil then result.public_port = main_entry.public_port end
 if main_entry.method then result.method = main_entry.method end
 if main_entry.error then result.error = main_entry.error end
-if main_entry.socket_error then result.socket_error = main_entry.socket_error end
 
 local encoded = common.json_encode(result)
 if not all_preserved then

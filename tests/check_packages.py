@@ -2,6 +2,18 @@ from pathlib import Path
 import hashlib
 import tarfile
 import json
+import re
+
+
+def makefile_version(package):
+	text = (root / 'packages' / package / 'Makefile').read_text(encoding='utf-8')
+	values = []
+	for key, pattern in [('PKG_VERSION', r'[0-9]+\.[0-9]+\.[0-9]+'), ('PKG_RELEASE', r'[0-9]+')]:
+		matches = re.findall(r'^' + key + r'\s*:?=\s*([^\s#]+)\s*(?:#.*)?$', text, re.M)
+		assert len(matches) == 1 and re.fullmatch(pattern, matches[0]), (package, key)
+		values.append(matches[0])
+	return f'{values[0]}-r{values[1]}'
+
 
 root = Path(__file__).resolve().parents[1]
 ipks = sorted((root / 'dist').glob('*.ipk'))
@@ -9,7 +21,20 @@ assert len(ipks) == 3, f'Expected 3 ipk packages, got {[p.name for p in ipks]}'
 checksums = ''.join(f'{hashlib.sha256(pkg.read_bytes()).hexdigest()}  {pkg.name}\n' for pkg in ipks)
 assert (root / 'dist' / 'SHA256SUMS').read_bytes() == checksums.encode('ascii'), 'Invalid SHA256SUMS'
 
+versions = {name: makefile_version(name) for name in ('luci-theme-maofan', 'luci-app-maofan', 'maofan-data')}
+assert len(set(versions.values())) == 1, f'Makefile versions differ: {versions}'
+data_makefile = (root / 'packages/maofan-data/Makefile').read_text(encoding='utf-8')
+prerm = data_makefile.split('define Package/maofan-data/prerm\n', 1)[1].split('endef', 1)[0]
+for command in ('/etc/init.d/maofan-collector disable', 'rm -f /tmp/maofan-history.json'):
+	assert any('[ "$$1" = upgrade ] || ' + command in line for line in prerm.splitlines()), command
+
 found_members = {}
+page_bundles = {
+	'crontab': ['crontab-parser.js', 'crontab-ui.js'],
+	'firewall-status': ['firewall-status.js'],
+	'routes-processes': ['routes-processes.js'],
+	'package-upload': ['package-upload.js'],
+}
 bundles = {
 	'www/luci-static/maofan/cascade.css': ('luci-theme-maofan', 'cascade'),
 	'www/luci-static/maofan/theme.js': ('luci-theme-maofan', 'theme'),
@@ -17,7 +42,17 @@ bundles = {
 }
 
 for pkg in ipks:
+	package, version, architecture = pkg.name.removesuffix('.ipk').split('_')
+	assert package in versions and version == versions[package] and architecture == 'all', pkg.name
 	with tarfile.open(pkg) as t:
+		with tarfile.open(fileobj=t.extractfile('./control.tar.gz')) as c:
+			control = c.extractfile('./control').read().decode('utf-8')
+			assert f'Package: {package}\n' in control, pkg.name
+			assert f'Version: {versions[package]}\n' in control, pkg.name
+			if package == 'maofan-data':
+				prerm = c.extractfile('./prerm').read()
+				assert b'[ "$1" = upgrade ] || /etc/init.d/maofan-collector disable' in prerm
+				assert b'[ "$1" = upgrade ] || rm -f /tmp/maofan-history.json' in prerm
 		with tarfile.open(fileobj=t.extractfile('./data.tar.gz')) as d:
 			members = {}
 			for m in d.getmembers():
@@ -42,6 +77,12 @@ for pkg in ipks:
 					if name.endswith('.js'):
 						expected = b'(function() {\n"use strict";\n' + expected + b'mountTheme();\n})();\n'
 					assert content == expected, name
+				if name.startswith('www/luci-static/maofan/pages/') and name.endswith('.js'):
+					page = Path(name).stem
+					assert page in page_bundles, name
+					base = root / 'packages/luci-theme-maofan/src/theme-pages'
+					expected = b''.join((base / part).read_bytes().replace(b'\r\n', b'\n') for part in page_bundles[page])
+					assert content == b'(function() {\n"use strict";\n' + expected + b'})();\n', name
 				if name.endswith('.json'):
 					json.loads(content)
 				if name == 'usr/share/maofan/theme-version':
@@ -58,7 +99,10 @@ for pkg in ipks:
 	print('OK', pkg.name)
 
 theme_pkg = next(k for k in found_members if k.startswith('luci-theme-maofan_'))
+assert 'www/luci-static/maofan/logo.svg' not in found_members[theme_pkg], 'Obsolete logo.svg is packaged'
 for req in [
+	*(f'www/luci-static/maofan/pages/{page}.js' for page in page_bundles),
+	'www/luci-static/maofan/login.js',
 	'usr/lib/lua/luci/view/themes/maofan/header.htm',
 	'usr/lib/lua/luci/view/themes/maofan/footer.htm',
 	'usr/lib/lua/luci/view/themes/maofan/sysauth.htm',
@@ -76,6 +120,9 @@ for req in [
 
 app_pkg = next(k for k in found_members if k.startswith('luci-app-maofan_'))
 for req in [
+	*(f'www/luci-static/resources/maofan/{module}.js' for module in (
+		'dashboard_layout', 'dashboard_controls', 'dashboard_devices', 'dashboard_panels',
+		'drawer_charts', 'drawer_static_ip', 'format')),
 	'usr/share/rpcd/acl.d/luci-app-maofan.json',
 	'www/luci-static/resources/maofan/dashboard.css',
 	'www/luci-static/resources/maofan/network_features.js',
@@ -88,6 +135,7 @@ for req in [
 
 data_pkg = next(k for k in found_members if k.startswith('maofan-data_'))
 for req in [
+	'usr/share/maofan/clients.lua',
 	'usr/share/maofan/common.lua',
 	'usr/share/maofan/wan.lua',
 	'usr/share/maofan/conntrack_accounting.lua',

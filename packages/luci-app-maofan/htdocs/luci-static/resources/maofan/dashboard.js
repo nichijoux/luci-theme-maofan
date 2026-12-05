@@ -4,180 +4,28 @@
 'require maofan.connections as connections';
 'require maofan.drawer as drawer';
 'require maofan.icons as icons';
-'require maofan.charts as charts';
 'require maofan.dom as dom';
-'require maofan.router_status as routerStatus';
+'require maofan.format as format';
+'require maofan.dashboard_controls as controls';
+'require maofan.dashboard_devices as devices';
+'require maofan.dashboard_panels as panels';
+'require maofan.dashboard_layout as layout';
 'require maofan.release_updates as releaseUpdates';
 'require maofan.settings_dialog as settingsDialog';
 
 var el = dom.el;
 var add = dom.add;
 var setText = dom.setText;
-var svgNode = dom.svgNode;
 var icon = icons.icon;
+var formatUptime = format.formatUptime;
+var formatWanProto = format.formatWanProto;
+var guessDeviceIcon = format.guessDeviceIcon;
+var copyText = dom.copyText;
 
-var VERSION = '1.3.4-r11';
-var DEFAULT_VISIBLE_DEVICES = 6;
-
-function button(text, fn, cls, iconName) {
-	var b = el('button', cls || 'mf-btn');
-	b.type = 'button';
-	if (iconName)
-		b.appendChild(icon(iconName, 'mf-btn-ico'));
-	b.appendChild(el('span', '', text));
-	b.onclick = fn;
-	return b;
-}
-
-function cardHeader(iconName, title, iconCls, extra) {
-	var left = add(el('div', 'mf-card-title-left'), [
-		iconName ? icon(iconName, 'mf-card-ico ' + (iconCls || '')) : null,
-		el('h3', '', title)
-	]);
-	var head = add(el('div', 'mf-card-head'), [left]);
-	if (extra)
-		head.appendChild(extra);
-	return head;
-}
-
-function formatUptime(v) {
-	if (v == null)
-		return '—';
-	var d = Math.floor(v / 86400);
-	var h = Math.floor((v % 86400) / 3600);
-	var m = Math.floor((v % 3600) / 60);
-	if (d > 0)
-		return d + ' 天 ' + h + ' 小时';
-	return h + ' 小时 ' + m + ' 分钟';
-}
-
-function formatLastSeen(ts, nowSec) {
-	if (!ts || !Number.isFinite(ts))
-		return '近期曾在线';
-	var diff = Math.max(0, (nowSec || Math.floor(Date.now() / 1000)) - ts);
-	var d = new Date(ts * 1000);
-	var hh = String(d.getHours()).padStart(2, '0');
-	var mm = String(d.getMinutes()).padStart(2, '0');
-	if (diff < 120)
-		return '刚刚离线';
-	if (diff < 3600)
-		return Math.floor(diff / 60) + ' 分钟前 · ' + hh + ':' + mm;
-	if (diff < 86400)
-		return Math.floor(diff / 3600) + ' 小时前 · ' + hh + ':' + mm;
-	var days = Math.floor(diff / 86400);
-	if (days === 1)
-		return '昨天 ' + hh + ':' + mm;
-	return days + ' 天前 · ' + (d.getMonth() + 1) + '-' + d.getDate();
-}
-
-function guessDeviceIcon(name) {
-	var s = String(name || '').toLowerCase();
-	if (/tv|appletv|mitv|sony|lg|bravia|roku|firetv|chromecast/.test(s))
-		return 'tv';
-	if (/ps5|ps4|playstation|xbox|switch|nintendo|steamdeck/.test(s))
-		return 'game';
-	if (/ipad|tablet|pad/.test(s))
-		return 'tablet';
-	if (/iphone|xiaomi|redmi|huawei|honor|oppo|vivo|oneplus|pixel|galaxy|phone|android/.test(s))
-		return 'phone';
-	if (/nas|synology|qnap|fnos|truenas|unraid|ds\d+/.test(s))
-		return 'nas';
-	if (/soundbox|homepod|echo|speaker|xiaoai|mi?ai/.test(s))
-		return 'speaker';
-	if (/lumi|aqara|mijia|yeelight|camera|plug|sensor|esp|tuya|iot|smart/.test(s))
-		return 'iot';
-	if (/mac|imac|macbook|pc|desktop|laptop|win|thinkpad|ubuntu|linux|book/.test(s))
-		return 'laptop';
-	return 'devices';
-}
-
-function formatCores(n) {
-	if (!n)
-		return '';
-	var zh = { 1: '单核', 2: '双核', 4: '四核', 6: '六核', 8: '八核', 12: '十二核', 16: '十六核' };
-	return zh[n] || (n + ' 核');
-}
-
-function formatWanProto(proto) {
-	var p = String(proto || '').toLowerCase();
-	if (p === 'pppoe')
-		return 'PPPoE 拨号';
-	if (p === 'dhcp')
-		return 'DHCP 动态';
-	if (p === 'static')
-		return '静态 IP';
-	if (p === 'dhcpv6')
-		return 'DHCPv6';
-	return p ? p.toUpperCase() : '未知协议';
-}
-
-function formatHtmode(mode) {
-	var s = String(mode || '').trim().toUpperCase();
-	if (!s)
-		return '';
-	if (s === 'NOHT')
-		return '基础模式 · 20 MHz';
-	var m = s.match(/^(EHT|HE|VHT|HT)(\d+)/);
-	if (m) {
-		var genMap = { EHT: 'Wi-Fi 7', HE: 'Wi-Fi 6', VHT: 'Wi-Fi 5', HT: 'Wi-Fi 4' };
-		return genMap[m[1]] + ' · ' + m[2] + ' MHz';
-	}
-	return mode;
-}
-
-function formatPortSpeed(speed, up) {
-	if (!up)
-		return '未连接';
-	if (speed == null || speed <= 0)
-		return '已连接';
-	if (speed >= 10000)
-		return (speed / 1000).toFixed(0) + 'G';
-	if (speed >= 1000)
-		return (speed % 1000 === 0 ? (speed / 1000).toFixed(0) : (speed / 1000).toFixed(1)) + 'G';
-	return speed + 'M';
-}
-
-function createPortSvg(media) {
-	var svg = svgNode('svg', { viewBox: '0 0 28 24', 'aria-hidden': 'true', class: 'mf-port-svg' });
-	if (media === 'usb') {
-		svg.appendChild(svgNode('line', { x1: 14, y1: 19.5, x2: 14, y2: 5.5, stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }));
-		svg.appendChild(svgNode('path', { d: 'M11.5 7.5L14 4.5l2.5 3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-		svg.appendChild(svgNode('path', { d: 'M14 15.5l-5-3.2V9.8', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-		svg.appendChild(svgNode('circle', { cx: 9, cy: 9, r: 1.6, fill: 'currentColor' }));
-		svg.appendChild(svgNode('path', { d: 'M14 13.5l5-2.6V9.2', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-		svg.appendChild(svgNode('rect', { x: 17.5, y: 7.4, width: 3, height: 3, rx: 0.6, fill: 'currentColor' }));
-		svg.appendChild(svgNode('circle', { cx: 14, cy: 19.5, r: 2, fill: 'currentColor' }));
-	} else if (media === 'sfp') {
-		svg.appendChild(svgNode('rect', { x: 2, y: 4, width: 24, height: 16, rx: 2.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }));
-		svg.appendChild(svgNode('rect', { x: 6, y: 8, width: 6, height: 8, rx: 1, fill: 'currentColor', opacity: '0.85' }));
-		svg.appendChild(svgNode('rect', { x: 16, y: 8, width: 6, height: 8, rx: 1, fill: 'currentColor', opacity: '0.85' }));
-		svg.appendChild(svgNode('line', { x1: 14, y1: 5, x2: 14, y2: 19, stroke: 'currentColor', 'stroke-width': 1.3, opacity: '0.5' }));
-	} else {
-		svg.appendChild(svgNode('path', {
-			d: 'M4 5.5C4 4.4 4.9 3.5 6 3.5h16c1.1 0 2 .9 2 2v10c0 1.1-.9 2-2 2h-3.5l-1.5 2.5h-6L9.5 17.5H6c-1.1 0-2-.9-2-2v-10z',
-			fill: 'none',
-			stroke: 'currentColor',
-			'stroke-width': 1.8,
-			'stroke-linejoin': 'round'
-		}));
-		[8.5, 11.5, 14.5, 17.5, 19.5].forEach(function(px) {
-			svg.appendChild(svgNode('line', { x1: px, y1: 6.5, x2: px, y2: 11, stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
-		});
-	}
-	return svg;
-}
-
-function buildDetailText(client) {
-	var parts = ['MAC ' + client.mac, '状态 ' + client.state];
-	if (client.ipv6 && client.ipv6 !== client.ip)
-		parts.push('IPv6 ' + client.ipv6);
-	if (client.signal != null)
-		parts.push('无线信号 ' + client.signal + ' dBm');
-	parts.push('速率按 30 秒周期估算，受硬件加速影响');
-	return parts.join('　·　');
-}
+var VERSION = '1.4.0-r1';
 
 function mount(root, api) {
+	var control = controls.create();
 	var deviceBase = null;
 	var fallbackDeviceRates = {};
 	var last = null;
@@ -197,8 +45,9 @@ function mount(root, api) {
 	var latest = null;
 	var errorText = '';
 	var ui = null;
+	var panelRenderer = null;
+	var deviceTable = null;
 	var rowMap = new Map();
-	var latestDeviceList = [];
 	var allDeviceList = [];
 	var selectedMac = null;
 	var connModal = null;
@@ -207,10 +56,15 @@ function mount(root, api) {
 	var settingsModal = null;
 	var settingsEpoch = 0;
 
-	var css = document.createElement('link');
+	var css = document.getElementById('maofan-dashboard-css');
+	if (!css) {
+		css = document.createElement('link');
+		css.id = 'maofan-dashboard-css';
+		document.head.appendChild(css);
+	}
+	css._maofanUsers = (css._maofanUsers || 0) + 1;
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-2';
-	document.head.appendChild(css);
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-3';
 	root.classList.add('mf-dashboard');
 
 	var observer = new MutationObserver(function() {
@@ -252,7 +106,11 @@ function mount(root, api) {
 	window.addEventListener('maofan-open-settings', onOpenSettingsEvent);
 
 	function cleanup() {
+		if (stopped) return;
 		stopped = true;
+		control.closeSelects();
+		if (ui && ui.chart) ui.chart.destroy();
+		if (--css._maofanUsers === 0) css.remove();
 		clearTimeout(timer);
 		observer.disconnect();
 		document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -266,245 +124,6 @@ function mount(root, api) {
 			connModal.close();
 		if (deviceDrawer)
 			deviceDrawer.close();
-	}
-
-	function copyText(text) {
-		var str = String(text || '');
-		if (!str)
-			return Promise.resolve(false);
-		function fallbackCopy() {
-			try {
-				var ta = document.createElement('textarea');
-				ta.value = str;
-				ta.setAttribute('readonly', '');
-				ta.style.position = 'fixed';
-				ta.style.top = '0';
-				ta.style.left = '-9999px';
-				ta.style.fontSize = '16px';
-				ta.style.opacity = '0';
-				document.body.appendChild(ta);
-				ta.focus({ preventScroll: true });
-				ta.select();
-				ta.setSelectionRange(0, str.length);
-				var ok = false;
-				try {
-					ok = document.execCommand('copy');
-				} catch (e) {
-					ok = false;
-				}
-				document.body.removeChild(ta);
-				return ok;
-			} catch (e) {
-				return false;
-			}
-		}
-		if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
-			return navigator.clipboard.writeText(str).then(function() {
-				return true;
-			}).catch(function() {
-				return fallbackCopy();
-			});
-		}
-		return Promise.resolve(fallbackCopy());
-	}
-
-	var fallbackScrollLocks = 0;
-
-	function lockPageScroll() {
-		if (window.mfScrollLock && typeof window.mfScrollLock.lock === 'function') {
-			window.mfScrollLock.lock();
-			return;
-		}
-		fallbackScrollLocks++;
-		if (fallbackScrollLocks === 1) {
-			var docEl = document.documentElement;
-			var sbw = Math.max(0, window.innerWidth - docEl.clientWidth);
-			docEl.style.setProperty('--mf-scrollbar-comp', sbw + 'px');
-			docEl.classList.add('mf-scroll-lock');
-		}
-	}
-
-	function unlockPageScroll() {
-		if (window.mfScrollLock && typeof window.mfScrollLock.unlock === 'function') {
-			window.mfScrollLock.unlock();
-			return;
-		}
-		fallbackScrollLocks = Math.max(0, fallbackScrollLocks - 1);
-		if (fallbackScrollLocks === 0) {
-			var docEl = document.documentElement;
-			docEl.classList.remove('mf-scroll-lock');
-			docEl.style.removeProperty('--mf-scrollbar-comp');
-		}
-	}
-
-	var fallbackActiveSelect = null;
-
-	function closeAllSelects() {
-		if (window.mfSelect && typeof window.mfSelect.closeAll === 'function')
-			window.mfSelect.closeAll();
-		if (fallbackActiveSelect)
-			fallbackActiveSelect.close();
-	}
-
-	function createCustomSelect(opts) {
-		opts = opts || {};
-		if (window.mfSelect && typeof window.mfSelect.create === 'function')
-			return window.mfSelect.create(opts);
-
-		// Standalone custom select fallback (zero native <select>/<option>) when outside Maofan theme
-		var options = [];
-		var curVal = '';
-		var openState = false;
-		var disabled = !!opts.disabled;
-		var wrap = el('div', 'mf-select' + (opts.className ? (' ' + opts.className) : ''));
-		var trigger = el('button', 'mf-select-trigger');
-		trigger.type = 'button';
-		trigger.setAttribute('role', 'combobox');
-		trigger.setAttribute('aria-haspopup', 'listbox');
-		trigger.setAttribute('aria-expanded', 'false');
-		if (opts.ariaLabel)
-			trigger.setAttribute('aria-label', opts.ariaLabel);
-		var valSpan = el('span', 'mf-select-value', '');
-		var chev = svgNode('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'mf-select-chevron' });
-		chev.appendChild(svgNode('path', { d: 'M6 9l6 6 6-6' }));
-		add(trigger, [valSpan, chev]);
-		wrap.appendChild(trigger);
-
-		var menu = el('div', 'mf-select-menu');
-		menu.setAttribute('role', 'listbox');
-
-		function norm(list) {
-			return (list || []).map(function(it) {
-				return Array.isArray(it)
-					? { value: String(it[0] == null ? '' : it[0]), label: String(it[1] == null ? '' : it[1]), disabled: !!it[2] }
-					: { value: String(it.value == null ? '' : it.value), label: String(it.label == null ? '' : it.label), disabled: !!it.disabled };
-			});
-		}
-
-		function findIdx(v) {
-			for (var i = 0; i < options.length; i++) {
-				if (options[i].value === v)
-					return i;
-			}
-			return -1;
-		}
-
-		function updateTrigger() {
-			var idx = findIdx(curVal);
-			valSpan.textContent = idx !== -1 ? options[idx].label : (opts.placeholder || '请选择');
-			trigger.disabled = disabled;
-			wrap.classList.toggle('is-disabled', disabled);
-		}
-
-		function close() {
-			if (!openState)
-				return;
-			openState = false;
-			if (fallbackActiveSelect === ctrl)
-				fallbackActiveSelect = null;
-			wrap.classList.remove('is-open');
-			menu.classList.remove('is-open');
-			trigger.setAttribute('aria-expanded', 'false');
-			document.removeEventListener('mousedown', onDocDown, true);
-			setTimeout(function() {
-				if (!openState && menu.parentNode)
-					menu.parentNode.removeChild(menu);
-			}, 150);
-		}
-
-		function onDocDown(ev) {
-			if (!wrap.contains(ev.target) && !menu.contains(ev.target))
-				close();
-		}
-
-		function open() {
-			if (disabled || openState || !options.length)
-				return;
-			if (fallbackActiveSelect && fallbackActiveSelect !== ctrl)
-				fallbackActiveSelect.close();
-			openState = true;
-			fallbackActiveSelect = ctrl;
-			menu.replaceChildren();
-			options.forEach(function(item) {
-				var b = el('button', 'mf-select-opt' + (item.value === curVal ? ' is-selected' : ''));
-				b.type = 'button';
-				b.setAttribute('role', 'option');
-				b.setAttribute('aria-selected', String(item.value === curVal));
-				b.disabled = item.disabled;
-				var chk = svgNode('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'mf-select-check' });
-				chk.appendChild(svgNode('path', { d: 'M5 13l4 4L19 7' }));
-				add(b, [el('span', 'mf-select-opt-label', item.label), chk]);
-				b.onclick = function() {
-					var changed = item.value !== curVal;
-					curVal = item.value;
-					updateTrigger();
-					close();
-					if (changed) {
-						if (typeof opts.onChange === 'function')
-							opts.onChange(curVal, item);
-						if (typeof ctrl.onchange === 'function')
-							ctrl.onchange({ target: ctrl, value: curVal });
-					}
-				};
-				menu.appendChild(b);
-			});
-			document.body.appendChild(menu);
-			var rect = trigger.getBoundingClientRect();
-			menu.style.minWidth = rect.width + 'px';
-			menu.style.maxWidth = Math.min(window.innerWidth - 20, Math.max(rect.width, 400)) + 'px';
-			menu.style.maxHeight = '260px';
-			var mh = Math.min(menu.getBoundingClientRect().height, 260);
-			var flip = (window.innerHeight - rect.bottom - 16) < mh && rect.top > (window.innerHeight - rect.bottom);
-			menu.classList.toggle('is-up', flip);
-			menu.style.top = Math.round(flip ? Math.max(10, rect.top - mh - 6) : (rect.bottom + 6)) + 'px';
-			menu.style.left = Math.round(Math.max(10, Math.min(rect.left, window.innerWidth - rect.width - 10))) + 'px';
-			wrap.classList.add('is-open');
-			trigger.setAttribute('aria-expanded', 'true');
-			requestAnimationFrame(function() { if (openState) menu.classList.add('is-open'); });
-			document.addEventListener('mousedown', onDocDown, true);
-		}
-
-		trigger.onclick = function(ev) {
-			ev.preventDefault();
-			ev.stopPropagation();
-			if (openState) close(); else open();
-		};
-
-		var ctrl = {
-			el: wrap,
-			trigger: trigger,
-			onchange: null,
-			open: open,
-			close: close,
-			setOptions: function(list, nextVal) {
-				options = norm(list);
-				if (arguments.length >= 2)
-					ctrl.value = nextVal;
-				else if (findIdx(curVal) === -1)
-					curVal = options.length ? options[0].value : '';
-				updateTrigger();
-			},
-			setDisabled: function(f) {
-				disabled = !!f;
-				if (disabled) close();
-				updateTrigger();
-			}
-		};
-		Object.defineProperty(ctrl, 'value', {
-			get: function() { return curVal; },
-			set: function(v) {
-				var s = v == null ? '' : String(v);
-				curVal = findIdx(s) !== -1 ? s : '';
-				updateTrigger();
-			}
-		});
-		options = norm(opts.options);
-		if (opts.value != null)
-			ctrl.value = opts.value;
-		else if (options.length)
-			curVal = options[0].value;
-		updateTrigger();
-		return ctrl;
 	}
 
 	function onSettingsSaved(settings) {
@@ -560,349 +179,47 @@ function mount(root, api) {
 		if (ui)
 			return ui;
 
-		root.replaceChildren();
-
-		// Top bar: Model + optional Update Pill + Reboot
-		var modelEl = el('strong', 'mf-model', 'OpenWrt');
-		var topLeft = add(el('div', 'mf-top-left'), [modelEl]);
-		var rebootBtn = button('重启路由器', async function() {
-			try {
-				await api.reboot();
-			} catch (e) {
-				errorText = '重启失败：' + (e.message || e);
-				if (latest)
-					updateView(latest);
+		ui = layout.create(root, api, {
+			onError: function(message) {
+				errorText = message;
+				if (latest) updateView(latest);
+			},
+			openConnections: function() { if (connModal) connModal.open(''); },
+			triggerNat: triggerNat,
+			setTrafficView: function(key) { trafficView = key; renderTrafficChart(); },
+			setClientTab: function(mode) {
+				clientTabMode = mode;
+				showAllDevices = false;
+				if (latest) updateView(latest);
+			},
+			setTrafficPeriod: function(mode) {
+				trafficPeriodMode = mode;
+				if (latest) updateView(latest);
+			},
+			toggleDevices: function() {
+				showAllDevices = !showAllDevices;
+				if (latest) updateView(latest);
+			},
+			onFeatures: function(features) {
+				if (stopped) return;
+				settingsEpoch++;
+				if (latest) latest.features = features;
+				if (!busy) schedule(80);
 			}
-		}, 'mf-btn mf-primary mf-reboot-btn', 'reboot');
-		var top = add(el('div', 'mf-top'), [topLeft, rebootBtn]);
-
-		// Status banner
-		var statusDot = el('span', 'mf-pulse-dot');
-		var statusWanText = el('strong', '', '网络检测中');
-		var statusDevText = el('span', '', '0 台已发现设备');
-		var statusUptimeText = el('span', '', '已运行 —');
-		var statusEl = add(el('div', 'mf-status'), [
-			add(el('span', 'mf-status-item'), [statusDot, statusWanText]),
-			el('span', 'mf-status-sep', ''),
-			add(el('span', 'mf-status-item'), [icon('devices', 'mf-status-ico'), statusDevText]),
-			el('span', 'mf-status-sep', ''),
-			add(el('span', 'mf-status-item'), [icon('clock', 'mf-status-ico'), statusUptimeText])
-		]);
-
-		var errorEl = el('div', 'mf-notice warn', '');
-		errorEl.style.display = 'none';
-
-		// 4 KPI metric cards
-		function makeRateCard(title, iconName, colorCls, noteText) {
-			var c = el('section', 'mf-card mf-kpi');
-			var head = add(el('div', 'mf-kpi-head'), [
-				icon(iconName, 'mf-kpi-ico ' + colorCls),
-				el('span', 'mf-kpi-title', title)
-			]);
-			var numEl = el('span', 'mf-kpi-num ' + colorCls, '—');
-			var unitEl = el('span', 'mf-kpi-unit', '');
-			var valWrap = add(el('div', 'mf-kpi-val'), [numEl, unitEl]);
-			var noteEl = el('div', 'mf-note', noteText);
-			add(c, [head, valWrap, noteEl]);
-			return { card: c, numEl: numEl, unitEl: unitEl, noteEl: noteEl };
-		}
-
-		var downCard = makeRateCard('下载速率', 'down', 'mf-down', 'WAN 实际接收速率');
-		var upCard = makeRateCard('上传速率', 'up', 'mf-up', 'WAN 实际发送速率');
-
-		// Connections KPI card (clickable to open live connections monitor)
-		var connCard = el('section', 'mf-card mf-kpi mf-kpi-clickable');
-		connCard.setAttribute('role', 'button');
-		connCard.setAttribute('tabindex', '0');
-		connCard.title = '点击查看实时连接明细';
-		var connHead = add(el('div', 'mf-kpi-head'), [
-			icon('link', 'mf-kpi-ico'),
-			el('span', 'mf-kpi-title', '连接数'),
-			el('span', 'mf-kpi-link', '查看明细 ›')
-		]);
-		var connNumEl = el('span', 'mf-kpi-num', '—');
-		var connMaxEl = el('span', 'mf-kpi-max', '');
-		var connValWrap = add(el('div', 'mf-kpi-val'), [connNumEl, connMaxEl]);
-		var connFill = el('div', 'mf-bar-fill mf-bar-down');
-		var connPctEl = el('span', 'mf-bar-pct', '0%');
-		var connBarWrap = add(el('div', 'mf-bar-row'), [
-			add(el('div', 'mf-bar-track'), [connFill]),
-			connPctEl
-		]);
-		add(connCard, [connHead, connValWrap, connBarWrap]);
-		connCard.onclick = function() {
-			if (connModal)
-				connModal.open('');
-		};
-		connCard.onkeydown = function(ev) {
-			if (ev.key === 'Enter' || ev.key === ' ') {
-				ev.preventDefault();
-				if (connModal)
-					connModal.open('');
-			}
-		};
-
-		// NAT KPI card with capsule badge + compact refresh button
-		var natCard = el('section', 'mf-card mf-kpi');
-		var natBtn = button('刷新', triggerNat, 'mf-btn mf-btn-xs', 'refresh');
-		natBtn.title = '重新检测 NAT 类型';
-		var natTitleEl = el('span', 'mf-kpi-title', 'NAT 类型');
-		var natHead = add(el('div', 'mf-kpi-head'), [
-			icon('nat', 'mf-kpi-ico'),
-			natTitleEl,
-			natBtn
-		]);
-		var natBadge = el('span', 'mf-badge muted', '尚未检测');
-		var natValWrap = add(el('div', 'mf-kpi-val mf-kpi-badge-wrap'), [natBadge]);
-		var natNote = el('span', 'mf-note', 'stun6.gou.fan');
-		var natExtLink = el('a', 'mf-kpi-ext-link', '测 NAT ↗');
-		natExtLink.href = 'https://mao.fan/mynat';
-		natExtLink.target = '_blank';
-		natExtLink.rel = 'noreferrer';
-		natExtLink.title = '前往 mao.fan/mynat 在线检测 NAT 类型';
-		var natFoot = add(el('div', 'mf-nat-foot'), [natNote, natExtLink]);
-		add(natCard, [natHead, natValWrap, natFoot]);
-
-		var metrics = add(el('div', 'mf-metrics'), [
-			downCard.card,
-			upCard.card,
-			connCard,
-			natCard
-		]);
-
-		// Full-width Hardware Ports Strip Card (Ethernet + USB)
-		var portsCard = el('section', 'mf-card mf-ports-bar-card');
-		var portsActivePill = el('span', 'mf-pill-muted', '');
-		var portsHeadLeft = add(el('div', 'mf-card-title-left'), [
-			icon('wired', 'mf-card-ico'),
-			el('h3', '', '物理接口'),
-			portsActivePill
-		]);
-		var portsLegend = add(el('span', 'mf-ports-legend'), [
-			add(el('span', 'mf-legend-item'), [el('i', 'mf-dot is-up'), document.createTextNode('已连接')]),
-			add(el('span', 'mf-legend-item'), [el('i', 'mf-dot is-down'), document.createTextNode('未连接')])
-		]);
-		var portsCardHead = add(el('div', 'mf-card-head mf-ports-card-head'), [portsHeadLeft, portsLegend]);
-		var ethStripEl = el('div', 'mf-eth-strip');
-		var portsDivider = el('div', 'mf-ports-divider');
-		var usbStripEl = el('div', 'mf-usb-strip');
-		var hwPortsRow = add(el('div', 'mf-hwports-row'), [ethStripEl, portsDivider, usbStripEl]);
-		add(portsCard, [portsCardHead, hwPortsRow]);
-
-		// Traffic chart card (5m / 15m real-time rate + Today 24h / 7-day whole-home totals)
-		var trafficCard = el('section', 'mf-card mf-equal-card');
-		var trafficSubEl = el('span', 'mf-title-sub', '');
-		trafficSubEl.style.display = 'none';
-		var trafficHeadLeft = add(el('div', 'mf-card-title-left'), [
-			icon('chart', 'mf-card-ico mf-down'),
-			el('h3', '', '实时流量'),
-			trafficSubEl
-		]);
-		var trafficViewBtns = {};
-		function makeTrafficBtn(key, label) {
-			var b = el('button', 'mf-seg-btn' + (key === '15m' ? ' is-active' : ''), label);
-			b.type = 'button';
-			b.onclick = function() {
-				trafficView = key;
-				renderTrafficChart();
-			};
-			trafficViewBtns[key] = b;
-			return b;
-		}
-		var trafficTools = add(el('div', 'mf-traffic-tools'), [
-			add(el('span', 'mf-legend-pair'), [
-				add(el('span', 'mf-legend-chip'), [el('i', 'mf-line-mark down'), document.createTextNode('下载')]),
-				add(el('span', 'mf-legend-chip'), [el('i', 'mf-line-mark up'), document.createTextNode('上传')])
-			]),
-			add(el('div', 'mf-seg'), [
-				makeTrafficBtn('15m', '15 分钟'),
-				makeTrafficBtn('today', '今日'),
-				makeTrafficBtn('7d', '7 天')
-			])
-		]);
-		var chartWrap = el('div', 'mf-chart-wrap');
-		var chartCtrl = charts.createTrafficChart(chartWrap);
-		add(trafficCard, [add(el('div', 'mf-card-head'), [trafficHeadLeft, trafficTools]), chartWrap]);
-
-		// Internet info card (aligned strictly to match Traffic chart height)
-		var internetCard = el('section', 'mf-card mf-equal-card mf-internet-card');
-		var wanTabsEl = el('div', 'mf-seg mf-seg-xs mf-wan-tabs');
-		wanTabsEl.style.display = 'none';
-		var wanProtoDot = el('i', 'mf-proto-dot');
-		var wanProtoText = el('span', '', '');
-		var wanProtoPill = add(el('span', 'mf-inet-pill'), [wanProtoDot, wanProtoText]);
-		var internetHeadExtra = add(el('div', 'mf-inet-head-extra'), [wanTabsEl, wanProtoPill]);
-
-		function makeInfoRow(label) {
-			var labelEl = el('span', 'mf-row-label', label);
-			var valEl = el('strong', 'mf-row-val', '—');
-			var rowEl = add(el('div', 'mf-row'), [labelEl, valEl]);
-			return { row: rowEl, labelEl: labelEl, valEl: valEl };
-		}
-		var wanIpRow = makeInfoRow('WAN IPv4');
-		var pubIpRow = makeInfoRow('公网 IPv4');
-		var gwRow = makeInfoRow('默认网关');
-		var gwLatPill = el('span', 'mf-badge-sm muted mf-gw-lat-pill', '—');
-		var gwLatRow = add(el('div', 'mf-row'), [
-			el('span', 'mf-row-label', '网关延迟'),
-			gwLatPill
-		]);
-		var dnsValEl = el('div', 'mf-dns-list');
-		var dnsRow = {
-			row: add(el('div', 'mf-row'), [el('span', 'mf-row-label', 'DNS 服务器'), dnsValEl]),
-			valEl: dnsValEl
-		};
-		var ipv6ValEl = el('div', 'mf-ipv6-val');
-		var ipv6Row = {
-			row: add(el('div', 'mf-row mf-row-ipv6'), [el('span', 'mf-row-label', 'IPv6'), ipv6ValEl]),
-			valEl: ipv6ValEl
-		};
-		var internetRows = add(el('div', 'mf-internet-rows'), [
-			wanIpRow.row,
-			pubIpRow.row,
-			gwRow.row,
-			gwLatRow,
-			dnsRow.row,
-			ipv6Row.row
-		]);
-
-		add(internetCard, [
-			cardHeader('globe', '上网信息', '', internetHeadExtra),
-			internetRows
-		]);
-
-		// Clients card (Online / Offline tabs + Month / Today traffic period switch)
-		var devicesCard = el('section', 'mf-card mf-devices-card');
-		var tabOnlineBtn = el('button', 'mf-seg-btn is-active', '在线 0');
-		tabOnlineBtn.type = 'button';
-		tabOnlineBtn.onclick = function() {
-			clientTabMode = 'online';
-			showAllDevices = false;
-			if (latest) updateView(latest);
-		};
-		var tabOfflineBtn = el('button', 'mf-seg-btn', '离线 0');
-		tabOfflineBtn.type = 'button';
-		tabOfflineBtn.onclick = function() {
-			clientTabMode = 'offline';
-			showAllDevices = false;
-			if (latest) updateView(latest);
-		};
-		var periodBtnToday = el('button', 'mf-seg-btn is-active', '今日');
-		periodBtnToday.type = 'button';
-		periodBtnToday.onclick = function() {
-			trafficPeriodMode = 'today';
-			if (latest) updateView(latest);
-		};
-		var periodBtnMonth = el('button', 'mf-seg-btn', '本月');
-		periodBtnMonth.type = 'button';
-		periodBtnMonth.onclick = function() {
-			trafficPeriodMode = 'period';
-			if (latest) updateView(latest);
-		};
-		var devHeadRight = add(el('div', 'mf-dev-head-right'), [
-			add(el('div', 'mf-seg mf-seg-xs'), [periodBtnToday, periodBtnMonth])
-		]);
-		var devHeaderLeft = add(el('div', 'mf-card-title-left'), [
-			icon('devices', 'mf-card-ico'),
-			el('h3', '', '客户端'),
-			add(el('div', 'mf-seg mf-seg-xs mf-client-tabs'), [tabOnlineBtn, tabOfflineBtn])
-		]);
-		var devHead = add(el('div', 'mf-card-head'), [devHeaderLeft, devHeadRight]);
-
-		var tableWrap = el('div', 'mf-table-wrap');
-		var table = el('table', 'mf-table');
-		var headRow = el('tr');
-		var colAccessTh = el('th', '', '接入方式');
-		var colDownTh = el('th', '', '下载');
-		var colUpTh = el('th', '', '上传');
-		var colLastSeenTh = el('th', '', '最后在线');
-		colLastSeenTh.style.display = 'none';
-		var totalColTh = el('th', 'is-right', '今日流量');
-		add(headRow, [el('th', '', '设备'), colAccessTh, colDownTh, colUpTh, colLastSeenTh, totalColTh]);
-		table.appendChild(add(el('thead'), [headRow]));
-		var tableBody = el('tbody');
-		table.appendChild(tableBody);
-		tableWrap.appendChild(table);
-
-		var emptyClientsEl = el('p', 'mf-note mf-empty', '暂无已发现设备');
-		emptyClientsEl.style.display = 'none';
-		var toggleMoreBtn = el('button', 'mf-more-btn', '');
-		toggleMoreBtn.type = 'button';
-		toggleMoreBtn.style.display = 'none';
-		toggleMoreBtn.onclick = function() {
-			showAllDevices = !showAllDevices;
-			if (latest)
-				updateView(latest);
-		};
-		var nlbwNoticeEl = add(el('div', 'mf-notice warn'), [
-			icon('alert', 'mf-notice-svg'),
-			el('span', '', '暂未检测到 nlbwmon 或内核 conntrack 流量计数，单设备流量暂不可用。')
-		]);
-		nlbwNoticeEl.style.display = 'none';
-		add(devicesCard, [devHead, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl]);
-
-		var hardware = routerStatus.create(cardHeader('router', '路由器状态', ''), api, function(features) {
-			if (stopped)
-				return;
-			settingsEpoch++;
-			if (latest)
-				latest.features = features;
-			if (!busy)
-				schedule(80);
 		});
-
-		// Wireless Summary Card (auto falls back to Quick Links on wired/x86 routers)
-		var urls = api.urls || {};
-		var wifiCard = el('section', 'mf-card mf-wifi-card');
-		var wifiManageLink = el('a', 'mf-card-link', '管理 ›');
-		wifiManageLink.href = urls.wireless || '/cgi-bin/luci/admin/network/wireless';
-		var wifiCardHead = cardHeader('wifi', '无线网络', 'mf-down', wifiManageLink);
-		var wifiListEl = el('div', 'mf-wifi-list');
-		add(wifiCard, [wifiCardHead, wifiListEl]);
-
-		var quickCard = el('section', 'mf-card mf-quick-card');
-		var quickGrid = add(el('div', 'mf-quick-grid'), [
-			add(el('a', 'mf-quick-item'), [icon('wired', 'mf-ico'), el('span', '', '网络接口')]),
-			add(el('a', 'mf-quick-item'), [icon('alert', 'mf-ico'), el('span', '', '防火墙')]),
-			add(el('a', 'mf-quick-item'), [icon('clock', 'mf-ico'), el('span', '', '系统日志')]),
-			add(el('a', 'mf-quick-item'), [icon('disk', 'mf-ico'), el('span', '', '软件包')])
-		]);
-		quickGrid.children[0].href = urls.network || '/cgi-bin/luci/admin/network/network';
-		quickGrid.children[1].href = urls.firewall || '/cgi-bin/luci/admin/network/firewall';
-		quickGrid.children[2].href = urls.syslog || '/cgi-bin/luci/admin/status/syslog';
-		quickGrid.children[3].href = urls.software || '/cgi-bin/luci/admin/system/package-manager';
-		add(quickCard, [cardHeader('devices', '常用入口', ''), quickGrid]);
-		quickCard.style.display = 'none';
-
-		var rightBottomCol = add(el('div', 'mf-col-right-bottom'), [
-			hardware.el,
-			wifiCard,
-			quickCard
-		]);
-
-		var rowMid = add(el('div', 'mf-row-mid'), [
-			trafficCard,
-			internetCard
-		]);
-		var rowBottom = add(el('div', 'mf-row-bottom is-aligned'), [
-			devicesCard,
-			rightBottomCol
-		]);
-
-		add(root, [top, statusEl, errorEl, metrics, rowMid, rowBottom, portsCard]);
 
 		var overlayHelpers = {
 			icon: icon,
 			guessIcon: guessDeviceIcon,
-			lockScroll: lockPageScroll,
-			unlockScroll: unlockPageScroll,
-			createSelect: createCustomSelect,
-			closeSelects: closeAllSelects,
+			lockScroll: control.lockScroll,
+			unlockScroll: control.unlockScroll,
+			createSelect: control.createSelect,
+			closeSelects: control.closeSelects,
 			copyText: copyText,
 			formatWanProto: formatWanProto
 		};
 		releaseUpdate = releaseUpdates.create(root, VERSION, overlayHelpers);
-		topLeft.appendChild(releaseUpdate.trigger);
+		ui.topLeft.appendChild(releaseUpdate.trigger);
 		settingsModal = settingsDialog.create(root, api.settingsSave, overlayHelpers, onSettingsSaved);
 		connModal = connections.createConnectionsModal(root, api, overlayHelpers);
 		deviceDrawer = drawer.createDeviceDrawer(root, api, overlayHelpers, {
@@ -921,68 +238,11 @@ function mount(root, api) {
 			}
 		});
 
-		ui = {
-			modelEl: modelEl,
-			statusEl: statusEl,
-			statusDot: statusDot,
-			statusWanText: statusWanText,
-			statusDevText: statusDevText,
-			statusUptimeText: statusUptimeText,
-			errorEl: errorEl,
-			downNum: downCard.numEl,
-			downUnit: downCard.unitEl,
-			downNote: downCard.noteEl,
-			upNum: upCard.numEl,
-			upUnit: upCard.unitEl,
-			upNote: upCard.noteEl,
-			connNum: connNumEl,
-			connMax: connMaxEl,
-			connFill: connFill,
-			connPct: connPctEl,
-			natBadge: natBadge,
-			natNote: natNote,
-			natBtn: natBtn,
-			natCard: natCard,
-			natTitleEl: natTitleEl,
-			portsCard: portsCard,
-			portsActivePill: portsActivePill,
-			hwPortsRow: hwPortsRow,
-			ethStripEl: ethStripEl,
-			portsDivider: portsDivider,
-			usbStripEl: usbStripEl,
-			trafficSubEl: trafficSubEl,
-			trafficViewBtns: trafficViewBtns,
-			chart: chartCtrl,
-			wanTabsEl: wanTabsEl,
-			wanProtoPill: wanProtoPill,
-			wanProtoDot: wanProtoDot,
-			wanProtoText: wanProtoText,
-			wanIpLabel: wanIpRow.labelEl,
-			wanIpEl: wanIpRow.valEl,
-			pubIpEl: pubIpRow.valEl,
-			gwEl: gwRow.valEl,
-			gwLatPill: gwLatPill,
-			dnsEl: dnsRow.valEl,
-			ipv6El: ipv6Row.valEl,
-			tabOnlineBtn: tabOnlineBtn,
-			tabOfflineBtn: tabOfflineBtn,
-			periodBtnMonth: periodBtnMonth,
-			periodBtnToday: periodBtnToday,
-			colAccessTh: colAccessTh,
-			colDownTh: colDownTh,
-			colUpTh: colUpTh,
-			colLastSeenTh: colLastSeenTh,
-			totalColTh: totalColTh,
-			tableBody: tableBody,
-			emptyClientsEl: emptyClientsEl,
-			toggleMoreBtn: toggleMoreBtn,
-			nlbwNoticeEl: nlbwNoticeEl,
-			rowBottom: rowBottom,
-			hardware: hardware,
-			wifiCard: wifiCard,
-			wifiListEl: wifiListEl,
-			quickCard: quickCard
-		};
+		panelRenderer = panels.create(ui);
+		deviceTable = devices.create(ui, rowMap, function(mac) {
+			var found = allDeviceList.find(function(item) { return item.client.mac === mac; });
+			if (found && deviceDrawer) deviceDrawer.open(found);
+		});
 		return ui;
 	}
 
@@ -1006,280 +266,6 @@ function mount(root, api) {
 			ui.trafficSubEl.style.display = 'none';
 			ui.chart.update(samples, 900);
 		}
-	}
-
-	function createDeviceRow(mac, initialIconKey) {
-		var tr = el('tr');
-
-		var devIcoBox = add(el('span', 'mf-dev-ico-box'), [icon(initialIconKey, 'mf-dev-ico')]);
-		var nameStrong = el('strong', 'mf-dev-name', '');
-		var ipSmall = el('small', 'mf-note', '');
-		var nameTd = el('td');
-		nameTd.appendChild(add(el('div', 'mf-dev-cell'), [
-			devIcoBox,
-			add(el('div', 'mf-dev-meta'), [nameStrong, ipSmall])
-		]));
-
-		var accessIcoWrap = el('span', 'mf-access-ico');
-		var accessText = el('span', '', '');
-		var accessTd = el('td');
-		accessTd.appendChild(add(el('div', 'mf-access-cell'), [accessIcoWrap, accessText]));
-
-		var downSpark = el('span', 'mf-spark-wrap');
-		var downText = el('span', 'mf-rate-num mf-down', '—');
-		var downTd = el('td');
-		downTd.appendChild(add(el('div', 'mf-rate-cell'), [downSpark, downText]));
-
-		var upSpark = el('span', 'mf-spark-wrap');
-		var upText = el('span', 'mf-rate-num mf-up', '—');
-		var upTd = el('td');
-		upTd.appendChild(add(el('div', 'mf-rate-cell'), [upSpark, upText]));
-
-		var lastSeenTd = el('td', 'mf-lastseen-cell', '—');
-		lastSeenTd.style.display = 'none';
-
-		var totalTd = el('td', 'is-right mf-total-cell', '—');
-
-		add(tr, [nameTd, accessTd, downTd, upTd, lastSeenTd, totalTd]);
-
-		tr.onclick = function() {
-			var found = allDeviceList.find(function(item) { return item.client.mac === mac; });
-			if (found && deviceDrawer)
-				deviceDrawer.open(found);
-		};
-
-		return {
-			tr: tr,
-			iconKey: initialIconKey,
-			devIcoBox: devIcoBox,
-			nameStrong: nameStrong,
-			ipSmall: ipSmall,
-			accessType: null,
-			accessIcoWrap: accessIcoWrap,
-			accessText: accessText,
-			downTd: downTd,
-			downSpark: downSpark,
-			downText: downText,
-			upTd: upTd,
-			upSpark: upSpark,
-			upText: upText,
-			lastSeenTd: lastSeenTd,
-			totalTd: totalTd
-		};
-	}
-
-	function updateDevicesTable(list, isOfflineTab, nowSec, accountingAvailable) {
-		latestDeviceList = list;
-		var tbody = ui.tableBody;
-		var limit = showAllDevices ? list.length : DEFAULT_VISIBLE_DEVICES;
-		var visible = list.slice(0, limit);
-		var activeMacs = new Set();
-		var desiredNodes = [];
-
-		setText(ui.colAccessTh, isOfflineTab ? '上次接入' : '接入方式');
-		ui.colDownTh.style.display = isOfflineTab ? 'none' : '';
-		ui.colUpTh.style.display = isOfflineTab ? 'none' : '';
-		ui.colLastSeenTh.style.display = isOfflineTab ? '' : 'none';
-
-		visible.forEach(function(d) {
-			var mac = d.client.mac;
-			activeMacs.add(mac);
-			var newIconKey = d.client.icon || guessDeviceIcon(d.client.name);
-			var entry = rowMap.get(mac);
-			if (!entry) {
-				entry = createDeviceRow(mac, newIconKey);
-				rowMap.set(mac, entry);
-			}
-
-			if (entry.iconKey !== newIconKey) {
-				entry.iconKey = newIconKey;
-				entry.devIcoBox.replaceChildren(icon(newIconKey, 'mf-dev-ico'));
-			}
-
-			entry.tr.classList.toggle('is-selected', mac === selectedMac);
-			entry.tr.classList.toggle('mf-row-offline', isOfflineTab);
-			setText(entry.nameStrong, d.client.name);
-			setText(entry.ipSmall, d.client.ip || d.client.mac);
-
-			var rawAccess = d.client.access || d.client.device || '';
-			var isWifi = rawAccess.indexOf('Wi-Fi') !== -1;
-			var isHist = rawAccess === '历史记录';
-			var accessKind = isWifi ? 'wifi' : (isHist ? 'clock' : 'wired');
-			if (entry.accessType !== accessKind) {
-				entry.accessType = accessKind;
-				entry.accessIcoWrap.replaceChildren(icon(accessKind, 'mf-acc-svg'));
-			}
-			var accessLabel = isWifi ? rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') : (isHist ? '历史记录' : '有线');
-			setText(entry.accessText, accessLabel);
-			entry.accessText.parentNode.title = d.client.signal != null
-				? (rawAccess + ' · 信号 ' + d.client.signal + ' dBm')
-				: rawAccess;
-
-			entry.downTd.style.display = isOfflineTab ? 'none' : '';
-			entry.upTd.style.display = isOfflineTab ? 'none' : '';
-			entry.lastSeenTd.style.display = isOfflineTab ? '' : 'none';
-
-			if (isOfflineTab) {
-				setText(entry.lastSeenTd, formatLastSeen(d.client.last_seen, nowSec));
-			} else {
-				var hist = d.history || [];
-				var rxHist = hist.map(function(pt) { return pt[0]; });
-				var txHist = hist.map(function(pt) { return pt[1]; });
-				entry.downSpark.replaceChildren(charts.createSparkline(rxHist, 'var(--mf-down)'));
-				entry.upSpark.replaceChildren(charts.createSparkline(txHist, 'var(--mf-up)'));
-				setText(entry.downText, core.rate(d.rx));
-				setText(entry.upText, core.rate(d.tx));
-			}
-
-			var showT = trafficPeriodMode === 'today' ? d.todayT : d.t;
-			var hasTraffic = showT && (accountingAvailable || (showT.rx + showT.tx) > 0);
-			setText(entry.totalTd, hasTraffic ? core.bytes(showT.rx + showT.tx) : '—');
-
-			desiredNodes.push(entry.tr);
-		});
-
-		Array.from(rowMap.keys()).forEach(function(mac) {
-			if (!activeMacs.has(mac)) {
-				var old = rowMap.get(mac);
-				if (old.tr.parentNode)
-					old.tr.remove();
-				rowMap.delete(mac);
-			}
-		});
-
-		var cursor = tbody.firstChild;
-		desiredNodes.forEach(function(node) {
-			if (cursor === node) {
-				cursor = cursor.nextSibling;
-			} else {
-				tbody.insertBefore(node, cursor);
-			}
-		});
-		while (cursor) {
-			var next = cursor.nextSibling;
-			tbody.removeChild(cursor);
-			cursor = next;
-		}
-
-		if (list.length > DEFAULT_VISIBLE_DEVICES) {
-			ui.toggleMoreBtn.style.display = '';
-			setText(
-				ui.toggleMoreBtn,
-				showAllDevices ? '收起列表' : ('展开全部' + (isOfflineTab ? '离线' : '在线') + '客户端（共 ' + list.length + ' 台）')
-			);
-		} else {
-			ui.toggleMoreBtn.style.display = 'none';
-		}
-
-		if (ui.rowBottom)
-			ui.rowBottom.classList.toggle('is-aligned', !showAllDevices);
-
-		if (deviceDrawer)
-			deviceDrawer.sync(allDeviceList);
-	}
-
-	function makePortNode(p, isWide) {
-		var up = !!p.up;
-		var isUsb = p.media === 'usb';
-		var slow = !isUsb && up && p.speed > 0 && p.speed <= 100;
-		var item = el('div', 'mf-port-item ' + (up ? 'is-up' : 'is-down') + (slow ? ' is-slow' : '') + (isWide ? ' is-wide' : ''));
-		var iconBox = el('div', 'mf-port-icon');
-		iconBox.appendChild(createPortSvg(p.media));
-		if (p.role === 'wan')
-			iconBox.appendChild(el('span', 'mf-port-wan-badge', 'W'));
-		var label = p.label || p.name;
-		var duplexText = p.duplex === 'full' ? '全双工' : (p.duplex === 'half' ? '半双工' : '');
-		var speedText = isUsb
-			? (up ? (p.usb_gen || '已连接') : '未连接')
-			: (isWide && up && p.speed > 0
-				? (formatPortSpeed(p.speed, up) + (duplexText ? (' · ' + duplexText) : ''))
-				: formatPortSpeed(p.speed, up));
-		if (isUsb) {
-			item.title = label + ' · ' + (up ? ('已连接 · ' + (p.product || 'USB 设备')) : '未插入设备');
-		} else {
-			item.title = label + ' (' + p.name + ') · ' + (up ? '已连接' : '未连接') +
-				(p.speed > 0 ? (' · ' + p.speed + ' Mbps') : '') +
-				(duplexText ? (' · ' + duplexText) : '');
-		}
-		if (isWide) {
-			add(item, [
-				iconBox,
-				add(el('div', 'mf-port-meta'), [
-					el('span', 'mf-port-name', label),
-					el('span', 'mf-port-speed', speedText)
-				])
-			]);
-		} else {
-			add(item, [
-				iconBox,
-				el('span', 'mf-port-name', label),
-				el('span', 'mf-port-speed', speedText)
-			]);
-		}
-		return item;
-	}
-
-	function updatePorts(ports, usbPorts) {
-		var ethList = ports || [];
-		var usbList = usbPorts || [];
-		var total = ethList.length + usbList.length;
-		if (!total) {
-			ui.portsCard.style.display = 'none';
-			return;
-		}
-		ui.portsCard.style.display = '';
-		var upCnt = ethList.filter(function(p) { return p.up; }).length +
-			usbList.filter(function(p) { return p.up; }).length;
-		setText(ui.portsActivePill, '已连接 ' + upCnt + ' / ' + total);
-
-		var isWide = total <= 6;
-		ui.hwPortsRow.classList.toggle('is-wide', isWide);
-
-		if (isWide) {
-			ui.portsDivider.style.display = 'none';
-			ui.usbStripEl.style.display = 'none';
-			var allNodes = ethList.concat(usbList).map(function(p) { return makePortNode(p, true); });
-			ui.ethStripEl.replaceChildren.apply(ui.ethStripEl, allNodes);
-		} else {
-			ui.ethStripEl.replaceChildren.apply(ui.ethStripEl, ethList.map(function(p) { return makePortNode(p, false); }));
-			if (usbList.length) {
-				ui.portsDivider.style.display = '';
-				ui.usbStripEl.style.display = '';
-				ui.usbStripEl.replaceChildren.apply(ui.usbStripEl, usbList.map(function(p) { return makePortNode(p, false); }));
-			} else {
-				ui.portsDivider.style.display = 'none';
-				ui.usbStripEl.style.display = 'none';
-			}
-		}
-	}
-
-	function updateRadios(radios) {
-		var list = radios || [];
-		if (!list.length) {
-			ui.wifiCard.style.display = 'none';
-			ui.quickCard.style.display = '';
-			return;
-		}
-		ui.wifiCard.style.display = '';
-		ui.quickCard.style.display = 'none';
-		var rows = list.map(function(r) {
-			var is5g = r.band === '5 GHz';
-			var badge = el('span', 'mf-badge-sm ' + (is5g ? 'info' : 'ok'), is5g ? '5G' : '2.4G');
-			var subParts = [];
-			if (r.channel != null) subParts.push('信道 ' + r.channel);
-			if (r.htmode) subParts.push(formatHtmode(r.htmode));
-			var ssidLine = add(el('div', 'mf-wifi-ssid-row'), [
-				el('strong', 'mf-wifi-ssid', r.ssid),
-				r.encryption ? el('span', 'mf-wifi-enc' + (r.encryption === '无加密' ? ' is-open' : ''), r.encryption) : null
-			]);
-			var mid = add(el('div', 'mf-wifi-mid'), [
-				ssidLine,
-				el('span', 'mf-note', subParts.join(' · ') || r.band)
-			]);
-			var cnt = el('span', 'mf-wifi-cnt', (r.clients || 0) + ' 台');
-			return add(el('div', 'mf-wifi-row'), [badge, mid, cnt]);
-		});
-		ui.wifiListEl.replaceChildren.apply(ui.wifiListEl, rows);
 	}
 
 	function ingestSamples(s) {
@@ -1343,6 +329,7 @@ function mount(root, api) {
 	}
 
 	function updateView(s) {
+		if (stopped) return;
 		ensureSkeleton();
 		var rates = (s === latest)
 			? (samples.length ? samples[samples.length - 1] : { rx: null, tx: null })
@@ -1479,7 +466,7 @@ function mount(root, api) {
 		renderTrafficChart();
 
 		// Hardware ports full-width bar
-		updatePorts(s.ports, s.usb_ports);
+		panelRenderer.updatePorts(s.ports, s.usb_ports);
 
 		// Internet info (PPPoE = green, DHCP/Static = yellow, offline = red)
 		if (isMultiWan) {
@@ -1652,14 +639,17 @@ function mount(root, api) {
 		var isOfflineTab = clientTabMode === 'offline';
 		var activeList = isOfflineTab ? offlineList : onlineList;
 		var acctAvail = !!(s.accounting && s.accounting.available);
-		updateDevicesTable(activeList, isOfflineTab, s.time, acctAvail);
+		deviceTable.update(activeList, isOfflineTab, s.time, acctAvail, {
+			showAllDevices: showAllDevices, selectedMac: selectedMac, trafficPeriodMode: trafficPeriodMode
+		});
+		if (deviceDrawer) deviceDrawer.sync(allDeviceList);
 		setText(ui.emptyClientsEl, isOfflineTab ? '暂无离线客户端记录' : '暂无在线客户端');
 		ui.emptyClientsEl.style.display = activeList.length ? 'none' : '';
 		ui.nlbwNoticeEl.style.display = (s.accounting && s.accounting.available) ? 'none' : '';
 
 		ui.hardware.update(s);
 
-		updateRadios(s.radios);
+		panelRenderer.updateRadios(s.radios);
 	}
 
 	function schedule(ms) {
@@ -1680,7 +670,7 @@ function mount(root, api) {
 		try {
 			var askHistory = needHistory;
 			var s = await api.snapshot(askHistory);
-			if (myEpoch !== settingsEpoch)
+			if (stopped || myEpoch !== settingsEpoch)
 				return;
 			if (!s || !s.board || !s.wan)
 				throw Error('数据接口不可用');
@@ -1697,7 +687,7 @@ function mount(root, api) {
 			}
 			first = false;
 		} catch (e) {
-			if (myEpoch !== settingsEpoch)
+			if (stopped || myEpoch !== settingsEpoch)
 				return;
 			errorText = '数据更新失败：' + (e.message || e);
 			if (latest) {

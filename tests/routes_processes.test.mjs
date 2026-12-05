@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+const helpersSrc = readFileSync(new URL(
+	'../packages/luci-theme-maofan/src/theme/00-helpers.js', import.meta.url
+), 'utf8');
+
 const routesProcsSrc = readFileSync(new URL(
-	'../packages/luci-theme-maofan/src/theme/routes-processes.js',
+	'../packages/luci-theme-maofan/src/theme-pages/routes-processes.js',
 	import.meta.url
 ), 'utf8');
 
@@ -263,17 +267,75 @@ function queryAll(root, selector) {
 	return results;
 }
 
-function mountPage(page, view) {
+function mountPage(page, view, bridge = false) {
 	const body = createEl('body', { attrs: { 'data-page': page } }, [view]);
 	const document = {
 		body,
 		createElement: tag => createEl(tag)
 	};
-	const fn = new Function('document', 'MutationObserver', 'requestAnimationFrame',
-		`${routesProcsSrc}\nreturn mountThemeRoutesAndProcesses;`
-	)(document, undefined, cb => cb());
-	fn(cb => cb(view));
+	const runtime = new Function('document', `${helpersSrc}\nreturn { normalizeText, setAttrIfChanged, removeAttrIfPresent, setTextIfChanged, createSvgIcon, THEME_ICON_PATHS };`)(document);
+	let registered;
+	runtime.registerPage = (key, mount) => { assert.equal(key, 'routes-processes'); registered = mount; };
+	const fn = bridge
+		? new Function('window', 'document', 'requestAnimationFrame',
+			`(function() { "use strict"; ${routesProcsSrc}\n})();`)(
+			{ __mfThemeRuntime: runtime }, document, cb => cb()) || registered
+		: new Function('document', 'MutationObserver', 'requestAnimationFrame',
+			`${helpersSrc}\n${routesProcsSrc}\nreturn mountThemeRoutesAndProcesses;`
+		)(document, function() { throw new Error('page modules must use shared subscriptions'); }, cb => cb());
+	const subscriptions = [];
+	fn((cb, batch) => { subscriptions.push({ cb, batch }); cb(view); });
+	return {
+		notify(records, roots = [view]) {
+			for (const sub of subscriptions) {
+				roots.forEach(sub.cb);
+				sub.batch?.(records, roots);
+			}
+		}
+	};
 }
+
+test('routes and processes standalone IIFE registers and mounts through runtime helpers', () => {
+	for (const page of ['admin-status-routes', 'admin-status-processes']) {
+		const view = createEl('div', { id: 'view' }, [
+			createEl('h3', { text: '活动的 IPv4 路由' }),
+			createEl('table', { className: 'table' }, [createEl('tr', {}, [createEl('td', { text: '100' })])])
+		]);
+		mountPage(page, view, true);
+		assert.equal(view.querySelectorAll('.mf-fw-controls').length, 1);
+	}
+});
+
+test('shared batches refresh routes and processes without duplicate mounting', () => {
+	for (const page of ['admin-status-routes', 'admin-status-processes']) {
+		const row = createEl('tr', { className: 'tr' }, [
+			createEl('td', { text: '100' }), createEl('td', { text: 'root' }),
+			createEl('td', { text: '/usr/sbin/example' }), createEl('td', { text: '1%' }),
+			createEl('td', { text: '2%' })
+		]);
+		const table = createEl('table', { className: 'table' }, [row]);
+		const unrelated = createEl('p', { text: 'unrelated' });
+		const view = createEl('div', { id: 'view' }, [
+			unrelated, createEl('h3', { text: '活动的 IPv4 路由' }), table
+		]);
+		const dispatcher = mountPage(page, view);
+		const badge = view.querySelector('.mf-fw-count');
+		const initial = badge.textContent;
+		const added = createEl('tr', { className: 'tr' }, row.children.map(c => createEl('td', { text: c.textContent })));
+		table.appendChild(added);
+		dispatcher.notify([{ type: 'childList', target: unrelated }]);
+		assert.equal(badge.textContent, initial);
+		dispatcher.notify([{ type: 'childList', target: table, addedNodes: [added] }], [table, view]);
+		assert.equal(badge.textContent, page.endsWith('routes') ? '1 分组 · 2 条记录' : '2 进程');
+		assert.equal(view.querySelectorAll('.mf-fw-controls').length, 1);
+		const search = view.querySelector('.mf-fw-search');
+		search.value = 'unique';
+		search.dispatchEvent({ type: 'input' });
+		added.children[2].textContent = 'unique';
+		dispatcher.notify([{ type: 'characterData', target: added.children[2] }]);
+		assert.match(badge.textContent, /1.*2/);
+	}
+});
 
 test('routes page wraps sections into collapsible cards with section, interface, and keyword filters', () => {
 	const arpRow1 = createEl('tr', { className: 'tr' }, [

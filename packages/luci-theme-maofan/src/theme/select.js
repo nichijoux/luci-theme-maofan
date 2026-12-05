@@ -617,23 +617,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 	window.mfSelect = api;
 
 	function initNativeSelectUpgrader() {
-		observeLuciContainers(function(target) {
-			enhanceNativeSelectsIn(target);
-			if (typeof MutationObserver === 'function') {
-				new MutationObserver(function(mutations) {
-					for (var i = 0; i < mutations.length; i++) {
-						var mut = mutations[i];
-						if (mut.addedNodes && mut.addedNodes.length) {
-							for (var j = 0; j < mut.addedNodes.length; j++) {
-								var n = mut.addedNodes[j];
-								if (n && n.nodeType === 1 && !n.classList.contains('mf-select') && !n.classList.contains('mf-select-menu'))
-									enhanceNativeSelectsIn(n);
-							}
-						}
-					}
-				}).observe(target, { childList: true, subtree: true });
-			}
-		});
+		observeLuciContainers(enhanceNativeSelectsIn);
 	}
 
 	initNativeSelectUpgrader();

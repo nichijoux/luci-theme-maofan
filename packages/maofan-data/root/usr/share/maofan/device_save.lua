@@ -34,11 +34,7 @@ if not mac:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") then
 	reply(common.obj({ ok = false, error = "MAC 地址格式不正确" }))
 end
 
-local name = ""
-if type(req.name) == "string" then
-	name = common.trim(req.name:gsub("[%z\1-\31\127]", ""))
-	name = common.truncate_utf8(name, 48)
-end
+local name = common.clean_name(req.name)
 
 local icon = type(req.icon) == "string" and common.trim(req.icon):lower() or "auto"
 if not ALLOWED_ICONS[icon] then

@@ -14,6 +14,7 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,7 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAOFAN_STUN_VER "1.3.4"
+#define MAOFAN_STUN_VER "1.4.0"
 #define STUN_MAGIC_COOKIE 0x2112A442u
 #define STUN_BINDING_REQ  0x0001u
 #define STUN_BINDING_RESP 0x0101u
@@ -43,6 +44,39 @@ typedef struct {
 	addr4_t mapped;
 	addr4_t other;
 } stun_resp_t;
+
+static int64_t deadline_ms;
+
+static int64_t monotonic_ms(void) {
+	struct timespec ts;
+	if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static int bounded_wait(int requested) {
+	int64_t remaining = deadline_ms - monotonic_ms();
+	return remaining <= 0 ? 0 : (remaining < requested ? (int)remaining : requested);
+}
+
+/* Also bound blocking libc DNS resolution; write/_exit are signal-safe. */
+static void deadline_expired(int sig) {
+	static const char result[] = "{\"ok\":false,\"type\":\"unknown\",\"code\":\"deadline\",\"error\":\"STUN overall deadline exceeded\"}\n";
+	(void)sig;
+	ssize_t written = write(STDOUT_FILENO, result, sizeof(result) - 1);
+	(void)written;
+	_exit(1);
+}
+
+static int parse_number(const char *text, unsigned long min, unsigned long max, unsigned long *out) {
+	if (!text || !*text) return 0;
+	for (const char *p = text; *p; p++) if (*p < '0' || *p > '9') return 0;
+	char *end;
+	errno = 0;
+	unsigned long value = strtoul(text, &end, 10);
+	if (errno == ERANGE || *end || value < min || value > max) return 0;
+	*out = value;
+	return 1;
+}
 
 static uint16_t rd16(const uint8_t *p) {
 	return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
@@ -220,7 +254,9 @@ static int query_dns_a_direct(const char *domain, const char *dns_ip,
 	for (int attempt = 0; attempt < 2; attempt++) {
 		(void)sendto(fd, pkt, pos, 0, (struct sockaddr *)&dest, sizeof(dest));
 		struct pollfd pfd = { .fd = fd, .events = POLLIN };
-		int pr = poll(&pfd, 1, timeout_ms > 1200 ? 1200 : timeout_ms);
+		int wait_ms = bounded_wait(timeout_ms > 1200 ? 1200 : timeout_ms);
+		if (!wait_ms) break;
+		int pr = poll(&pfd, 1, wait_ms);
 		if (pr <= 0 || !(pfd.revents & POLLIN)) continue;
 		struct sockaddr_in from;
 		socklen_t flen = sizeof(from);
@@ -342,13 +378,15 @@ static int parse_stun_resp(const uint8_t *buf, size_t len, const uint8_t tid[12]
 	if (memcmp(buf + 8, tid, 12) != 0) return 0;
 	size_t msg_len = rd16(buf + 2);
 	size_t end = 20 + msg_len;
-	if (end > len) return 0;
+	if (msg_len % 4 != 0 || end != len) return 0;
 
-	for (size_t i = 20; i + 4 <= end;) {
+	size_t i = 20;
+	for (; i + 4 <= end;) {
 		uint16_t t = rd16(buf + i);
 		uint16_t n = rd16(buf + i + 2);
 		i += 4;
-		if (i + n > end) return 0;
+		size_t padded = ((size_t)n + 3u) & ~(size_t)3u;
+		if (padded > end - i) return 0;
 		addr4_t a;
 		memset(&a, 0, sizeof(a));
 		if (t == ATTR_XOR_MAPPED) {
@@ -358,9 +396,9 @@ static int parse_stun_resp(const uint8_t *buf, size_t len, const uint8_t tid[12]
 		} else if (t == ATTR_OTHER_ADDR || t == ATTR_CHANGED_ADDR) {
 			if (parse_addr_attr(buf + i, n, 0, &a)) out->other = a;
 		}
-		i += n + ((4 - (n % 4)) % 4);
+		i += padded;
 	}
-	return out->mapped.valid;
+	return i == end && out->mapped.valid;
 }
 
 /*
@@ -402,7 +440,9 @@ static int stun_request(int fd, uint32_t dest_ip, uint16_t dest_port,
 		(void)sendto(fd, pkt, 20 + attr_len, 0, (struct sockaddr *)&dest, sizeof(dest));
 		for (int k = 0; k < 4; k++) {
 			struct pollfd pfd = { .fd = fd, .events = POLLIN };
-			int pr = poll(&pfd, 1, timeout_ms);
+			int wait_ms = bounded_wait(timeout_ms);
+			if (!wait_ms) return 0;
+			int pr = poll(&pfd, 1, wait_ms);
 			if (pr <= 0 || !(pfd.revents & POLLIN)) break;
 			struct sockaddr_in from;
 			socklen_t flen = sizeof(from);
@@ -426,6 +466,8 @@ static void print_result(int ok, const char *server, uint16_t port,
                          const char *resolved_ip, const char *public_ip, uint16_t public_port,
                          const char *nat_type, const char *code,
                          const char *note, const char *error) {
+	if (deadline_ms && monotonic_ms() >= deadline_ms) deadline_expired(SIGALRM);
+	alarm(0);
 	printf("{\"ok\":%s,\"server\":", ok ? "true" : "false");
 	json_escape(server);
 	printf(",\"port\":%u", (unsigned)port);
@@ -466,10 +508,14 @@ int main(int argc, char **argv) {
 	int timeout_ms = 1500;
 
 	int opt;
+	unsigned long number;
 	while ((opt = getopt(argc, argv, "h:p:a:b:i:d:t:V")) != -1) {
 		switch (opt) {
 			case 'h': host = optarg; break;
-			case 'p': port = (uint16_t)atoi(optarg); break;
+			case 'p':
+				if (!parse_number(optarg, 1, 65535, &number)) return 2;
+				port = (uint16_t)number;
+				break;
 			case 'a': forced_ip = optarg; break;
 			case 'b': wan_ip = optarg; break;
 			case 'i': wan_dev = optarg; break;
@@ -477,9 +523,8 @@ int main(int argc, char **argv) {
 				if (dns_cnt < 4) dns_list[dns_cnt++] = optarg;
 				break;
 			case 't':
-				timeout_ms = atoi(optarg);
-				if (timeout_ms < 300) timeout_ms = 300;
-				if (timeout_ms > 5000) timeout_ms = 5000;
+				if (!parse_number(optarg, 300, 5000, &number)) return 2;
+				timeout_ms = (int)number;
 				break;
 			case 'V':
 				printf("maofan-stun %s\n", MAOFAN_STUN_VER);
@@ -488,7 +533,14 @@ int main(int argc, char **argv) {
 				return 2;
 		}
 	}
-	if (!port) port = 3478;
+	if (optind != argc) return 2;
+	deadline_ms = monotonic_ms() + 25000;
+	struct sigaction sa;
+	memset(&sa, 0, sizeof(sa));
+	sa.sa_handler = deadline_expired;
+	sigemptyset(&sa.sa_mask);
+	if (sigaction(SIGALRM, &sa, NULL) != 0) return 1;
+	alarm(25);
 
 	uint32_t ip1 = 0;
 	if (!resolve_host(host, forced_ip, wan_ip, wan_dev, dns_list, dns_cnt, timeout_ms, &ip1)) {

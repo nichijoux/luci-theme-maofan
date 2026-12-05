@@ -68,13 +68,9 @@
 	}
 
 	#mf-mobile-menu::backdrop {
-		background: rgba(15, 23, 42, 0.44);
+		background: var(--mf-menu-backdrop);
 		backdrop-filter: blur(4px);
 		-webkit-backdrop-filter: blur(4px);
-	}
-
-	html[data-darkmode="true"] #mf-mobile-menu::backdrop {
-		background: rgba(0, 0, 0, 0.58);
 	}
 
 	.mf-mobile-menu-head {

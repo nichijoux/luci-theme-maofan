@@ -1,7 +1,6 @@
 /* Maofan OpenWrt Dashboard Styles v0.3.0 */
 
 .mf-dashboard {
-	--mf-bg: #f4f6f9;
 	--mf-card: #ffffff;
 	--mf-card-subtle: #f6f8fa;
 	--mf-ink: #1f2328;
@@ -33,7 +32,6 @@
 }
 
 html[data-darkmode="true"] .mf-dashboard {
-	--mf-bg: #141619;
 	--mf-card: #1d2025;
 	--mf-card-subtle: #252931;
 	--mf-ink: #eef1f5;
@@ -473,12 +471,6 @@ html[data-darkmode="true"] .mf-dashboard {
 	color: var(--mf-ink);
 }
 
-.mf-kpi-sub {
-	margin-left: auto;
-	font-size: 11px;
-	color: var(--mf-muted);
-}
-
 .mf-kpi-val {
 	display: flex;
 	align-items: baseline;
@@ -627,22 +619,6 @@ html[data-darkmode="true"] .mf-dashboard {
 	text-align: right;
 }
 
-/* Main 2-column masonry-like vertical flow */
-.mf-grid {
-	display: grid;
-	grid-template-columns: minmax(0, 1.82fr) minmax(300px, 1fr);
-	gap: 16px;
-	align-items: start;
-}
-
-.mf-col-left,
-.mf-col-right {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-	min-width: 0;
-}
-
 /* Traffic chart tools & segmented control */
 .mf-traffic-tools {
 	display: flex;
@@ -771,19 +747,6 @@ html[data-darkmode="true"] .mf-dashboard {
 
 .mf-tip-dot.up {
 	background: var(--mf-up);
-}
-
-/* Internet info card */
-.mf-inset {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	background: var(--mf-card-subtle);
-	border-radius: 10px;
-	padding: 9px 12px;
-	font-size: 13px;
-	font-weight: 650;
-	margin-bottom: 4px;
 }
 
 .mf-proto-dot {
@@ -930,11 +893,6 @@ html[data-darkmode="true"] .mf-dashboard {
 	font-weight: 500;
 }
 
-.mf-notice-ico {
-	display: inline-flex;
-	flex: none;
-}
-
 .mf-notice-svg {
 	width: 15px;
 	height: 15px;
@@ -953,27 +911,6 @@ html[data-darkmode="true"] .mf-dashboard {
 .mf-notice.muted {
 	background: var(--mf-muted-bg);
 	color: var(--mf-muted-fg);
-}
-
-/* ASUS-style Ethernet Ports */
-.mf-ports-section {
-	margin-top: 14px;
-	padding-top: 14px;
-	border-top: 1px solid var(--mf-border);
-}
-
-.mf-ports-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	margin-bottom: 12px;
-}
-
-.mf-ports-title {
-	font-size: 12px;
-	font-weight: 650;
-	color: var(--mf-ink);
 }
 
 .mf-ports-legend {
@@ -1007,12 +944,6 @@ html[data-darkmode="true"] .mf-dashboard {
 
 html[data-darkmode="true"] .mf-dot.is-down {
 	background: #555e6b;
-}
-
-.mf-port-grid {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 10px 6px;
 }
 
 .mf-port-item {

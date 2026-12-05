@@ -4,7 +4,6 @@
 
 set -eu
 
-DEFAULT_VER="1.3.4-r11"
 MANIFEST_FILE="/etc/maofan/installed-files.list"
 
 ACTION="install"
@@ -40,6 +39,78 @@ MaoFan（猫点饭）ImmortalWrt 21.02-SNAPSHOT 主题与仪表盘安装脚本
   --uninstall         卸载 MaoFan 套件并恢复默认主题（不改动网络配置）
   -h, --help          显示帮助信息
 EOF
+}
+
+# Compare numeric major/minor/patch/release fields using POSIX awk (BusyBox compatible).
+select_package() {
+	selected_name="$(
+		for candidate in "$LOCAL_DIR"/"$1"_*.ipk; do
+			[ -f "$candidate" ] || continue
+			printf '%s\n' "${candidate##*/}"
+		done | awk -v package="$1" '
+		function fail(message) { print message > "/dev/stderr"; bad = 1 }
+		{
+			if (split($0, fields, "_") != 3 || fields[1] != package ||
+				fields[2] !~ /^[0-9]+\.[0-9]+\.[0-9]+-r[0-9]+$/ ||
+				fields[3] !~ /^[A-Za-z0-9][A-Za-z0-9.-]*\.ipk$/) {
+				fail("Invalid package filename: " $0); next
+			}
+			split(fields[2], version, /[.r-]+/)
+			comparison = 0
+			for (i = 1; i <= 4; i++) {
+				if (version[i] + 0 > best[i] + 0) { comparison = 1; break }
+				if (version[i] + 0 < best[i] + 0) { comparison = -1; break }
+			}
+			if (name == "" || comparison > 0) {
+				name = $0; count = 1
+				for (i = 1; i <= 4; i++) best[i] = version[i]
+			} else if (comparison == 0) count++
+		}
+		END {
+			if (count > 1) fail("Ambiguous highest version for " package)
+			if (bad) exit 1
+			if (name != "") print name
+		}'
+	)" || return 1
+	[ -z "$selected_name" ] || printf '%s/%s\n' "$LOCAL_DIR" "$selected_name"
+}
+
+package_version() {
+	version_name="${1##*/}"
+	version_name="${version_name#*_}"
+	printf '%s\n' "${version_name%%_*}"
+}
+
+select_packages() {
+	PKG_THEME="$(select_package luci-theme-maofan)" || die "主题包版本无效或存在歧义"
+	[ -n "$PKG_THEME" ] || die "在 ${LOCAL_DIR} 中未找到 luci-theme-maofan_*.ipk"
+	INSTALLED_VERSION="$(package_version "$PKG_THEME")"
+	if [ "$THEME_ONLY" -eq 0 ]; then
+		PKG_APP="$(select_package luci-app-maofan)" || die "仪表盘包版本无效或存在歧义"
+		PKG_DATA="$(select_package maofan-data)" || die "采集器包版本无效或存在歧义"
+		[ -n "$PKG_APP" ] && [ -n "$PKG_DATA" ] || die "缺少仪表盘或采集器包（如仅安装主题请加 --theme-only）"
+		[ "$(package_version "$PKG_APP")" = "$INSTALLED_VERSION" ] &&
+			[ "$(package_version "$PKG_DATA")" = "$INSTALLED_VERSION" ] ||
+			die "三个包版本不一致，拒绝混装：theme=$INSTALLED_VERSION app=$(package_version "$PKG_APP") data=$(package_version "$PKG_DATA")"
+	fi
+}
+
+verify_checksums() {
+	[ -f "$LOCAL_DIR/SHA256SUMS" ] || return 0
+	command -v sha256sum >/dev/null 2>&1 || return 0
+	for checksum_path in "$@"; do
+		checksum_name="${checksum_path##*/}"
+		expected_hash="$(awk -v name="$checksum_name" '
+			{ filename = $2; sub(/^\*/, "", filename) }
+			filename == name {
+				if (NF != 2 || length($1) != 64 || $1 ~ /[^0-9a-fA-F]/) bad = 1
+				hash = tolower($1); count++
+			}
+			END { if (bad || count != 1) exit 1; print hash }
+		' "$LOCAL_DIR/SHA256SUMS")" || die "SHA256SUMS 缺少有效唯一条目：$checksum_name"
+		actual_hash="$(sha256sum < "$checksum_path")" || die "无法校验：$checksum_name"
+		[ "${actual_hash%% *}" = "$expected_hash" ] || die "SHA256 校验失败：$checksum_name"
+	done
 }
 
 while [ "$#" -gt 0 ]; do
@@ -142,14 +213,11 @@ if [ -z "$LOCAL_DIR" ]; then
 fi
 [ -n "$LOCAL_DIR" ] && [ -d "$LOCAL_DIR" ] || die "未找到本地 .ipk 目录，请将 dist/*.ipk 上传至 /tmp 后重试，或使用 --local-dir <目录>"
 
-PKG_THEME="$(ls -1 "$LOCAL_DIR"/luci-theme-maofan_*.ipk 2>/dev/null | tail -n 1 || true)"
-PKG_APP="$(ls -1 "$LOCAL_DIR"/luci-app-maofan_*.ipk 2>/dev/null | tail -n 1 || true)"
-PKG_DATA="$(ls -1 "$LOCAL_DIR"/maofan-data_*.ipk 2>/dev/null | tail -n 1 || true)"
-
-[ -n "$PKG_THEME" ] || die "在 ${LOCAL_DIR} 中未找到 luci-theme-maofan_*.ipk"
-if [ "$THEME_ONLY" -eq 0 ]; then
-	[ -n "$PKG_DATA" ] || die "在 ${LOCAL_DIR} 中未找到 maofan-data_*.ipk（如仅安装主题请加 --theme-only）"
-	[ -n "$PKG_APP" ] || die "在 ${LOCAL_DIR} 中未找到 luci-app-maofan_*.ipk（如仅安装主题请加 --theme-only）"
+select_packages
+if [ "$THEME_ONLY" -eq 1 ]; then
+	verify_checksums "$PKG_THEME"
+else
+	verify_checksums "$PKG_THEME" "$PKG_APP" "$PKG_DATA"
 fi
 
 # 检查 Lua 5.1 运行环境（ImmortalWrt 21.02 LuCI 默认已预装）
@@ -269,7 +337,7 @@ rm -f /tmp/maofan-nat.json
 
 lan_ip="$(uci -q get network.lan.ipaddr 2>/dev/null | awk '{print $1}' | cut -d/ -f1 || true)"
 log "=============================================="
-log "MaoFan (${DEFAULT_VER}, ImmortalWrt 21.02) 安装完成！"
+log "MaoFan (${INSTALLED_VERSION}, ImmortalWrt 21.02) 安装完成！"
 if [ -n "$lan_ip" ]; then
 	log "请强制刷新或重新登录 LuCI：http://${lan_ip}/"
 else

@@ -1,0 +1,146 @@
+(function() {
+	'use strict';
+	var body = document.body;
+	var wallpapers = [];
+	var httpsPorts = [];
+	try {
+		wallpapers = JSON.parse(body.getAttribute('data-wallpapers') || '[]');
+		httpsPorts = JSON.parse(body.getAttribute('data-https-ports') || '[]');
+	} catch (e) {}
+	if (!Array.isArray(wallpapers)) wallpapers = [];
+	if (!Array.isArray(httpsPorts)) httpsPorts = [];
+	var pwd = document.getElementById('luci_password');
+	var user = document.getElementById('luci_username');
+	var pwdToggle = document.getElementById('mf-pwd-toggle');
+	var bgBtn = document.getElementById('mf-bg-next');
+	var layerA = document.getElementById('mf-photo-a');
+	var layerB = document.getElementById('mf-photo-b');
+
+	if (pwdToggle && pwd) {
+		pwdToggle.addEventListener('click', function() {
+			var show = pwd.type === 'password';
+			pwd.type = show ? 'text' : 'password';
+			pwdToggle.classList.toggle('is-shown', show);
+			pwdToggle.title = show ? '隐藏密码' : '显示密码';
+			pwd.focus();
+		});
+	}
+
+	// Three-layer wallpaper controller (local -> Bing/custom -> 4 ambient gradients)
+	var GRADIENT_COUNT = 4;
+	var gradIdx = Math.floor(Math.random() * GRADIENT_COUNT);
+	var wpIdx = -1;
+	var activeLayer = 0;
+	var loadingWp = false;
+	var photoFailed = false;
+
+	function setGradient(idx) {
+		gradIdx = ((idx % GRADIENT_COUNT) + GRADIENT_COUNT) % GRADIENT_COUNT;
+		body.setAttribute('data-gradient', String(gradIdx));
+	}
+
+	function showWallpaper(idx) {
+		if (!wallpapers.length || loadingWp) {
+			setGradient(gradIdx + 1);
+			return;
+		}
+		idx = ((idx % wallpapers.length) + wallpapers.length) % wallpapers.length;
+		var item = wallpapers[idx];
+		var url = item.url;
+		if (item.dynamic)
+			url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+
+		loadingWp = true;
+		if (bgBtn) bgBtn.classList.add('is-loading');
+
+		var settled = false;
+		var img = new Image();
+		var timer = setTimeout(function() {
+			if (settled) return;
+			settled = true;
+			loadingWp = false;
+			if (bgBtn) bgBtn.classList.remove('is-loading');
+			photoFailed = true;
+		}, 4000);
+
+		img.onload = function() {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			loadingWp = false;
+			photoFailed = false;
+			wpIdx = idx;
+			var nextEl = activeLayer === 0 ? layerA : layerB;
+			var prevEl = activeLayer === 0 ? layerB : layerA;
+			activeLayer = 1 - activeLayer;
+			if (nextEl) {
+				nextEl.style.backgroundImage = 'url(' + JSON.stringify(url) + ')';
+				nextEl.classList.add('is-visible');
+			}
+			if (prevEl) prevEl.classList.remove('is-visible');
+			body.classList.add('has-photo');
+			if (bgBtn) {
+				bgBtn.classList.remove('is-loading');
+				bgBtn.title = item.title ? (item.title + ' · 点击换一张') : '点击换一张壁纸';
+			}
+			try { sessionStorage.setItem('maofan-wp-idx', String(idx)); } catch (e) {}
+		};
+
+		img.onerror = function() {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			loadingWp = false;
+			photoFailed = true;
+			if (bgBtn) bgBtn.classList.remove('is-loading');
+			setGradient(gradIdx + 1);
+		};
+
+		img.src = url;
+	}
+
+	setGradient(gradIdx);
+	if (wallpapers.length) {
+		var savedIdx = null;
+		try {
+			var rawSaved = sessionStorage.getItem('maofan-wp-idx');
+			if (rawSaved != null && !isNaN(+rawSaved))
+				savedIdx = +rawSaved;
+		} catch (e) {}
+		var initIdx = (savedIdx != null && savedIdx >= 0 && savedIdx < wallpapers.length)
+			? savedIdx
+			: Math.floor(Math.random() * wallpapers.length);
+		showWallpaper(initIdx);
+	}
+
+	if (bgBtn) {
+		bgBtn.addEventListener('click', function() {
+			if (wallpapers.length > 1 && !photoFailed) {
+				var next = (wpIdx + 1) % wallpapers.length;
+				showWallpaper(next);
+			} else if (wallpapers.length === 1 && wallpapers[0].dynamic && !photoFailed) {
+				showWallpaper(0);
+			} else {
+				body.classList.remove('has-photo');
+				if (layerA) layerA.classList.remove('is-visible');
+				if (layerB) layerB.classList.remove('is-visible');
+				setGradient(gradIdx + 1);
+			}
+		});
+	}
+
+	if (user && !user.value)
+		user.focus();
+	else if (pwd)
+		pwd.focus();
+
+	if (body.getAttribute('data-https-probe') === '1' && document.location.protocol !== 'https:') {
+		httpsPorts.forEach(function(port) {
+			var url = 'https://' + window.location.hostname + ':' + port + window.location.pathname;
+			var img = new Image();
+			img.onload = function() { window.location = url; };
+			img.src = 'https://' + window.location.hostname + ':' + port + body.getAttribute('data-probe-icon') + '?' + Math.random();
+			setTimeout(function() { img.src = ''; }, 5000);
+		});
+	}
+})();

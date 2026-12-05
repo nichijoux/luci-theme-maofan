@@ -1,6 +1,17 @@
+var packageHelpers = typeof window !== 'undefined' && window.__mfThemeRuntime || {
+	createSvgIcon: typeof createSvgIcon === 'function' ? createSvgIcon : null,
+	formatFileSize: typeof formatFileSize === 'function' ? formatFileSize : null,
+	createDragDepth: typeof createDragDepth === 'function' ? createDragDepth : null,
+	THEME_ICON_PATHS: typeof THEME_ICON_PATHS !== 'undefined' ? THEME_ICON_PATHS : null
+};
 function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
+	var createSvgIcon = packageHelpers.createSvgIcon;
+	var formatFileSize = packageHelpers.formatFileSize;
+	var createDragDepth = packageHelpers.createDragDepth;
+	var THEME_ICON_PATHS = packageHelpers.THEME_ICON_PATHS;
 	var luci = window.L;
-	if (!/^(admin-system-opkg|admin-system-package-manager)$/.test(document.body.dataset.page)
+	var page = packageHelpers.resolvePage ? packageHelpers.resolvePage() : document.body.dataset.page;
+	if (!/^(admin-system-opkg|admin-system-packages|admin-system-package-manager)$/.test(page)
 		|| !luci || !luci.hasViewPermission() || !window.crypto)
 		return;
 
@@ -18,37 +29,8 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 		return document.createTextNode(String(value));
 	}
 
-	function formatBytes(bytes) {
-		if (bytes == null || !Number.isFinite(bytes) || bytes < 0)
-			return '';
-		if (bytes < 1024)
-			return bytes + ' B';
-		if (bytes < 1048576)
-			return (bytes / 1024).toFixed(1) + ' KB';
-		if (bytes < 1073741824)
-			return (bytes / 1048576).toFixed(2) + ' MB';
-		return (bytes / 1073741824).toFixed(2) + ' GB';
-	}
-
 	function makeSvg(paths, cls) {
-		if (typeof createSvgEl === 'function') {
-			var svg = createSvgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', 'class': cls });
-			paths.forEach(function(d) {
-				svg.appendChild(createSvgEl('path', { d: d }));
-			});
-			return svg;
-		}
-		var ns = 'http://www.w3.org/2000/svg';
-		var fallback = document.createElementNS(ns, 'svg');
-		fallback.setAttribute('viewBox', '0 0 24 24');
-		fallback.setAttribute('aria-hidden', 'true');
-		fallback.setAttribute('class', cls);
-		paths.forEach(function(d) {
-			var p = document.createElementNS(ns, 'path');
-			p.setAttribute('d', d);
-			fallback.appendChild(p);
-		});
-		return fallback;
+		return createSvgIcon(paths, { viewBox: '0 0 24 24', 'aria-hidden': 'true', 'class': cls });
 	}
 
 	var picker;
@@ -215,14 +197,14 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 
 			var pending = [];
 			var errorText = '';
-			var dragDepth = 0;
+			var dragDepth = createDragDepth();
 
 			var titlePrefix = E('span', { 'class': 'mf-dz-title-prefix' }, text('将 .ipk 软件包拖到此处，或 '));
 			var titleLink = E('span', { 'class': 'mf-dz-link' }, text('点击选择文件'));
 			var titleEl = E('div', { 'class': 'mf-dz-title' }, [titlePrefix, titleLink]);
 			var subEl = E('div', { 'class': 'mf-dz-sub' }, text('支持单选或多选 .ipk 文件，可分批拖入追加'));
 			var icoBox = E('div', { 'class': 'mf-dz-ico-box' }, [
-				makeSvg(['M12 16V5', 'M7.5 9.5L12 5l4.5 4.5', 'M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2'], 'mf-dz-svg')
+				makeSvg(THEME_ICON_PATHS.upload, 'mf-dz-svg')
 			]);
 			var emptyWrap = E('div', { 'class': 'mf-dz-empty' }, [icoBox, titleEl, subEl]);
 
@@ -253,7 +235,7 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 			}, text('✕'));
 			var summaryWrap = E('div', { 'class': 'mf-dz-selected mf-pkg-dz-summary', 'style': 'display:none' }, [
 				E('div', { 'class': 'mf-dz-file-ico' }, [
-					makeSvg(['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5', 'M9 14l2 2 4-4'], 'mf-dz-svg')
+					makeSvg(THEME_ICON_PATHS.document, 'mf-dz-svg')
 				]),
 				E('div', { 'class': 'mf-dz-file-meta' }, [summaryTitle, summarySub]),
 				E('div', { 'class': 'mf-dz-actions' }, [addMoreBtn, clearAllBtn])
@@ -302,7 +284,7 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 				emptyWrap.style.display = count > 0 ? 'none' : '';
 				summaryWrap.style.display = count > 0 ? 'flex' : 'none';
 				if (count > 0)
-					summaryTitle.textContent = '已选择 ' + count + ' 个软件包 · 共 ' + formatBytes(totalBytes);
+					summaryTitle.textContent = '已选择 ' + count + ' 个软件包 · 共 ' + formatFileSize(totalBytes);
 
 				if (errorText) {
 					errEl.textContent = errorText;
@@ -331,11 +313,11 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 					}, text('✕'));
 					list.appendChild(E('li', { 'class': 'mf-pkg-item' }, [
 						E('span', { 'class': 'mf-pkg-item-ico' }, [
-							makeSvg(['M12 2L3 7l9 5 9-5-9-5z', 'M3 12l9 5 9-5', 'M3 17l9 5 9-5'], 'mf-pkg-svg')
+							makeSvg(THEME_ICON_PATHS.package, 'mf-pkg-svg')
 						]),
 						E('span', { 'class': 'mf-pkg-item-meta' }, [
 							E('span', { 'class': 'mf-pkg-item-name', 'title': file.name }, text(file.name)),
-							E('span', { 'class': 'mf-pkg-item-size' }, text(formatBytes(file.size)))
+							E('span', { 'class': 'mf-pkg-item-size' }, text(formatFileSize(file.size)))
 						]),
 						removeBtn
 					]));
@@ -393,7 +375,7 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 			zone.addEventListener('dragenter', function(ev) {
 				ev.preventDefault();
 				ev.stopPropagation();
-				dragDepth++;
+				dragDepth.enter();
 				setDragActive(true);
 			});
 
@@ -409,15 +391,14 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 			zone.addEventListener('dragleave', function(ev) {
 				ev.preventDefault();
 				ev.stopPropagation();
-				dragDepth = Math.max(0, dragDepth - 1);
-				if (dragDepth === 0)
+				if (dragDepth.leave() === 0)
 					setDragActive(false);
 			});
 
 			zone.addEventListener('drop', function(ev) {
 				ev.preventDefault();
 				ev.stopPropagation();
-				dragDepth = 0;
+				dragDepth.reset();
 				setDragActive(false);
 				if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length)
 					addFiles(ev.dataTransfer.files);
@@ -504,8 +485,9 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 	var uploadLabels = uploadNames.concat('上传软件包').map(normalizeLabel);
 
 	observeLuciContainers(function(container) {
-		if (container.id !== 'maincontent')
+		if (container.id !== 'maincontent' || container._mfPackageUploadMounted)
 			return;
+		container._mfPackageUploadMounted = true;
 		container.addEventListener('click', function(event) {
 			var button = event.target.closest('.controls :is(button, .btn, [role="button"])');
 			if (picker === null || !button || button.matches(':disabled, [disabled], [aria-disabled="true"]'))
@@ -529,3 +511,6 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 		}, true);
 	});
 }
+
+if (typeof window !== 'undefined' && window.__mfThemeRuntime && typeof window.__mfThemeRuntime.registerPage === 'function')
+	window.__mfThemeRuntime.registerPage('package-upload', mountThemePackageUpload);

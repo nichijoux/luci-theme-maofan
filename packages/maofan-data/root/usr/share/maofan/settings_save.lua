@@ -22,7 +22,7 @@ if #raw_wan > 0 and raw_wan:lower() ~= "auto" then
 	local seen = {}
 	for part in raw_wan:gmatch("[^ \t\r\n,]+") do
 		if #part > 0 then
-			if #part > 32 or not part:match("^[A-Za-z0-9_]+$") then
+			if not common.valid_wan_token(part) then
 				reply(common.obj({ ok = false, error = "接口名称不合法：" .. part }))
 			end
 			if not seen[part] then
@@ -53,7 +53,7 @@ end
 
 -- Validate brand_title (plain text, max 48 bytes, no control chars or angle brackets)
 local raw_brand = common.trim(tostring(req.brand_title ~= nil and req.brand_title or ""))
-raw_brand = common.truncate_utf8(raw_brand:gsub("[\r\n\t<>]", ""), 48)
+raw_brand = common.clean_name(raw_brand:gsub("[\r\n\t<>]", ""))
 
 -- Validate wallpaper_mode
 local wp_mode = common.trim(tostring(req.wallpaper_mode ~= nil and req.wallpaper_mode or "bing")):lower()

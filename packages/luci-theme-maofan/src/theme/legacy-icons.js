@@ -355,30 +355,7 @@ function mountThemeLegacyIcons(observeLuciContainers, createSvgEl) {
 	}
 
 	function initLegacyIconModernizer() {
-		observeLuciContainers(function(target) {
-			upgradeLegacyIconsIn(target);
-			if (typeof MutationObserver === 'function') {
-				new MutationObserver(function(mutations) {
-					for (var i = 0; i < mutations.length; i++) {
-						var mut = mutations[i];
-						if (mut.type === 'attributes' && mut.target && mut.target.tagName === 'IMG') {
-							upgradeLegacyImg(mut.target);
-						} else if (mut.addedNodes && mut.addedNodes.length) {
-							for (var j = 0; j < mut.addedNodes.length; j++) {
-								var n = mut.addedNodes[j];
-								if (n && n.nodeType === 1 && !n.classList.contains('mf-luci-ico'))
-									upgradeLegacyIconsIn(n);
-							}
-						}
-					}
-				}).observe(target, {
-					childList: true,
-					subtree: true,
-					attributes: true,
-					attributeFilter: ['src']
-				});
-			}
-		});
+		observeLuciContainers(upgradeLegacyIconsIn);
 	}
 
 	initLegacyIconModernizer();

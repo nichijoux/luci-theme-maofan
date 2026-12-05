@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+const helpersSrc = readFileSync(new URL(
+	'../packages/luci-theme-maofan/src/theme/00-helpers.js', import.meta.url
+), 'utf8');
+
 const firewallStatusSrc = readFileSync(new URL(
-	'../packages/luci-theme-maofan/src/theme/firewall-status.js',
+	'../packages/luci-theme-maofan/src/theme-pages/firewall-status.js',
 	import.meta.url
 ), 'utf8');
 
@@ -313,7 +317,7 @@ function makeChain(tableKey, chainName, rows) {
 	return createEl('div', { attrs: { 'data-chain': chainName, 'data-empty': String(rows.length === 0) } }, [h4, table]);
 }
 
-function buildFirewallFixture() {
+function buildFirewallFixture(bridge = false) {
 	const inputRow1 = makeRuleRow(120, 'ACCEPT', 'tcp', 'wan', 'dpt:443', 'Allow-HTTPS');
 	const inputRow2 = makeRuleRow(0, 'zone_wan_input', 'all', 'wan', '-', 'Jump-WAN', true);
 	const inputChain = makeChain('ipv4-Filter', 'INPUT', [inputRow1, inputRow2]);
@@ -360,22 +364,60 @@ function buildFirewallFixture() {
 		getElementById(id) { return queryAll(body, `#${id}`)[0] || null; }
 	};
 
-	const mountFw = new Function('document', 'MutationObserver', 'requestAnimationFrame', 'setTimeout',
-		`${firewallStatusSrc}\nreturn mountThemeFirewallStatus;`
-	)(document, undefined, cb => cb(), cb => cb());
+	function UnexpectedObserver() { throw new Error('page modules must use shared subscriptions'); }
+	const runtime = new Function('document', `${helpersSrc}\nreturn { normalizeText, setAttrIfChanged, removeAttrIfPresent, setTextIfChanged, createSvgIcon, THEME_ICON_PATHS };`)(document);
+	let registered;
+	runtime.registerPage = (key, mount) => { assert.equal(key, 'firewall-status'); registered = mount; };
+	const mountFw = bridge
+		? new Function('window', 'document', 'requestAnimationFrame', 'setTimeout',
+			`(function() { "use strict"; ${firewallStatusSrc}\n})();`)(
+			{ __mfThemeRuntime: runtime }, document, cb => cb(), cb => cb()) || registered
+		: new Function('document', 'MutationObserver', 'requestAnimationFrame', 'setTimeout',
+			`${helpersSrc}\n${firewallStatusSrc}\nreturn mountThemeFirewallStatus;`
+		)(document, UnexpectedObserver, cb => cb(), cb => cb());
 	const mountStatus = new Function('document', 'MutationObserver', 'requestAnimationFrame',
 		`${statusPagesSrc}\nreturn mountThemeStatusPages;`
 	)(document, undefined, cb => cb());
 
-	mountFw(cb => cb(view));
+	let onBatch;
+	let onRoot;
+	mountFw((cb, batch) => { onRoot = cb; onBatch = batch; cb(view); });
 	mountStatus(cb => cb(view));
 
 	return {
+		notify(records, roots = [view]) { roots.forEach(onRoot); onBatch(records, roots); },
 		view, toolbar, tabWrap, ipv4Tab,
 		filterTable, natTable, inputChain, wanChain, natChain,
 		inputRow1, inputRow2, wanRow1, natRow1
 	};
 }
+
+test('firewall standalone IIFE registers and uses runtime helpers', () => {
+	const fx = buildFirewallFixture(true);
+	assert.equal(fx.view.querySelectorAll('.mf-fw-controls').length, 1);
+	assert.equal(fx.view.querySelector('.mf-fw-count').textContent, '2 表 · 3 链 · 4 规则');
+});
+
+test('firewall shared batches update affected cards and preserve one controls bar', () => {
+	const fx = buildFirewallFixture();
+	const controls = fx.tabWrap.querySelector('.mf-fw-controls');
+	const badge = controls.querySelector('.mf-fw-count');
+	const table = fx.inputChain.querySelector('table');
+	const row = makeRuleRow(3, 'ACCEPT', 'tcp', 'lan', '', 'new rule');
+	table.appendChild(row);
+
+	fx.notify([{ type: 'childList', target: fx.toolbar, addedNodes: [] }]);
+	assert.equal(badge.textContent, '2 表 · 3 链 · 4 规则', 'unrelated toolbar changes are ignored');
+	fx.notify([{ type: 'childList', target: table, addedNodes: [row] }], [table, fx.view]);
+	assert.equal(badge.textContent, '2 表 · 3 链 · 5 规则');
+	assert.equal(fx.view.querySelectorAll('.mf-fw-controls').length, 1);
+
+	controls.querySelector('.mf-fw-search').value = 'new rule';
+	controls.querySelector('.mf-fw-search').dispatchEvent({ type: 'input' });
+	row.children[9].textContent = 'changed rule';
+	fx.notify([{ type: 'characterData', target: row.children[9] }]);
+	assert.equal(badge.textContent, '命中 0 / 5 规则');
+});
 
 test('firewall tables and chains expand/collapse cleanly without breaking native structure or toolbar detection', () => {
 	const fx = buildFirewallFixture();

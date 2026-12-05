@@ -1,10 +1,25 @@
+var firewallHelpers = typeof window !== 'undefined' && window.__mfThemeRuntime || {
+	normalizeText: typeof normalizeText === 'function' ? normalizeText : null,
+	setAttrIfChanged: typeof setAttrIfChanged === 'function' ? setAttrIfChanged : null,
+	removeAttrIfPresent: typeof removeAttrIfPresent === 'function' ? removeAttrIfPresent : null,
+	setTextIfChanged: typeof setTextIfChanged === 'function' ? setTextIfChanged : null,
+	createSvgIcon: typeof createSvgIcon === 'function' ? createSvgIcon : null,
+	THEME_ICON_PATHS: typeof THEME_ICON_PATHS !== 'undefined' ? THEME_ICON_PATHS : null
+};
 function mountThemeFirewallStatus(observeLuciContainers) {
+	var runtime = firewallHelpers;
+	var normalizeText = runtime.normalizeText;
+	var setAttrIfChanged = runtime.setAttrIfChanged;
+	var removeAttrIfPresent = runtime.removeAttrIfPresent;
+	var setTextIfChanged = runtime.setTextIfChanged;
+	var createSvgIcon = runtime.createSvgIcon;
+	var THEME_ICON_PATHS = runtime.THEME_ICON_PATHS;
 	/* ============================================================================
 	 * Status → Firewall (iptables / nftables)
 	 * Collapsible Table/Chain sections + Search & Multi-facet Filter Bar
 	 * Page gated: zero work (no observer, no query) on every other page.
 	 * ============================================================================ */
-	var page = (document.body && document.body.getAttribute('data-page')) || '';
+	var page = runtime.resolvePage ? runtime.resolvePage() : (document.body && document.body.getAttribute('data-page')) || '';
 	if (!/^admin-status-(?:iptables|nftables)/.test(page))
 		return;
 
@@ -17,25 +32,6 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 		{ value: 'REJECT', label: 'REJECT' },
 		{ value: 'OTHER', label: 'NAT/跳转' }
 	];
-
-	function normalizeText(str) {
-		return String(str || '').replace(/\s+/g, ' ').trim();
-	}
-
-	function setAttrIfChanged(el, name, val) {
-		if (el.getAttribute(name) !== val)
-			el.setAttribute(name, val);
-	}
-
-	function removeAttrIfPresent(el, name) {
-		if (el.hasAttribute(name))
-			el.removeAttribute(name);
-	}
-
-	function setTextIfChanged(el, text) {
-		if (el && el.textContent !== text)
-			el.textContent = text;
-	}
 
 	function tableDisplayName(raw) {
 		var s = String(raw || '').trim();
@@ -106,28 +102,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 		return btn;
 	}
 
-	function createSvgIcon(pathD) {
-		var svg = document.createElementNS
-			? document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-			: document.createElement('span');
-		if (svg.setAttribute) {
-			svg.setAttribute('viewBox', '0 0 16 16');
-			svg.setAttribute('width', '14');
-			svg.setAttribute('height', '14');
-			svg.setAttribute('fill', 'none');
-			svg.setAttribute('aria-hidden', 'true');
-		}
-		if (document.createElementNS) {
-			var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-			p.setAttribute('d', pathD);
-			p.setAttribute('stroke', 'currentColor');
-			p.setAttribute('stroke-width', '1.75');
-			p.setAttribute('stroke-linecap', 'round');
-			p.setAttribute('stroke-linejoin', 'round');
-			svg.appendChild(p);
-		}
-		return svg;
-	}
+	var subscriptions = [];
 
 	function mountOnRoot(root) {
 		if (!root || root.nodeType !== 1 || root._mfFwMounted)
@@ -214,7 +189,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			var searchIcon = document.createElement('span');
 			searchIcon.className = 'mf-fw-search-icon';
 			searchIcon.setAttribute('aria-hidden', 'true');
-			searchIcon.appendChild(createSvgIcon('M7.2 12.2a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm6.8 1.8-3.1-3.1'));
+			searchIcon.appendChild(createSvgIcon(THEME_ICON_PATHS.search));
 
 			searchInput = document.createElement('input');
 			searchInput.type = 'search';
@@ -467,7 +442,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			var chevron = document.createElement('span');
 			chevron.className = 'mf-fw-chevron';
 			chevron.setAttribute('aria-hidden', 'true');
-			chevron.appendChild(createSvgIcon('M4 6.2 8 10.2 12 6.2'));
+			chevron.appendChild(createSvgIcon(THEME_ICON_PATHS.chevron));
 
 			var titleSpan = document.createElement('span');
 			titleSpan.className = 'mf-fw-table-title';
@@ -783,21 +758,48 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 		}, true);
 
 		applyAll();
-		if (typeof MutationObserver === 'function') {
-			var pending = false;
-			new MutationObserver(function() {
-				if (pending)
-					return;
-				pending = true;
-				requestAnimationFrame(function() {
-					pending = false;
-					applyAll();
+		var pending = false;
+		subscriptions.push({ root: root, schedule: function(records) {
+			if (pending || !records.some(function(record) {
+				var node = record.target;
+				var inCard = node === root;
+				while (node && node !== root) {
+					if (node.classList && node.classList.contains('mf-fw-controls'))
+						return false;
+					if (node.hasAttribute && (node.hasAttribute('data-table') || node.hasAttribute('data-chain')))
+						inCard = true;
+					node = node.parentNode;
+				}
+				var addsSection = Array.from(record.addedNodes || []).some(function(added) {
+					return added.nodeType === 1 && ((added.hasAttribute && added.hasAttribute('data-table'))
+						|| (added.querySelector && added.querySelector('[data-table]')));
 				});
-			}).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-tab-active', 'data-hide-empty'] });
-		}
+				return node === root && (((inCard || addsSection) && (record.type === 'childList'
+					|| record.type === 'characterData'))
+					|| record.attributeName === 'data-tab-active'
+					|| record.attributeName === 'data-hide-empty');
+			}))
+				return;
+			pending = true;
+			requestAnimationFrame(function() {
+				pending = false;
+				applyAll();
+			});
+		} });
 	}
 
 	observeLuciContainers(function(target) {
+		if (subscriptions.some(function(sub) {
+			for (var node = target; node; node = node.parentNode)
+				if (node === sub.root) return true;
+			return false;
+		})) return;
 		mountOnRoot(target);
+	}, function(records) {
+		subscriptions = subscriptions.filter(function(sub) { return sub.root.isConnected !== false; });
+		subscriptions.forEach(function(sub) { sub.schedule(records); });
 	});
 }
+
+if (typeof window !== 'undefined' && window.__mfThemeRuntime && typeof window.__mfThemeRuntime.registerPage === 'function')
+	window.__mfThemeRuntime.registerPage('firewall-status', mountThemeFirewallStatus);

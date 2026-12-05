@@ -708,7 +708,8 @@ pre {
 }
 
 /* Unified MaoFan Custom Select Component (.mf-select) */
-select.mf-native-select-hidden {
+select.mf-native-select-hidden,
+input[type="file"].mf-native-file-hidden {
 	position: absolute !important;
 	width: 1px !important;
 	height: 1px !important;

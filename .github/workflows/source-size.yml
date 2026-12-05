@@ -1,17 +1,21 @@
-name: Check package source sizes
+name: Check package sources and tests
 
 on:
   pull_request:
     paths:
       - 'packages/**'
-      - 'tests/check_source_size.py'
-      - '.github/workflows/source-size.yml'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'install.sh'
+      - '.github/workflows/**'
   push:
     branches: [main]
     paths:
       - 'packages/**'
-      - 'tests/check_source_size.py'
-      - '.github/workflows/source-size.yml'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'install.sh'
+      - '.github/workflows/**'
 
 permissions:
   contents: read
@@ -21,4 +25,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tests/check_source_size.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Validate sources and run all unit tests
+        run: |
+          sh -n install.sh
+          python3 tests/check_source_size.py
+          python3 tests/validate_lua.py
+          python3 scripts/check-js.py --check
+          node --test tests/*.test.mjs

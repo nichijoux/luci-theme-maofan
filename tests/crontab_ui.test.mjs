@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const crontabParserSrc = readFileSync(new URL(
-	'../packages/luci-theme-maofan/src/theme/crontab-parser.js',
+	'../packages/luci-theme-maofan/src/theme-pages/crontab-parser.js',
 	import.meta.url
 ), 'utf8');
 
 const crontabSrc = readFileSync(new URL(
-	'../packages/luci-theme-maofan/src/theme/crontab-ui.js',
+	'../packages/luci-theme-maofan/src/theme-pages/crontab-ui.js',
 	import.meta.url
 ), 'utf8');
 
@@ -231,25 +231,90 @@ function queryAll(root, selector) {
 	return results;
 }
 
-function buildCrontabFixture(initialValue) {
+function buildCrontabFixture(initialValue, options = {}) {
 	const textarea = createEl('textarea', { value: initialValue });
+	const holder = createEl('p', {}, options.delayed ? [] : [textarea]);
 	const view = createEl('div', { id: 'view' }, [
 		createEl('h2', { text: '计划任务' }),
 		createEl('p', { className: 'cbi-section-descr', text: '这是系统计划任务。' }),
-		createEl('p', {}, [textarea])
+		holder
 	]);
-	const body = createEl('body', { attrs: { 'data-page': 'admin-system-crontab' } }, [view]);
-	const document = {
-		body,
-		createElement: tag => createEl(tag),
-		addEventListener() {}
+	const actions = createEl('div', { className: 'cbi-page-actions' });
+	const saveBtn = createEl('button', { className: 'cbi-button-save' }, [createEl('span', { text: 'Save' })]);
+	const resetBtn = createEl('button', { className: 'cbi-button-reset', text: 'Reset' });
+	const cancelBtn = createEl('button', { text: 'Cancel' });
+	[saveBtn, resetBtn, cancelBtn].forEach(button => actions.appendChild(button));
+	const body = createEl('body', { attrs: { 'data-page': options.page || 'admin-system-crontab' } }, [view, actions]);
+	const document = createEl('document', {}, [body]);
+	document.body = body;
+	document.createElement = tag => createEl(tag);
+	const fs = { write: options.write || (() => Promise.resolve()) };
+	const luciView = { handleSave() {
+		const value = (textarea.value || '').trim().replace(/\r\n/g, '\n') + '\n';
+		return fs.write('/etc/crontabs/root', value).then(() => {
+			if (options.normalizeOnSave !== false) textarea.value = value;
+		}).catch(() => {}); // Native LuCI catches failures, too.
+	} };
+	const window = { L: { require(name) {
+		assert.equal(name, 'fs');
+		return { then(resolve) { resolve(fs); } };
+	} } };
+	saveBtn.addEventListener('click', ev => { luciView.handleSave(ev); });
+
+	let now = 0;
+	let nextId = 0;
+	const timers = new Map();
+	const setTimer = (callback, delay = 0) => {
+		const id = ++nextId;
+		timers.set(id, { callback, due: now + delay });
+		return id;
 	};
-	const mount = new Function('document', 'MutationObserver', 'requestAnimationFrame', 'setTimeout',
-		`${crontabParserSrc}\n${crontabSrc}\nreturn mountThemeCrontabUI;`
-	)(document, undefined, cb => cb(), cb => cb());
-	mount(cb => cb(view));
-	return { view, textarea };
+	function advance(ms = 1000) {
+		now += ms;
+		for (const [id, timer] of [...timers]) {
+			if (timer.due <= now && timers.delete(id)) timer.callback();
+		}
+	}
+	let listener;
+	let unsubscribeCount = 0;
+	let computeCount = 0;
+	let registered;
+	if (options.bridge) window.__mfThemeRuntime = {
+		registerPage(key, mount) { assert.equal(key, 'crontab'); registered = mount; }
+	};
+	const mount = new Function('document', 'window', 'MutationObserver', 'requestAnimationFrame', 'setTimeout', 'clearTimeout', 'onCompute',
+		`${options.bridge ? '(function() { "use strict";' : ''}${crontabParserSrc}\n
+		const originalEngine = createCrontabEngine;
+		createCrontabEngine = function() {
+			const engine = originalEngine();
+			const compute = engine.computeNextRuns;
+			engine.computeNextRuns = function(...args) { onCompute(); return compute(...args); };
+			return engine;
+		};
+		${crontabSrc}\n${options.bridge ? '})();' : 'return mountThemeCrontabUI;'}`
+	)(document, window, function() { throw new Error('Cron must use the shared observer'); }, cb => cb(), setTimer,
+		id => timers.delete(id), () => computeCount++) || registered;
+	mount(cb => {
+		listener = cb;
+		cb(options.initialRoot === 'textarea' ? textarea : view);
+		return () => { unsubscribeCount++; listener = null; };
+	});
+	return {
+		view, textarea, document, luciView, fs, saveBtn, resetBtn, cancelBtn, advance,
+		get unsubscribeCount() { return unsubscribeCount; },
+		get computeCount() { return computeCount; },
+		get pendingTimers() { return timers.size; },
+		setValue(value) { textarea.value = value; textarea.dispatchEvent({ type: 'input' }); },
+		attach() { holder.appendChild(textarea); },
+		emit(root = textarea) { if (listener) listener(root); }
+	};
 }
+
+test('crontab standalone bundle registers through runtime and mounts its parser and UI', () => {
+	const fx = buildCrontabFixture('0 3 * * * /sbin/reboot\n', { bridge: true });
+	assert.equal(fx.view.querySelectorAll('.mf-cron-item').length, 1);
+	assert.equal(fx.view.querySelectorAll('textarea').length, 1);
+});
 
 test('crontab visual mode parses active & commented tasks, preserves comments, and syncs toggles to native textarea', () => {
 	const initial = [
@@ -285,7 +350,7 @@ test('crontab visual mode parses active & commented tasks, preserves comments, a
 });
 
 test('crontab guided builder creates tasks with templates, validates invalid custom fields, and edits existing tasks', () => {
-	const { view, textarea } = buildCrontabFixture('0 3 * * * /usr/bin/a.sh\n');
+	const { view, textarea, advance } = buildCrontabFixture('0 3 * * * /usr/bin/a.sh\n');
 
 	// Open builder via "+ 新建任务"
 	view.querySelector('.mf-cron-bar .mf-cron-primary-btn').click();
@@ -313,6 +378,7 @@ test('crontab guided builder creates tasks with templates, validates invalid cus
 	const minInput = builder.querySelector('input[data-field="min"]');
 	minInput.value = '99';
 	minInput.dispatchEvent({ type: 'input' });
+	advance(150);
 	assert.equal(builder.querySelector('.mf-cron-preview').classList.contains('is-invalid'), true);
 
 	builder.querySelector('.mf-cron-cmd-input').value = '/bin/true';
@@ -342,4 +408,191 @@ test('crontab raw mode toggles cleanly, flags syntax errors live, and syncs vali
 	assert.equal(view.querySelector('.mf-cron-lint-pill').textContent, '语法正常');
 	assert.equal(view.querySelector('.mf-cron-lint-detail').hidden, true);
 	assert.equal(view.querySelectorAll('.mf-cron-item').length, 2);
+});
+
+test('editing a disabled custom task preserves its fields and reads the enabled checkbox directly', () => {
+	const f = buildCrontabFixture('# 5 4 15 2 1 /bin/old\n');
+	f.view.querySelector('.mf-cron-item-btn').click();
+	const builder = f.view.querySelector('.mf-cron-builder');
+	assert.equal(builder.querySelector('.mf-cron-expr-code').textContent, '5 4 15 2 1');
+	const enabled = builder.querySelector('.mf-cron-enable-check input');
+	assert.equal(enabled.checked, false);
+	builder.querySelector('.mf-cron-cmd-input').value = '/bin/new';
+	builder.querySelector('.mf-cron-builder-btns .mf-cron-primary-btn').click();
+	assert.equal(f.textarea.value, '# 5 4 15 2 1 /bin/new\n');
+	f.view.querySelector('.mf-cron-item-btn').click();
+	enabled.checked = true;
+	builder.querySelector('.mf-cron-builder-btns .mf-cron-primary-btn').click();
+	assert.equal(f.textarea.value, '5 4 15 2 1 /bin/new\n');
+	assert.equal(f.view.querySelectorAll('.mf-cron-item').length, 1);
+});
+
+const engine = new Function(`${crontabParserSrc}\nreturn createCrontabEngine();`)();
+
+test('next runs respect a calendar year cutoff across sparse dates and leap years', () => {
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '1', '1', '*'], 3,
+		new Date(2025, 0, 1)), ['01-01 00:00']);
+	assert.deepEqual(engine.computeNextRuns(['1', '0', '1', '1', '*'], 3,
+		new Date(2025, 0, 1)), ['01-01 00:01']);
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '29', '2', '*'], 3,
+		new Date(2025, 2, 1)), []);
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '29', '2', '*'], 3,
+		new Date(2023, 2, 1)), ['02-29 00:00']);
+	assert.deepEqual(engine.computeNextRuns(['*', '*', '*', '*', '*'], 3,
+		new Date(2025, 0, 1, 12, 0, 59)), ['01-01 12:01', '01-01 12:02', '01-01 12:03']);
+});
+
+test('impossible month dates preserve DOM/DOW OR, date lists, and Sunday alias', () => {
+	const base = new Date(2025, 0, 31);
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '31', '2', '*'], 3, base), []);
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '31', '2,4,5', '*'], 3, base), ['05-31 00:00']);
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '29,31', '2', '*'], 3,
+		new Date(2023, 2, 1)), ['02-29 00:00']);
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '31', '2', '1'], 3, base),
+		['02-03 00:00', '02-10 00:00', '02-17 00:00']);
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '31', '2', '7'], 3, base),
+		['02-02 00:00', '02-09 00:00', '02-16 00:00']);
+	assert.deepEqual(engine.computeNextRuns(['0', '0', '15', '2', '1'], 4, base),
+		['02-03 00:00', '02-10 00:00', '02-15 00:00', '02-17 00:00']);
+});
+
+test('preview debounces numeric and custom input and cancels pending work', () => {
+	const f = buildCrontabFixture('');
+	f.view.querySelector('.mf-cron-bar .mf-cron-primary-btn').click();
+	const builder = f.view.querySelector('.mf-cron-builder');
+	const hour = builder.querySelector('input');
+	const before = f.computeCount;
+	for (const value of ['1', '12', '23']) {
+		hour.value = value;
+		hour.dispatchEvent({ type: 'input' });
+	}
+	assert.equal(f.computeCount, before);
+	assert.equal(f.pendingTimers, 1);
+	f.advance(149);
+	assert.equal(f.computeCount, before);
+	f.advance(1);
+	assert.equal(f.computeCount, before + 1);
+	assert.equal(builder.querySelector('.mf-cron-expr-code').textContent, '0 23 * * *');
+	builder.querySelector('button[data-sched="custom"]').click();
+	const minute = builder.querySelector('input[data-field="min"]');
+	for (const value of ['9', '99']) {
+		minute.value = value;
+		minute.dispatchEvent({ type: 'input' });
+	}
+	assert.equal(f.pendingTimers, 1);
+	f.advance(150);
+	assert.equal(builder.querySelector('.mf-cron-preview').classList.contains('is-invalid'), true);
+	assert.equal(builder.querySelector('.mf-cron-preview-next').textContent, '');
+	minute.value = '15';
+	minute.dispatchEvent({ type: 'input' });
+	builder.querySelector('button[data-sched="daily"]').click();
+	assert.equal(f.pendingTimers, 0);
+	builder.querySelector('input').dispatchEvent({ type: 'input' });
+	builder.querySelector('.mf-cron-builder-btns .mf-fw-action-btn').click();
+	assert.equal(f.pendingTimers, 0);
+});
+
+test('mounting unsubscribes after synchronous and incremental textarea notifications', () => {
+	for (const options of [{}, { initialRoot: 'textarea' }]) {
+		const f = buildCrontabFixture('0 3 * * * /bin/true\n', options);
+		assert.equal(f.unsubscribeCount, 1);
+		f.emit(f.textarea);
+		assert.equal(f.view.querySelectorAll('.mf-cron-shell').length, 1);
+	}
+	const f = buildCrontabFixture('', { delayed: true });
+	assert.equal(f.unsubscribeCount, 0);
+	f.emit(createEl('span'));
+	assert.equal(f.unsubscribeCount, 0);
+	f.attach();
+	f.emit(f.textarea);
+	assert.equal(f.unsubscribeCount, 1);
+	assert.equal(f.view.querySelectorAll('.mf-cron-shell').length, 1);
+	assert.equal(f.view.querySelectorAll('textarea').length, 1);
+	const other = buildCrontabFixture('', { page: 'admin-status-overview' });
+	assert.equal(other.view.querySelector('.mf-cron-shell'), null);
+});
+
+function deferred() {
+	let resolve, reject;
+	const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+	return { promise, resolve, reject };
+}
+
+test('Reset, Cancel, and failed writes never advance the baseline', async () => {
+	const write = deferred();
+	const f = buildCrontabFixture('# original\n', { write: () => write.promise });
+	const dirty = f.view.querySelector('.mf-cron-dirty');
+	f.setValue('# changed\n');
+	f.resetBtn.click();
+	f.cancelBtn.click();
+	f.advance();
+	assert.equal(dirty.hidden, false);
+	const saving = f.luciView.handleSave();
+	f.advance(10000);
+	assert.equal(dirty.hidden, false);
+	write.reject(new Error('permission denied'));
+	await saving; // Native handler catches failures, returning a resolved promise.
+	f.advance();
+	assert.equal(dirty.hidden, false);
+	f.setValue('# original\n');
+	assert.equal(dirty.hidden, true);
+});
+
+test('successful writes retain submitted text when edits happen during a save', async () => {
+	const write = deferred();
+	const f = buildCrontabFixture('# original\n', {
+		write: () => write.promise, normalizeOnSave: false
+	});
+	const dirty = f.view.querySelector('.mf-cron-dirty');
+	f.setValue('# submitted\n');
+	const saving = f.luciView.handleSave();
+	f.setValue('# later edit\n');
+	write.resolve();
+	await saving;
+	f.advance();
+	assert.equal(dirty.hidden, false);
+	f.setValue('# submitted\n');
+	assert.equal(dirty.hidden, true);
+	f.setValue('# submitted\n\n');
+	assert.equal(dirty.hidden, false);
+});
+
+test('native normalization and unrelated writes do not corrupt the baseline', async () => {
+	const writes = [];
+	const f = buildCrontabFixture('# original\n', { write: (...args) => {
+		writes.push(args);
+		return Promise.resolve('ok');
+	} });
+	f.setValue('  # saved\r\n\r\n');
+	f.saveBtn.querySelector('span').click();
+	await new Promise(resolve => setImmediate(resolve));
+	f.advance();
+	assert.deepEqual(writes, [['/etc/crontabs/root', '# saved\n']]);
+	assert.equal(f.textarea.value, '# saved\n');
+	assert.equal(f.view.querySelector('.mf-cron-dirty').hidden, true);
+	f.setValue('# unsaved\n');
+	assert.equal(await f.fs.write('/tmp/example', 'other'), 'ok');
+	f.advance();
+	assert.equal(f.view.querySelector('.mf-cron-dirty').hidden, false);
+});
+
+test('older completed writes cannot replace a newer successful baseline', async () => {
+	const first = deferred();
+	const second = deferred();
+	const queue = [first, second];
+	const f = buildCrontabFixture('', {
+		write: () => queue.shift().promise, normalizeOnSave: false
+	});
+	f.setValue('# first\n');
+	const save1 = f.luciView.handleSave();
+	f.setValue('# second\n');
+	const save2 = f.luciView.handleSave();
+	second.resolve();
+	await save2;
+	first.resolve();
+	await save1;
+	f.advance();
+	assert.equal(f.view.querySelector('.mf-cron-dirty').hidden, true);
+	f.setValue('# first\n');
+	assert.equal(f.view.querySelector('.mf-cron-dirty').hidden, false);
 });
