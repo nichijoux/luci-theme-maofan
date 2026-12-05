@@ -325,6 +325,28 @@ body[data-page="admin-network-diagnostics"] :is(pre, textarea, .command-output) 
 		background: var(--mf-card);
 	}
 
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group {
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > input[type="text"] {
+		flex: 1 1 100%;
+		border-radius: 9px;
+	}
+
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > :is(select, .mf-select, button, .btn, .cbi-button) {
+		flex: 1 1 0;
+		min-width: 0;
+		max-width: 100%;
+		margin-left: 0;
+		border-radius: 9px;
+	}
+
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > .mf-select .mf-select-trigger {
+		border-radius: 9px;
+	}
+
 	body[data-page="admin-network-diagnostics"] #maincontent .table input[type="text"],
 	body[data-page="admin-network-diagnostics"] #maincontent .diag-action > :is(.cbi-button, .cbi-dropdown) {
 		box-sizing: border-box;

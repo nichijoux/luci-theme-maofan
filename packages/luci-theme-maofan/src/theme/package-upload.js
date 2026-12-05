@@ -18,7 +18,8 @@ function mountThemePackageUpload(observeLuciContainers) {
 		return document.createTextNode(String(value));
 	}
 
-	Promise.all([luci.require('fs'), luci.require('ui'), luci.require('rpc')]).then(async function(modules) {
+	var picker;
+	var ready = Promise.all([luci.require('fs'), luci.require('ui'), luci.require('rpc')]).then(async function(modules) {
 		var fs = modules[0], ui = modules[1], rpc = modules[2];
 		var canAccess = rpc.declare({
 			object: 'session',
@@ -26,8 +27,13 @@ function mountThemePackageUpload(observeLuciContainers) {
 			params: ['scope', 'object', 'function'],
 			expect: { access: false }
 		});
-		if (!await canAccess('file', uploadPrefix + batchId() + '-0.ipk', 'write'))
-			return;
+		var testPath = uploadPrefix + batchId() + '-0.ipk';
+		var access = await Promise.all([
+			canAccess('file', testPath, 'write'),
+			canAccess('file', command + ' install ' + testPath, 'exec')
+		]);
+		if (!access.every(Boolean))
+			return null;
 
 		var active = false;
 
@@ -61,7 +67,7 @@ function mountThemePackageUpload(observeLuciContainers) {
 			var prefix = uploadPrefix + batchId() + '-';
 			var paths = [];
 			var status = E('p', { 'role': 'status' });
-			ui.showModal('批量安装软件包', [
+			ui.showModal('上传并安装软件包', [
 				status,
 				E('div', { 'class': 'right' }, E('button', {
 					'type': 'button',
@@ -69,7 +75,7 @@ function mountThemePackageUpload(observeLuciContainers) {
 					'data-mf-modal-dismiss': '',
 					'click': function() { ui.hideModal(); }
 				}, '关闭'))
-			], 'mf-batch-package-modal');
+			], 'mf-package-upload-modal');
 			var installing = false;
 			var result;
 			var message;
@@ -123,16 +129,16 @@ function mountThemePackageUpload(observeLuciContainers) {
 			}, installing ? '关闭并刷新' : '关闭')));
 			active = false;
 			if (status.isConnected && document.body.classList.contains('modal-overlay-active')) {
-				ui.showModal('批量安装结果', content, 'mf-batch-package-modal');
+				ui.showModal('软件包安装结果', content, 'mf-package-upload-modal');
 			} else {
-				ui.addNotification('批量安装结果', [
+				ui.addNotification('软件包安装结果', [
 					E('p', {}, text(message)),
 					E('button', {
 						'type': 'button',
 						'class': 'btn',
 						'click': function() {
 							if (!active)
-								ui.showModal('批量安装结果', content, 'mf-batch-package-modal');
+								ui.showModal('软件包安装结果', content, 'mf-package-upload-modal');
 						}
 					}, '查看日志')
 				]);
@@ -146,11 +152,11 @@ function mountThemePackageUpload(observeLuciContainers) {
 				'type': 'file',
 				'accept': '.ipk',
 				'multiple': '',
-				'id': 'mf-batch-packages',
+				'id': 'mf-package-upload-files',
 				'data-mf-native': 'true'
 			});
 			var pending = [];
-			var list = E('ul', { 'class': 'mf-batch-package-list' });
+			var list = E('ul', { 'class': 'mf-package-upload-list' });
 			var hint = E('p', { 'role': 'status' });
 			var submit = E('button', {
 				'type': 'button',
@@ -175,8 +181,8 @@ function mountThemePackageUpload(observeLuciContainers) {
 					? '请选择非空的 .ipk 文件。无法使用：' + invalid.name
 					: '已选择 ' + pending.length + ' 个软件包';
 			});
-			ui.showModal('批量上传软件包', [
-				E('p', {}, '请选择来自可信来源的 .ipk 文件。确认后会一并安装。'),
+			ui.showModal('上传软件包', [
+				E('p', {}, '请选择一个或多个来自可信来源的 .ipk 文件。'),
 				E('label', { 'for': input.id }, '选择软件包'),
 				input, hint, list,
 				E('div', { 'class': 'right' }, [
@@ -186,27 +192,52 @@ function mountThemePackageUpload(observeLuciContainers) {
 					}, '取消'),
 					submit
 				])
-			], 'mf-batch-package-modal');
+			], 'mf-package-upload-modal');
 			input.focus();
 		}
 
-		observeLuciContainers(function(container) {
-			if (container.id !== 'maincontent')
-				return;
-			function addButton() {
-				var update = container.querySelector('.controls button[data-command="update"]:enabled');
-				if (!update || update.parentNode.querySelector('.mf-batch-package-button'))
-					return;
-				update.parentNode.appendChild(E('button', {
-					'type': 'button',
-					'class': 'btn cbi-button-action mf-batch-package-button',
-					'click': openPicker
-				}, '批量上传…'));
-			}
-			addButton();
-			new MutationObserver(addButton).observe(container, { childList: true, subtree: true });
-		});
+		return openPicker;
 	}).catch(function(error) {
-		console.warn('MaoFan batch upload unavailable', error);
+		console.warn('MaoFan package upload unavailable', error);
+		return null;
+	}).then(function(open) {
+		picker = open;
+		return open;
+	});
+
+	function normalizeLabel(label) {
+		return label.trim().replace(/\s*(?:…|\.{3})$/, '').toLowerCase();
+	}
+
+	// ImmortalWrt 21.02 does not assign an action identifier to this button.
+	var uploadNames = ['Upload Package…', 'Upload Package...', 'Upload Package'];
+	if (typeof window._ === 'function')
+		uploadNames = uploadNames.concat(uploadNames.map(function(label) { return window._(label); }));
+	var uploadLabels = uploadNames.concat('上传软件包').map(normalizeLabel);
+
+	observeLuciContainers(function(container) {
+		if (container.id !== 'maincontent')
+			return;
+		container.addEventListener('click', function(event) {
+			var button = event.target.closest('.controls :is(button, .btn, [role="button"])');
+			if (picker === null || !button || button.matches(':disabled, [disabled], [aria-disabled="true"]'))
+				return;
+			if (button.getAttribute('data-command') !== 'upload' && !uploadLabels.includes(normalizeLabel(button.textContent)))
+				return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			if (picker) {
+				picker();
+				return;
+			}
+			ready.then(function(open) {
+				if (!button.isConnected)
+					return;
+				if (open)
+					open();
+				else
+					button.click();
+			});
+		}, true);
 	});
 }

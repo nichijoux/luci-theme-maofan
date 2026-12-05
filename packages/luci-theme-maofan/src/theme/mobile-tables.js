@@ -1,0 +1,341 @@
+function mountThemeMobileTables(observeLuciContainers) {
+	/* ============================================================================
+	 * Mobile Card-Table Annotator for Native LuCI Tables (Zero Horizontal Scroll)
+	 * Auto-hydrates data-title, data-mf-table="cards|kv", data-mf-span, and
+	 * action-cell metadata while preventing orphan half-row blanks & overflows.
+	 * Supports div.table, HTML table > tbody > tr, and JS E('table') direct table > tr.
+	 * ============================================================================ */
+	var INTERACTIVE_OR_MEDIA_SELECTOR = 'input, select, textarea, button, .btn, .cbi-button, img, svg, .mf-luci-ico, .ifacebadge, .zonebadge, .cbi-progressbar, .cbi-dropdown, .mf-select, a';
+	var BUTTON_SELECTOR = 'button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]';
+	var COMPLEX_WIDGET_SELECTOR = '.ifacebox, .zone-forwards, .cbi-progressbar, input[type="text"], input[type="password"], input[type="number"], input[type="search"], select, .mf-select, .cbi-dropdown:not(.btn):not(.cbi-button), .cbi-dynlist, textarea';
+	var NON_BUTTON_INPUT_SELECTOR = 'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]), select, textarea, .mf-select, .cbi-dropdown:not(.btn):not(.cbi-button)';
+
+	function setAttrIfChanged(el, name, val) {
+		if (el.getAttribute(name) !== val)
+			el.setAttribute(name, val);
+	}
+
+	function removeAttrIfPresent(el, name) {
+		if (el.hasAttribute(name))
+			el.removeAttribute(name);
+	}
+
+	function normalizeText(str) {
+		return String(str || '').replace(/\s+/g, ' ').trim();
+	}
+
+	function buttonText(btn) {
+		if (!btn)
+			return '';
+		return normalizeText(btn.textContent || btn.value || btn.getAttribute('title') || '');
+	}
+
+	function hasVisibleLineBreak(cell) {
+		var brs = cell.querySelectorAll('br');
+		for (var i = 0; i < brs.length; i++) {
+			if (!brs[i].closest || !brs[i].closest('.ifacebadge'))
+				return true;
+		}
+		return false;
+	}
+
+	function isVisuallyEmptyCell(cell, txt) {
+		if (txt)
+			return false;
+		return !cell.querySelector(INTERACTIVE_OR_MEDIA_SELECTOR);
+	}
+
+	function isTableHeaderRow(row) {
+		if (!row || !row.children || !row.children.length)
+			return false;
+		if (row.classList.contains('table-titles') || row.classList.contains('cbi-section-table-titles'))
+			return true;
+		var hasTh = false;
+		for (var i = 0; i < row.children.length; i++) {
+			var c = row.children[i];
+			if (c.tagName === 'TH' || (c.classList && c.classList.contains('th'))) {
+				hasTh = true;
+			} else if (c.tagName === 'TD' || (c.classList && c.classList.contains('td'))) {
+				return false;
+			}
+		}
+		return hasTh;
+	}
+
+	function promoteOrphanHalfCells(items, isDense) {
+		if (isDense) {
+			var halves = [];
+			for (var i = 0; i < items.length; i++) {
+				if (items[i].span === 'half')
+					halves.push(items[i]);
+			}
+			if (halves.length % 2 === 1)
+				halves[halves.length - 1].span = 'full';
+			return;
+		}
+
+		var run = [];
+		function flushRun() {
+			if (run.length % 2 === 1)
+				run[run.length - 1].span = 'full';
+			run = [];
+		}
+
+		for (var j = 0; j < items.length; j++) {
+			if (items[j].span === 'half')
+				run.push(items[j]);
+			else
+				flushRun();
+		}
+		flushRun();
+	}
+
+	function assignButtonTileRuns(items, hideButtonTitles) {
+		var run = [];
+		function flushRun() {
+			var len = run.length;
+			if (!len)
+				return;
+			var span = 'full';
+			var tileMode = 'single';
+			if (len === 2) {
+				span = 'half';
+				tileMode = '1';
+			} else if (len === 3) {
+				span = 'third';
+				tileMode = '1';
+			} else if (len === 4) {
+				span = 'quarter';
+				tileMode = '1';
+			} else if (len >= 5) {
+				span = 'half';
+				tileMode = '1';
+			}
+			for (var k = 0; k < len; k++) {
+				var it = run[k];
+				it.span = (len >= 5 && len % 2 === 1 && k === len - 1) ? 'full' : span;
+				it.btnTile = tileMode;
+				if (hideButtonTitles || (it.hdr && it.btnLabel && it.hdr.toLowerCase() === it.btnLabel.toLowerCase()))
+					it.hideTitle = true;
+			}
+			run = [];
+		}
+
+		for (var i = 0; i < items.length; i++) {
+			if (items[i].kind === 'btn')
+				run.push(items[i]);
+			else
+				flushRun();
+		}
+		flushRun();
+	}
+
+	function annotateLuciTable(tbl) {
+		if (!tbl || tbl.nodeType !== 1)
+			return;
+		if (tbl.classList.contains('mf-table') || (tbl.closest && tbl.closest('.mf-dashboard')))
+			return;
+		if (tbl.classList.contains('mf-rt-stats')) {
+			setAttrIfChanged(tbl, 'data-mf-table', 'rt-stats');
+			return;
+		}
+
+		var isHtmlTable = tbl.tagName === 'TABLE';
+		var allRows = isHtmlTable
+			? Array.from(tbl.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr'))
+			: Array.from(tbl.querySelectorAll(':scope > .tr'));
+
+		var titleRow = isHtmlTable
+			? (tbl.querySelector(':scope > thead > tr')
+				|| tbl.querySelector(':scope > tbody > tr.table-titles, :scope > tbody > tr.cbi-section-table-titles, :scope > tr.table-titles, :scope > tr.cbi-section-table-titles'))
+			: tbl.querySelector(':scope > .tr.table-titles, :scope > .tr.cbi-section-table-titles');
+
+		if (!titleRow && allRows.length && isTableHeaderRow(allRows[0]))
+			titleRow = allRows[0];
+
+		var dataRows = allRows.filter(function(r) {
+			if (r === titleRow)
+				return false;
+			if (r.parentNode && r.parentNode.tagName === 'THEAD')
+				return false;
+			return !r.classList.contains('table-titles')
+				&& !r.classList.contains('cbi-section-table-titles')
+				&& !r.classList.contains('cbi-section-table-descr');
+		});
+
+		if (titleRow) {
+			var headers = Array.from(titleRow.children).map(function(cell) {
+				return normalizeText(cell.textContent);
+			});
+			if (headers.length >= 2) {
+				setAttrIfChanged(tbl, 'data-mf-table', 'cards');
+				setAttrIfChanged(titleRow, 'data-mf-table-head', '1');
+
+				var page = (document.body && document.body.getAttribute('data-page')) || '';
+				var isLeases = tbl.id === 'lease_status_table'
+					|| tbl.id === 'lease6_status_table'
+					|| tbl.id === 'leases6_status_table';
+				var isLeases6 = tbl.id === 'lease6_status_table' || tbl.id === 'leases6_status_table';
+				var isAssoc = tbl.classList.contains('assoclist') || tbl.id === 'wifi_assoclist_table';
+				var isPackages = tbl.id === 'packages';
+				var isStartupPage = page === 'admin-system-startup';
+				var hideButtonTitles = page === 'admin-status-processes'
+					|| page === 'admin-system-startup'
+					|| page === 'admin-system-fstab';
+
+				dataRows.forEach(function(row) {
+					if (row.classList.contains('placeholder'))
+						return;
+					var cells = Array.from(row.children);
+					if (cells.length === 1) {
+						removeAttrIfPresent(cells[0], 'data-mf-empty');
+						setAttrIfChanged(cells[0], 'data-mf-span', 'full');
+						return;
+					}
+
+					var visibleItems = [];
+					var startupPair = isStartupPage && cells.length >= 2
+						&& !cells[0].querySelector(BUTTON_SELECTOR)
+						&& !cells[1].querySelector(BUTTON_SELECTOR);
+
+					cells.forEach(function(cell, idx) {
+						var hdr = headers[idx] || '';
+						if (hdr && !cell.getAttribute('data-title'))
+							cell.setAttribute('data-title', hdr);
+
+						var txt = normalizeText(cell.textContent);
+						if (isVisuallyEmptyCell(cell, txt)) {
+							setAttrIfChanged(cell, 'data-mf-empty', '1');
+							removeAttrIfPresent(cell, 'data-mf-span');
+							removeAttrIfPresent(cell, 'data-mf-action-cell');
+							removeAttrIfPresent(cell, 'data-mf-btn-tile');
+							removeAttrIfPresent(cell, 'data-mf-hide-title');
+							return;
+						}
+						removeAttrIfPresent(cell, 'data-mf-empty');
+
+						var buttons = cell.querySelectorAll(BUTTON_SELECTOR);
+						var btnCount = buttons.length;
+						var isSectionActions = cell.classList.contains('cbi-section-actions');
+						var hasAction = isSectionActions
+							|| cell.getAttribute('data-widget') === 'button'
+							|| btnCount > 0;
+						var isMultiBtn = !isSectionActions && btnCount >= 2;
+						var btnLabel = btnCount === 1 ? buttonText(buttons[0]) : '';
+						var isSingleBtnTile = !isSectionActions
+							&& btnCount === 1
+							&& !cell.querySelector(NON_BUTTON_INPUT_SELECTOR)
+							&& (!txt || (btnLabel && txt.length <= btnLabel.length + 2));
+
+						var hasComplexWidget = !!cell.querySelector(COMPLEX_WIDGET_SELECTOR);
+						var hasBreak = hasVisibleLineBreak(cell);
+						var isCombinedAssocRate = isAssoc && (idx === 4 || idx === 5) && (hasBreak || txt.length > 24 || /\//.test(hdr));
+						var isLongText = txt.length > 24 || hasBreak;
+
+						var item = {
+							cell: cell,
+							idx: idx,
+							hdr: hdr,
+							btnLabel: btnLabel,
+							kind: 'data',
+							span: 'half',
+							actionCell: '',
+							btnTile: '',
+							hideTitle: false
+						};
+
+						if (isSectionActions) {
+							item.kind = 'actions';
+							item.span = 'full';
+						} else if (isMultiBtn) {
+							item.kind = 'actions';
+							item.span = 'full';
+							item.actionCell = 'multi';
+						} else if (isSingleBtnTile) {
+							item.kind = 'btn';
+							item.span = 'full';
+						} else if (startupPair && idx === 0) {
+							item.span = 'narrow';
+						} else if (startupPair && idx === 1) {
+							item.span = 'wide';
+						} else {
+							var forceFull = hasAction
+								|| hasComplexWidget
+								|| isLongText
+								|| (isLeases && idx === 0)
+								|| (isLeases6 && (idx === 1 || idx === 2))
+								|| (isAssoc && (idx === 0 || idx === 2))
+								|| isCombinedAssocRate
+								|| (isPackages && (idx === 0 || idx === 3));
+							item.span = forceFull ? 'full' : 'half';
+						}
+
+						visibleItems.push(item);
+					});
+
+					assignButtonTileRuns(visibleItems, hideButtonTitles);
+					promoteOrphanHalfCells(visibleItems, isAssoc);
+
+					visibleItems.forEach(function(item) {
+						if (item.span === 'half')
+							removeAttrIfPresent(item.cell, 'data-mf-span');
+						else
+							setAttrIfChanged(item.cell, 'data-mf-span', item.span);
+
+						if (item.actionCell)
+							setAttrIfChanged(item.cell, 'data-mf-action-cell', item.actionCell);
+						else
+							removeAttrIfPresent(item.cell, 'data-mf-action-cell');
+
+						if (item.btnTile)
+							setAttrIfChanged(item.cell, 'data-mf-btn-tile', item.btnTile);
+						else
+							removeAttrIfPresent(item.cell, 'data-mf-btn-tile');
+
+						if (item.hideTitle)
+							setAttrIfChanged(item.cell, 'data-mf-hide-title', '1');
+						else
+							removeAttrIfPresent(item.cell, 'data-mf-hide-title');
+					});
+				});
+				return;
+			}
+		}
+
+		// Headerless 2-column key-value table (System / Memory / Storage on Status Overview)
+		if (dataRows.length) {
+			var allTwoCol = dataRows.every(function(r) {
+				return r.classList.contains('placeholder') || r.children.length === 2;
+			});
+			if (allTwoCol)
+				setAttrIfChanged(tbl, 'data-mf-table', 'kv');
+		}
+	}
+
+	function annotateLuciTablesIn(container) {
+		if (!container || container.nodeType !== 1)
+			return;
+		if (container.classList && container.classList.contains('table'))
+			annotateLuciTable(container);
+		var list = container.querySelectorAll('.table, table.table');
+		for (var i = 0; i < list.length; i++)
+			annotateLuciTable(list[i]);
+	}
+
+	observeLuciContainers(function(target) {
+		annotateLuciTablesIn(target);
+		if (typeof MutationObserver === 'function') {
+			var pending = false;
+			var mo = new MutationObserver(function() {
+				if (pending)
+					return;
+				pending = true;
+				requestAnimationFrame(function() {
+					pending = false;
+					annotateLuciTablesIn(target);
+				});
+			});
+			mo.observe(target, { childList: true, subtree: true });
+		}
+	});
+}

@@ -37,6 +37,13 @@
 	margin: 0 0 14px;
 }
 
+.cbi-map-descr:empty,
+.cbi-section-descr:empty,
+.cbi-tab-descr:empty {
+	display: none;
+	margin: 0;
+}
+
 /* Classic CBI typography (dashboard and segmented tabs keep their own styles). */
 /* Existing .cbi-section padding overrides Bootstrap fieldsets, including on mobile. */
 fieldset.cbi-section:not(.mf-dashboard *) > legend,

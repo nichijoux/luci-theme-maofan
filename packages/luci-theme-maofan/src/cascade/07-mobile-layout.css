@@ -129,9 +129,84 @@
 		gap: 4px;
 	}
 	.cbi-section {
-		padding: 14px;
+		padding: 12px;
 		border-radius: 14px;
 		overflow-x: hidden;
+	}
+	.cbi-section .cbi-section {
+		padding: 10px 12px;
+	}
+	/* Global mobile button overflow guard (keep controls inside cards & viewport) */
+	#maincontent :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]):not(.mf-dashboard *):not(.mf-select-trigger):not(.mf-select-opt):not(.mf-dz-act-btn) {
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+	#maincontent .control-group:not(.mf-dashboard *) {
+		max-width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+	}
+	#maincontent .control-group:not(.mf-dashboard *):not(:has(> input, > select, > .cbi-select, > .mf-select, > .cbi-dropdown:not(.btn):not(.cbi-button))) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: stretch;
+		width: 100%;
+		gap: 6px;
+	}
+	#maincontent .control-group:not(.mf-dashboard *):not(:has(> input, > select, > .cbi-select, > .mf-select, > .cbi-dropdown:not(.btn):not(.cbi-button))) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]) {
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 100%;
+		margin-left: 0;
+		border-radius: 9px;
+		white-space: normal;
+		overflow-wrap: break-word;
+		text-align: center;
+		justify-content: center;
+	}
+	/* Firewall Status & floating/right-aligned page toolbars: prevent button collision with tabs */
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar-wrap,
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar,
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
+	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) {
+		position: static !important;
+		float: none !important;
+		clear: both !important;
+		width: 100% !important;
+		max-width: 100% !important;
+		height: auto !important;
+		min-height: 0 !important;
+		max-height: none !important;
+		margin: 0 0 10px !important;
+		padding: 0 !important;
+		box-sizing: border-box !important;
+		text-align: left !important;
+	}
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar,
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
+	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) {
+		display: flex !important;
+		flex-wrap: wrap !important;
+		align-items: stretch !important;
+		justify-content: flex-start !important;
+		gap: 6px !important;
+	}
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]),
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]),
+	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]) {
+		flex: 1 1 calc(50% - 3px) !important;
+		min-width: 0 !important;
+		max-width: 100% !important;
+		margin: 0 !important;
+		white-space: normal !important;
+		overflow-wrap: break-word !important;
+		text-align: center !important;
+		justify-content: center !important;
+	}
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent ul.cbi-tabmenu,
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent div:has(> ul.cbi-tabmenu) {
+		clear: both !important;
+		margin-top: 0 !important;
 	}
 	.cbi-section pre,
 	.cbi-section #syslog {
@@ -215,11 +290,11 @@
 	table.table[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]),
 	table.table[data-mf-table="cards"] > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 10px 12px;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		gap: 10px;
 		width: 100%;
 		box-sizing: border-box;
-		padding: 12px 13px;
+		padding: 11px 12px;
 		margin: 0;
 		border-radius: 12px;
 		border: 1px solid var(--mf-border);
@@ -256,6 +331,7 @@
 	.table[data-mf-table="cards"] > .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > .td,
 	table.table[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td,
 	table.table[data-mf-table="cards"] > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td {
+		grid-column: span 6;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
@@ -275,9 +351,12 @@
 		word-break: break-word;
 	}
 	.table[data-mf-table="cards"] > .tr > .td:empty,
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-empty="1"],
 	table.table[data-mf-table="cards"] > tbody > tr > td:empty,
-	table.table[data-mf-table="cards"] > tr > td:empty {
-		display: none;
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-empty="1"],
+	table.table[data-mf-table="cards"] > tr > td:empty,
+	table.table[data-mf-table="cards"] > tr > td[data-mf-empty="1"] {
+		display: none !important;
 	}
 	.table[data-mf-table="cards"] > .tr > .td[data-title]::before,
 	table.table[data-mf-table="cards"] > tbody > tr > td[data-title]::before,
@@ -290,6 +369,11 @@
 		line-height: 1.3;
 		color: var(--mf-muted);
 	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-hide-title="1"]::before,
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-hide-title="1"]::before,
+	table.table[data-mf-table="cards"] > tr > td[data-mf-hide-title="1"]::before {
+		display: none;
+	}
 	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="full"],
 	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions,
 	.table[data-mf-table="cards"] > .tr.placeholder > .td,
@@ -299,12 +383,35 @@
 	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions {
 		grid-column: 1 / -1;
 	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="narrow"],
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="narrow"],
+	table.table[data-mf-table="cards"] > tr > td[data-mf-span="narrow"] {
+		grid-column: span 4;
+	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="wide"],
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="wide"],
+	table.table[data-mf-table="cards"] > tr > td[data-mf-span="wide"] {
+		grid-column: span 8;
+	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="third"],
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="third"],
+	table.table[data-mf-table="cards"] > tr > td[data-mf-span="third"] {
+		grid-column: span 4;
+	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="quarter"],
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="quarter"],
+	table.table[data-mf-table="cards"] > tr > td[data-mf-span="quarter"] {
+		grid-column: span 3;
+	}
 	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions,
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-action-cell="multi"],
 	table.table[data-mf-table="cards"] > tbody > tr > td.cbi-section-actions,
-	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions {
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-action-cell="multi"],
+	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions,
+	table.table[data-mf-table="cards"] > tr > td[data-mf-action-cell="multi"] {
 		flex-direction: row;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: stretch;
 		justify-content: flex-start;
 		gap: 6px;
 		padding-top: 9px !important;
@@ -312,15 +419,59 @@
 		border-top: 1px solid var(--mf-border) !important;
 	}
 	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions > div,
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-action-cell="multi"] > div,
 	table.table[data-mf-table="cards"] > tbody > tr > td.cbi-section-actions > div,
-	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions > div {
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-action-cell="multi"] > div,
+	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions > div,
+	table.table[data-mf-table="cards"] > tr > td[data-mf-action-cell="multi"] > div {
+		display: flex;
+		width: 100%;
+		max-width: 100%;
+		align-items: stretch;
 		justify-content: flex-start;
 		flex-wrap: wrap;
+		gap: 6px;
 	}
 	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions::before,
 	table.table[data-mf-table="cards"] > tbody > tr > td.cbi-section-actions::before,
 	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions::before {
 		display: none;
+	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-action-cell="multi"]::before,
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-action-cell="multi"]::before,
+	table.table[data-mf-table="cards"] > tr > td[data-mf-action-cell="multi"]::before {
+		flex: 0 0 100%;
+	}
+	.table[data-mf-table="cards"] :is(.td.cbi-section-actions, td.cbi-section-actions, .td[data-mf-action-cell="multi"], td[data-mf-action-cell="multi"]) :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]):not(.drag-handle):not(.mf-drag-handle) {
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 100%;
+		margin: 0 !important;
+		white-space: normal !important;
+		overflow-wrap: break-word;
+		text-align: center;
+		justify-content: center;
+	}
+	.table[data-mf-table="cards"] :is(.td.cbi-section-actions, td.cbi-section-actions) :is(.drag-handle, .mf-drag-handle) {
+		flex: 0 0 auto;
+	}
+	.table[data-mf-table="cards"] :is(.td[data-mf-btn-tile], td[data-mf-btn-tile]) {
+		align-items: stretch;
+	}
+	.table[data-mf-table="cards"] :is(.td[data-mf-btn-tile="single"], td[data-mf-btn-tile="single"]) {
+		padding-top: 8px !important;
+		margin-top: 2px;
+		border-top: 1px solid var(--mf-border) !important;
+	}
+	.table[data-mf-table="cards"] :is(.td[data-mf-btn-tile], td[data-mf-btn-tile]) :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]) {
+		width: 100%;
+		min-width: 0;
+		max-width: 100%;
+		margin: 0 !important;
+		white-space: normal !important;
+		overflow-wrap: break-word;
+		text-align: center;
+		justify-content: center;
 	}
 	.table[data-mf-table="cards"] :is(.td, td) > :is(input[type="text"], input[type="password"], input[type="number"], .cbi-select, .mf-select, .mf-select.mf-select-cbi, .cbi-dropdown:not(.btn):not(.cbi-button)) {
 		width: 100%;
@@ -534,6 +685,7 @@
 	}
 	ul.tabs,
 	ul.cbi-tabmenu {
+		clear: both;
 		display: flex;
 		flex-wrap: nowrap;
 		overflow-x: auto;
@@ -552,11 +704,16 @@
 	}
 	ul.tabs > li,
 	ul.cbi-tabmenu > li {
-		flex: 0 0 auto;
+		flex: 1 0 auto;
+		justify-content: center;
 	}
 	ul.tabs > li > a,
 	ul.cbi-tabmenu > li > a {
-		padding: 6px 11px;
+		flex: 1 1 auto;
+		justify-content: center;
+		text-align: center;
+		box-sizing: border-box;
+		padding: 7px 11px;
 		font-size: 12.5px;
 		white-space: nowrap;
 	}
@@ -571,7 +728,21 @@
 		padding: 12px 14px;
 	}
 	.cbi-page-actions > * {
-		margin-left: 0;
+		float: none !important;
+		margin: 0;
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+	.cbi-page-actions > form {
+		display: contents;
+	}
+	.cbi-page-actions :is(button, input, .btn, .cbi-button, .cbi-dropdown) {
+		max-width: 100%;
+		box-sizing: border-box;
+		white-space: normal;
+		overflow-wrap: break-word;
+		text-align: center;
+		justify-content: center;
 	}
 	.cbi-section-create > :is(input, select, .cbi-select, .mf-select) {
 		flex: 1 1 140px;
@@ -622,9 +793,16 @@
 	.cbi-page-actions {
 		justify-content: stretch;
 	}
-	.cbi-page-actions > :is(button, input, .btn, .cbi-button, .cbi-dropdown) {
+	.cbi-page-actions > :is(button, input, .btn, .cbi-button, .cbi-dropdown),
+	.cbi-page-actions > form > :is(button, input, .btn, .cbi-button, .cbi-dropdown) {
+		flex: 1 1 calc(50% - 4px);
+		min-width: 0;
+		max-width: 100%;
+	}
+	.cbi-section-create > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]) {
 		flex: 1 1 auto;
 		min-width: 0;
+		max-width: 100%;
 	}
 	.table[data-mf-table="cards"] #cbi-firewall-zone .mf-select.mf-select-cbi,
 	#cbi-firewall-zone .table[data-mf-table="cards"] .mf-select.mf-select-cbi {
@@ -646,11 +824,16 @@
 		border-radius: 14px;
 		box-sizing: border-box;
 	}
-	.modal > .button-row > button:not(:last-of-type) {
-		margin-right: 0;
-	}
-	.modal > .button-row > button:first-of-type {
-		margin-right: auto;
+	.modal > .button-row > :is(button, .btn, .cbi-button),
+	.modal > .right:last-child > :is(button, .btn, .cbi-button) {
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 100%;
+		margin: 0;
+		white-space: normal;
+		overflow-wrap: break-word;
+		text-align: center;
+		justify-content: center;
 	}
 	.uci-change-list {
 		white-space: pre-wrap;
@@ -693,5 +876,13 @@
 	#maincontent #cbi-network-interface .td.cbi-section-actions > div {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 380px) {
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="quarter"],
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="quarter"],
+	table.table[data-mf-table="cards"] > tr > td[data-mf-span="quarter"] {
+		grid-column: span 6;
 	}
 }

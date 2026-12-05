@@ -29,7 +29,9 @@ function mountThemeStatusPages(observeLuciContainers) {
 				|| tbl.querySelector(':scope > .tr.table-titles')
 				|| tbl.querySelector(':scope > .tr.cbi-section-table-titles')
 				|| tbl.querySelector(':scope > tbody > tr.table-titles')
-				|| tbl.querySelector(':scope > tbody > tr.cbi-section-table-titles');
+				|| tbl.querySelector(':scope > tbody > tr.cbi-section-table-titles')
+				|| tbl.querySelector(':scope > tr.table-titles')
+				|| tbl.querySelector(':scope > tr.cbi-section-table-titles');
 		}
 
 		function targetIndex(tbl) {
@@ -92,9 +94,61 @@ function mountThemeStatusPages(observeLuciContainers) {
 			}
 		}
 
+		function directButtonCount(el) {
+			var count = 0;
+			var kids = el.children || [];
+			for (var i = 0; i < kids.length; i++) {
+				var c = kids[i];
+				if (c.tagName === 'BUTTON'
+					|| (c.tagName === 'INPUT' && (c.type === 'button' || c.type === 'submit' || c.type === 'reset'))
+					|| (c.classList && (c.classList.contains('btn') || c.classList.contains('cbi-button'))))
+					count++;
+			}
+			return count;
+		}
+
+		function decorateFirewallToolbar(container) {
+			var candidates = container.querySelectorAll('p, div');
+			for (var i = 0; i < candidates.length; i++) {
+				var el = candidates[i];
+				if (el.id === 'view' || el.id === 'maincontent')
+					continue;
+				if (el.classList && (
+					el.classList.contains('cbi-map')
+					|| el.classList.contains('cbi-section')
+					|| el.classList.contains('table')
+					|| el.classList.contains('tr')
+					|| el.classList.contains('td')
+					|| el.classList.contains('cbi-page-actions')
+					|| el.classList.contains('alert-message')
+					|| el.classList.contains('modal')
+				))
+					continue;
+				if (el.querySelector('.table, table, ul.cbi-tabmenu, ul.tabs'))
+					continue;
+				if (directButtonCount(el) < 2)
+					continue;
+				if (!el.classList.contains('mf-fw-toolbar'))
+					el.classList.add('mf-fw-toolbar');
+
+				var parent = el.parentElement;
+				if (parent
+					&& parent !== document.body
+					&& parent.id !== 'view'
+					&& parent.id !== 'maincontent'
+					&& !parent.classList.contains('cbi-map')
+					&& !parent.classList.contains('cbi-section')
+					&& !parent.querySelector('.table, table, ul.cbi-tabmenu, ul.tabs')
+					&& !parent.classList.contains('mf-fw-toolbar-wrap')) {
+					parent.classList.add('mf-fw-toolbar-wrap');
+				}
+			}
+		}
+
 		function scan(container) {
 			if (!container || container.nodeType !== 1)
 				return;
+			decorateFirewallToolbar(container);
 			if (container.classList && container.classList.contains('table'))
 				decorateTable(container);
 			var list = container.querySelectorAll('.table');

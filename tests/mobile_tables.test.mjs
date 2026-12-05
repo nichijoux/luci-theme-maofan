@@ -1,0 +1,371 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const mobileTablesSrc = readFileSync(new URL(
+	'../packages/luci-theme-maofan/src/theme/mobile-tables.js',
+	import.meta.url
+), 'utf8');
+
+const statusPagesSrc = readFileSync(new URL(
+	'../packages/luci-theme-maofan/src/theme/status-pages.js',
+	import.meta.url
+), 'utf8');
+
+function createEl(tag, opts = {}, children = []) {
+	const attrs = new Map();
+	const classes = new Set((opts.className || '').split(/\s+/).filter(Boolean));
+	const el = {
+		nodeType: 1,
+		tagName: tag.toUpperCase(),
+		id: opts.id || '',
+		type: opts.type || '',
+		value: opts.value || '',
+		parentNode: null,
+		get parentElement() { return this.parentNode; },
+		children: [],
+		dataset: {},
+		_text: opts.text || '',
+		classList: {
+			add(...names) { names.forEach(n => classes.add(n)); },
+			remove(...names) { names.forEach(n => classes.delete(n)); },
+			contains(name) { return classes.has(name); }
+		},
+		get className() { return Array.from(classes).join(' '); },
+		set className(val) {
+			classes.clear();
+			String(val || '').split(/\s+/).filter(Boolean).forEach(n => classes.add(n));
+		},
+		get textContent() {
+			if (!this.children.length)
+				return this._text;
+			return this._text + this.children.map(c => c.textContent).join(' ');
+		},
+		set textContent(val) {
+			this._text = String(val || '');
+			this.children = [];
+		},
+		getAttribute(name) {
+			if (name === 'id') return this.id || null;
+			if (name === 'class') return this.className || null;
+			return attrs.has(name) ? attrs.get(name) : null;
+		},
+		setAttribute(name, val) {
+			if (name === 'id') this.id = String(val);
+			else if (name === 'class') this.className = String(val);
+			else attrs.set(name, String(val));
+		},
+		hasAttribute(name) {
+			if (name === 'id') return Boolean(this.id);
+			if (name === 'class') return classes.size > 0;
+			return attrs.has(name);
+		},
+		removeAttribute(name) {
+			attrs.delete(name);
+		},
+		appendChild(child) {
+			child.parentNode = this;
+			this.children.push(child);
+			return child;
+		},
+		matches(selector) {
+			return matchAny(this, selector);
+		},
+		closest(selector) {
+			let cur = this;
+			while (cur) {
+				if (matchAny(cur, selector))
+					return cur;
+				cur = cur.parentNode;
+			}
+			return null;
+		},
+		querySelector(selector) {
+			return queryAll(this, selector)[0] || null;
+		},
+		querySelectorAll(selector) {
+			return queryAll(this, selector);
+		}
+	};
+	if (opts.attrs) {
+		for (const [k, v] of Object.entries(opts.attrs))
+			el.setAttribute(k, v);
+	}
+	children.forEach(c => el.appendChild(c));
+	return el;
+}
+
+function matchSimple(el, part) {
+	let rest = part.trim();
+	if (!rest) return false;
+
+	const nots = [];
+	rest = rest.replace(/:not\(([^()]+)\)/g, (_, inner) => {
+		nots.push(inner.trim());
+		return '';
+	});
+
+	const attrChecks = [];
+	rest = rest.replace(/\[([^\]=]+)(?:="([^"]*)")?\]/g, (_, name, val) => {
+		attrChecks.push([name.trim(), val]);
+		return '';
+	});
+
+	const idMatch = rest.match(/#([A-Za-z0-9_-]+)/);
+	if (idMatch) {
+		if (el.id !== idMatch[1]) return false;
+		rest = rest.replace(idMatch[0], '');
+	}
+
+	const classMatches = [...rest.matchAll(/\.([A-Za-z0-9_-]+)/g)].map(m => m[1]);
+	for (const cls of classMatches) {
+		if (!el.classList.contains(cls)) return false;
+	}
+	rest = rest.replace(/\.[A-Za-z0-9_-]+/g, '');
+
+	const tag = rest.trim();
+	if (tag && tag !== '*' && el.tagName !== tag.toUpperCase())
+		return false;
+
+	for (const [name, val] of attrChecks) {
+		if (name === 'type') {
+			if (val !== undefined && el.type !== val) return false;
+			if (val === undefined && !el.type) return false;
+		} else {
+			if (!el.hasAttribute(name)) return false;
+			if (val !== undefined && el.getAttribute(name) !== val) return false;
+		}
+	}
+
+	for (const neg of nots) {
+		if (matchSimple(el, neg))
+			return false;
+	}
+	return true;
+}
+
+function matchAny(el, selector) {
+	return selector.split(',').some(sel => matchSimple(el, sel.trim()));
+}
+
+function queryAll(root, selector) {
+	const results = [];
+	const seen = new Set();
+	for (const rawSel of selector.split(',')) {
+		const sel = rawSel.trim();
+		if (sel.startsWith(':scope >')) {
+			const chain = sel.slice(':scope >'.length).split('>').map(s => s.trim());
+			let frontier = [root];
+			for (const step of chain) {
+				const next = [];
+				for (const node of frontier) {
+					for (const child of node.children) {
+						if (matchSimple(child, step))
+							next.push(child);
+					}
+				}
+				frontier = next;
+			}
+			for (const hit of frontier) {
+				if (!seen.has(hit)) {
+					seen.add(hit);
+					results.push(hit);
+				}
+			}
+		} else {
+			const visit = (node) => {
+				for (const child of node.children) {
+					if (matchSimple(child, sel) && !seen.has(child)) {
+						seen.add(child);
+						results.push(child);
+					}
+					visit(child);
+				}
+			};
+			visit(root);
+		}
+	}
+	return results;
+}
+
+function runMobileTables(page, container) {
+	const body = createEl('body', { attrs: { 'data-page': page } }, [container]);
+	const document = { body, createElement: tag => createEl(tag) };
+	const fn = new Function('document', 'MutationObserver', 'requestAnimationFrame',
+		`${mobileTablesSrc}\nreturn mountThemeMobileTables;`
+	)(document, undefined, cb => cb());
+	fn(cb => cb(container));
+}
+
+function runStatusPages(page, container) {
+	const body = createEl('body', { attrs: { 'data-page': page } }, [container]);
+	const document = { body, createElement: tag => createEl(tag) };
+	const fn = new Function('document', 'MutationObserver', 'requestAnimationFrame',
+		`${statusPagesSrc}\nreturn mountThemeStatusPages;`
+	)(document, undefined, cb => cb());
+	fn(cb => cb(container));
+}
+
+test('assoclist combined RX/TX rate spans full width while MAC and signal stay paired', () => {
+	const signalCell = createEl('div', { className: 'td' }, [
+		createEl('span', { className: 'ifacebadge', text: '-44 dBm' }, [createEl('br')])
+	]);
+	const rateCell = createEl('div', { className: 'td', text: '6.0 Mbit/s, 20 MHz, MCS 0, Short GI' }, [
+		createEl('br'),
+		createEl('span', { text: '2401.0 Mbit/s, 160 MHz, HE-MCS 11, HE-NSS 2' })
+	]);
+	const row = createEl('div', { className: 'tr' }, [
+		createEl('div', { className: 'td' }, [createEl('span', { className: 'ifacebadge', text: '主设备 "MIAX3000T" (rax0)' })]),
+		createEl('div', { className: 'td', text: 'FA:9C:41:11:15:F0' }),
+		createEl('div', { className: 'td', text: 'OnePlus-Ace-5.lan (192.168.31.21, 2409:8a62:320:e5e0:10ec:b684:c6a5:84dc)' }),
+		signalCell,
+		rateCell
+	]);
+	const table = createEl('div', { id: 'wifi_assoclist_table', className: 'table assoclist' }, [
+		createEl('div', { className: 'tr table-titles' }, [
+			createEl('div', { className: 'th', text: '网络' }),
+			createEl('div', { className: 'th', text: 'MAC 地址' }),
+			createEl('div', { className: 'th', text: '主机' }),
+			createEl('div', { className: 'th', text: '信号 / 噪声' }),
+			createEl('div', { className: 'th', text: '接收速率 / 发送速率' })
+		]),
+		row
+	]);
+	const main = createEl('div', { id: 'maincontent' }, [table]);
+
+	runMobileTables('admin-status-overview', main);
+
+	assert.equal(table.getAttribute('data-mf-table'), 'cards');
+	assert.equal(row.children[0].getAttribute('data-mf-span'), 'full');
+	assert.equal(row.children[1].getAttribute('data-mf-span'), null);
+	assert.equal(row.children[2].getAttribute('data-mf-span'), 'full');
+	assert.equal(row.children[3].getAttribute('data-mf-span'), null);
+	assert.equal(row.children[4].getAttribute('data-mf-span'), 'full');
+});
+
+test('startup table gives priority narrow span, script wide span, and multi-button action bar', () => {
+	const row = createEl('div', { className: 'tr' }, [
+		createEl('div', { className: 'td', text: '00' }),
+		createEl('div', { className: 'td', text: 'sysfixtime' }),
+		createEl('div', { className: 'td' }, [
+			createEl('div', {}, [
+				createEl('button', { className: 'cbi-button cbi-button-positive', text: '已启用' }),
+				createEl('button', { className: 'cbi-button', text: '启动' }),
+				createEl('button', { className: 'cbi-button', text: '重启' }),
+				createEl('button', { className: 'cbi-button', text: '停止' })
+			])
+		])
+	]);
+	const table = createEl('div', { className: 'table' }, [
+		createEl('div', { className: 'tr table-titles' }, [
+			createEl('div', { className: 'th', text: '启动优先级' }),
+			createEl('div', { className: 'th', text: '启动脚本' }),
+			createEl('div', { className: 'th', text: '' })
+		]),
+		row
+	]);
+	const main = createEl('div', { id: 'maincontent' }, [table]);
+
+	runMobileTables('admin-system-startup', main);
+
+	assert.equal(row.children[0].getAttribute('data-mf-span'), 'narrow');
+	assert.equal(row.children[1].getAttribute('data-mf-span'), 'wide');
+	assert.equal(row.children[2].getAttribute('data-mf-span'), 'full');
+	assert.equal(row.children[2].getAttribute('data-mf-action-cell'), 'multi');
+});
+
+test('processes table places 3 signal buttons in a single 3-column row without duplicate titles', () => {
+	const row = createEl('div', { className: 'tr' }, [
+		createEl('div', { className: 'td', text: '1234' }),
+		createEl('div', { className: 'td', text: 'root' }),
+		createEl('div', { className: 'td', text: '/usr/sbin/uhttpd -f -h /www -r ImmortalWrt' }),
+		createEl('div', { className: 'td', text: '0%' }),
+		createEl('div', { className: 'td', text: '1%' }),
+		createEl('div', { className: 'td' }, [createEl('button', { className: 'btn', text: '挂起' })]),
+		createEl('div', { className: 'td' }, [createEl('button', { className: 'btn', text: '终止' })]),
+		createEl('div', { className: 'td' }, [createEl('button', { className: 'btn', text: '强制终止' })])
+	]);
+	const table = createEl('div', { className: 'table' }, [
+		createEl('div', { className: 'tr table-titles' }, [
+			createEl('div', { className: 'th', text: 'PID' }),
+			createEl('div', { className: 'th', text: '所有者' }),
+			createEl('div', { className: 'th', text: '命令' }),
+			createEl('div', { className: 'th', text: 'CPU' }),
+			createEl('div', { className: 'th', text: '内存' }),
+			createEl('div', { className: 'th', text: '挂起' }),
+			createEl('div', { className: 'th', text: '终止' }),
+			createEl('div', { className: 'th', text: '强制终止' })
+		]),
+		row
+	]);
+	const main = createEl('div', { id: 'maincontent' }, [table]);
+
+	runMobileTables('admin-status-processes', main);
+
+	assert.equal(row.children[2].getAttribute('data-mf-span'), 'full');
+	for (const idx of [5, 6, 7]) {
+		assert.equal(row.children[idx].getAttribute('data-mf-span'), 'third');
+		assert.equal(row.children[idx].getAttribute('data-mf-btn-tile'), '1');
+		assert.equal(row.children[idx].getAttribute('data-mf-hide-title'), '1');
+	}
+});
+
+test('orphan half-width cells and whitespace-only cells leave no blank half-rows', () => {
+	const row = createEl('div', { className: 'tr' }, [
+		createEl('div', { className: 'td', text: 'MyPhone' }),
+		createEl('div', { className: 'td', text: '192.168.31.21' }),
+		createEl('div', { className: 'td', text: 'FA:9C:41:11:15:F0' }),
+		createEl('div', { className: 'td', text: '11h 45m 20s' }),
+		createEl('div', { className: 'td', text: '   ' })
+	]);
+	const table = createEl('div', { id: 'lease_status_table', className: 'table' }, [
+		createEl('div', { className: 'tr table-titles' }, [
+			createEl('div', { className: 'th', text: '主机名' }),
+			createEl('div', { className: 'th', text: 'IPv4 地址' }),
+			createEl('div', { className: 'th', text: 'MAC 地址' }),
+			createEl('div', { className: 'th', text: '剩余租期' }),
+			createEl('div', { className: 'th', text: '备注' })
+		]),
+		row
+	]);
+	const main = createEl('div', { id: 'maincontent' }, [table]);
+
+	runMobileTables('admin-status-overview', main);
+
+	assert.equal(row.children[0].getAttribute('data-mf-span'), 'full');
+	assert.equal(row.children[1].getAttribute('data-mf-span'), null);
+	assert.equal(row.children[2].getAttribute('data-mf-span'), null);
+	assert.equal(row.children[3].getAttribute('data-mf-span'), 'full');
+	assert.equal(row.children[4].getAttribute('data-mf-empty'), '1');
+});
+
+test('firewall status toolbar is tagged for mobile layout and direct table target gets pill', () => {
+	const toolbar = createEl('div', { className: 'right' }, [
+		createEl('button', { className: 'btn', text: '隐藏空链' }),
+		createEl('button', { className: 'btn', text: '显示原始计数器' }),
+		createEl('button', { className: 'btn', text: '复位计数器' }),
+		createEl('button', { className: 'btn', text: '重启防火墙' })
+	]);
+	const targetCell = createEl('td', { text: 'ACCEPT' });
+	const table = createEl('table', { className: 'table' }, [
+		createEl('tr', { className: 'table-titles' }, [
+			createEl('th', { text: 'Pkts.' }),
+			createEl('th', { text: '目标' })
+		]),
+		createEl('tr', {}, [
+			createEl('td', { text: '314.17 K' }),
+			targetCell
+		])
+	]);
+	const view = createEl('div', { id: 'view' }, [
+		createEl('h2', { text: '防火墙状态' }),
+		toolbar,
+		table
+	]);
+
+	runStatusPages('admin-status-iptables', view);
+
+	assert.equal(toolbar.classList.contains('mf-fw-toolbar'), true);
+	assert.equal(targetCell.dataset.mfTargetPill, 'ACCEPT');
+	assert.equal(targetCell.children[0].classList.contains('tone-ok'), true);
+});
