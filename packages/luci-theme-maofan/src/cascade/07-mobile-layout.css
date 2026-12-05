@@ -503,6 +503,26 @@
 		text-align: center;
 		justify-content: center;
 	}
+	.table[data-mf-table="cards"] :is(.td, td) > .mf-rule-flow,
+	.table[data-mf-table="cards"] :is(.td, td).mf-rule-flow {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 5px 12px;
+		width: 100%;
+		line-height: 1.55;
+	}
+	.table[data-mf-table="cards"] :is(.td, td).mf-rule-flow::before {
+		flex: 0 0 100%;
+	}
+	.table[data-mf-table="cards"] .mf-rule-flow > .mf-rule-part {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 2px 3px;
+		max-width: 100%;
+	}
 	.table[data-mf-table="cards"] :is(.td, td) > :is(input[type="text"], input[type="password"], input[type="number"], .cbi-select, .mf-select, .mf-select.mf-select-cbi, .cbi-dropdown:not(.btn):not(.cbi-button)) {
 		width: 100%;
 		min-width: 0;

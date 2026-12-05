@@ -130,6 +130,56 @@ function mountThemeMobileTables(observeLuciContainers) {
 		flushRun();
 	}
 
+	function enhanceFirewallMatchFlow(cell) {
+		var name = cell.getAttribute('data-name') || '';
+		if (name !== '_match' && name !== 'match' && name !== '_dest' && name !== 'dest')
+			return;
+		var container = cell.querySelector(':scope > small') || cell;
+		if (container.getAttribute('data-mf-rule-flow') === '1')
+			return;
+		var brs = container.querySelectorAll(':scope > br');
+		if (!brs.length)
+			return;
+
+		var nodes = Array.from(container.childNodes || []);
+		var groups = [];
+		var cur = [];
+		function pushGroup() {
+			var hasContent = cur.some(function(n) {
+				if (n.nodeType === 1)
+					return true;
+				return n.nodeType === 3 && normalizeText(n.textContent).length > 0;
+			});
+			if (hasContent)
+				groups.push(cur);
+			cur = [];
+		}
+		for (var i = 0; i < nodes.length; i++) {
+			var n = nodes[i];
+			if (n.nodeType === 1 && n.tagName === 'BR')
+				pushGroup();
+			else
+				cur.push(n);
+		}
+		pushGroup();
+		if (!groups.length)
+			return;
+
+		container.setAttribute('data-mf-rule-flow', '1');
+		if (container.classList)
+			container.classList.add('mf-rule-flow');
+		while (container.firstChild)
+			container.removeChild(container.firstChild);
+		groups.forEach(function(group) {
+			var span = document.createElement('span');
+			span.className = 'mf-rule-part';
+			group.forEach(function(child) {
+				span.appendChild(child);
+			});
+			container.appendChild(span);
+		});
+	}
+
 	function annotateLuciTable(tbl) {
 		if (!tbl || tbl.nodeType !== 1)
 			return;
@@ -228,7 +278,9 @@ function mountThemeMobileTables(observeLuciContainers) {
 							&& (!txt || (btnLabel && txt.length <= btnLabel.length + 2));
 
 						var hasComplexWidget = !!cell.querySelector(COMPLEX_WIDGET_SELECTOR);
-						var hasBreak = hasVisibleLineBreak(cell);
+						enhanceFirewallMatchFlow(cell);
+						var hasRuleFlow = !!cell.querySelector('.mf-rule-flow') || (cell.classList && cell.classList.contains('mf-rule-flow'));
+						var hasBreak = hasVisibleLineBreak(cell) || hasRuleFlow;
 						var isCombinedAssocRate = isAssoc && (idx === 4 || idx === 5) && (hasBreak || txt.length > 24 || /\//.test(hdr));
 						var isLongText = txt.length > 24 || hasBreak;
 

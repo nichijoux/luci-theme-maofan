@@ -24,6 +24,8 @@ function createEl(tag, opts = {}, children = []) {
 		parentNode: null,
 		get parentElement() { return this.parentNode; },
 		children: [],
+		childNodes: [],
+		get firstChild() { return this.childNodes[0] || null; },
 		dataset: {},
 		_text: opts.text || '',
 		classList: {
@@ -65,7 +67,17 @@ function createEl(tag, opts = {}, children = []) {
 		},
 		appendChild(child) {
 			child.parentNode = this;
-			this.children.push(child);
+			this.childNodes.push(child);
+			if (child.nodeType === 1)
+				this.children.push(child);
+			return child;
+		},
+		removeChild(child) {
+			const idx = this.childNodes.indexOf(child);
+			if (idx !== -1) this.childNodes.splice(idx, 1);
+			const eidx = this.children.indexOf(child);
+			if (eidx !== -1) this.children.splice(eidx, 1);
+			child.parentNode = null;
 			return child;
 		},
 		matches(selector) {
@@ -378,4 +390,40 @@ test('mobile card CSS spans row data-title headers full width and keeps default 
 
 	assert.match(mobileCss, /\.tr\.cbi-section-table-row\[data-title\]::before[\s\S]*?grid-column:\s*1\s*\/\s*-1/);
 	assert.match(mobileCss, /:where\(\.table\[data-mf-table="cards"][\s\S]*?>\s*:where\(\.td,\s*td\)\s*\{\s*grid-column:\s*span 6;/);
+});
+
+test('firewall _match cell groups <br>-separated clauses into fluid rule parts and drops empty trailing clause', () => {
+	const txt = s => ({ nodeType: 3, textContent: s, parentNode: null });
+	const small = createEl('small', {}, [
+		txt('入站 '), createEl('var', { text: 'IPv4' }), txt(', 协议 '), createEl('var', { text: 'UDP' }),
+		createEl('br'),
+		txt('来自 '), createEl('span', { className: 'zonebadge', text: 'wan' }),
+		createEl('br'),
+		txt('到 '), createEl('span', { className: 'zonebadge', text: '此设备' }), txt(', 端口 '), createEl('var', { text: '68' }),
+		createEl('br'),
+		txt('   ')
+	]);
+	const matchCell = createEl('div', { className: 'td cbi-value-field', attrs: { 'data-name': '_match' } }, [small]);
+	const row = createEl('div', { className: 'tr cbi-section-table-row', attrs: { 'data-title': 'Allow-DHCP-Renew' } }, [
+		matchCell,
+		createEl('div', { className: 'td', text: '接受 入站' }),
+		createEl('div', { className: 'td' }, [createEl('input', { type: 'checkbox' })])
+	]);
+	const table = createEl('div', { id: 'cbi-firewall-rule', className: 'table cbi-section-table' }, [
+		createEl('div', { className: 'tr cbi-section-table-titles named' }, [
+			createEl('div', { className: 'th', text: '匹配规则' }),
+			createEl('div', { className: 'th', text: '操作' }),
+			createEl('div', { className: 'th', text: '启用' })
+		]),
+		row
+	]);
+	const main = createEl('div', { id: 'maincontent' }, [table]);
+
+	runMobileTables('admin-network-firewall-rules', main);
+
+	assert.equal(small.classList.contains('mf-rule-flow'), true);
+	assert.equal(small.getAttribute('data-mf-rule-flow'), '1');
+	assert.equal(small.children.length, 3);
+	assert.equal(small.children.every(c => c.classList.contains('mf-rule-part')), true);
+	assert.equal(matchCell.getAttribute('data-mf-span'), 'full');
 });

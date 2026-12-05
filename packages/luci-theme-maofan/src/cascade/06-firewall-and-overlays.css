@@ -40,13 +40,28 @@
 }
 
 #cbi-firewall-redirect .td[data-name="match"],
+#cbi-firewall-redirect .td[data-name="_match"],
 #cbi-firewall-redirect .td[data-name="dest"],
+#cbi-firewall-redirect .td[data-name="_dest"],
 #cbi-firewall-rule .td[data-name="match"],
+#cbi-firewall-rule .td[data-name="_match"],
 #cbi-firewall-rule .td[data-name="target"],
+#cbi-firewall-rule .td[data-name="_target"],
 #cbi-firewall-nat .td[data-name="match"],
-#cbi-firewall-nat .td[data-name="target"] {
+#cbi-firewall-nat .td[data-name="_match"],
+#cbi-firewall-nat .td[data-name="target"],
+#cbi-firewall-nat .td[data-name="_target"] {
 	line-height: 1.75;
 	color: var(--mf-ink);
+}
+
+.mf-rule-flow {
+	display: block;
+	font-size: inherit;
+}
+
+.mf-rule-flow > .mf-rule-part {
+	display: block;
 }
 
 #cbi-firewall-redirect .td.cbi-value-field var,
