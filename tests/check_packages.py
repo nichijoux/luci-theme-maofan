@@ -1,10 +1,13 @@
 from pathlib import Path
+import hashlib
 import tarfile
 import json
 
 root = Path(__file__).resolve().parents[1]
 ipks = sorted((root / 'dist').glob('*.ipk'))
 assert len(ipks) == 3, f'Expected 3 ipk packages, got {[p.name for p in ipks]}'
+checksums = ''.join(f'{hashlib.sha256(pkg.read_bytes()).hexdigest()}  {pkg.name}\n' for pkg in ipks)
+assert (root / 'dist' / 'SHA256SUMS').read_bytes() == checksums.encode('ascii'), 'Invalid SHA256SUMS'
 
 found_members = {}
 bundles = {

@@ -190,10 +190,8 @@ for pkg, deps in DEPS.items():
 	path.write_bytes(result)
 	print(path.name, len(result))
 
-(OUT / 'SHA256SUMS').write_text(
-	''.join(
-		hashlib.sha256(f.read_bytes()).hexdigest() + '  ' + f.name + '\n'
-		for f in sorted(OUT.glob('*.ipk'))
-	),
-	encoding='utf-8'
+checksums = ''.join(
+	hashlib.sha256(f.read_bytes()).hexdigest() + '  ' + f.name + '\n'
+	for f in sorted(OUT.glob('*.ipk'))
 )
+(OUT / 'SHA256SUMS').write_bytes(checksums.encode('ascii'))
