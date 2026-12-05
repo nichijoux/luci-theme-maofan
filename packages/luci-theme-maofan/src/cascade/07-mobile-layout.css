@@ -355,13 +355,14 @@
 	table.table[data-mf-table="cards"] > tr[data-title=""]::before {
 		display: none;
 	}
-	/* Zero-specificity defaults so span/action/placeholder modifiers always win cleanly */
+	/* Zero-specificity defaults so span/action/inline-kv/placeholder modifiers always win cleanly */
 	:where(.table[data-mf-table="cards"], table.table[data-mf-table="cards"] > tbody, table.table[data-mf-table="cards"]) > :where(.tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]), tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"])) > :where(.td, td) {
 		grid-column: span 6;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 3px;
+		text-align: left !important;
 	}
 	.table[data-mf-table="cards"] > .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > .td,
 	table.table[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td,
@@ -372,7 +373,6 @@
 		padding: 0;
 		border: 0;
 		background: transparent !important;
-		text-align: left !important;
 		font-size: 13px;
 		line-height: 1.45;
 		color: var(--mf-ink);
@@ -503,8 +503,33 @@
 		text-align: center;
 		justify-content: center;
 	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-inline-kv="1"],
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-inline-kv="1"],
+	table.table[data-mf-table="cards"] > tr > td[data-mf-inline-kv="1"] {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: nowrap;
+		gap: 8px 12px;
+		text-align: right !important;
+	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-inline-kv="1"]::before,
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-inline-kv="1"]::before,
+	table.table[data-mf-table="cards"] > tr > td[data-mf-inline-kv="1"]::before {
+		flex: 0 0 auto;
+		white-space: nowrap;
+		text-align: left;
+	}
+	.table[data-mf-table="cards"] > .tr > .td[data-mf-inline-kv="1"] > *,
+	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-inline-kv="1"] > *,
+	table.table[data-mf-table="cards"] > tr > td[data-mf-inline-kv="1"] > * {
+		min-width: 0;
+		max-width: 100%;
+	}
 	.table[data-mf-table="cards"] :is(.td, td) > .mf-rule-flow,
-	.table[data-mf-table="cards"] :is(.td, td).mf-rule-flow {
+	.table[data-mf-table="cards"] :is(.td, td).mf-rule-flow,
+	.network-status-table .mf-rule-flow,
+	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .mf-rule-flow {
 		display: flex;
 		flex-direction: row;
 		flex-wrap: wrap;
@@ -516,12 +541,47 @@
 	.table[data-mf-table="cards"] :is(.td, td).mf-rule-flow::before {
 		flex: 0 0 100%;
 	}
-	.table[data-mf-table="cards"] .mf-rule-flow > .mf-rule-part {
+	.table[data-mf-table="cards"] .mf-rule-flow > .mf-rule-part,
+	.network-status-table .mf-rule-flow > .mf-rule-part,
+	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .mf-rule-flow > .mf-rule-part {
 		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 2px 3px;
 		max-width: 100%;
+	}
+	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 6px 8px;
+		align-items: stretch;
+		width: 100%;
+	}
+	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair > .mf-rule-part {
+		display: block;
+		min-width: 0;
+		box-sizing: border-box;
+		padding: 6px 8px;
+		border-radius: 8px;
+		background: var(--mf-card);
+		border: 1px solid var(--mf-border);
+		font-size: 12px;
+		line-height: 1.4;
+		font-variant-numeric: tabular-nums;
+	}
+	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair > .mf-rule-part::before {
+		display: inline-block;
+		margin-right: 4px;
+		font-weight: 700;
+		font-size: 11px;
+	}
+	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair > .mf-rule-part:first-child::before {
+		content: "↓";
+		color: var(--mf-down);
+	}
+	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair > .mf-rule-part:nth-child(2)::before {
+		content: "↑";
+		color: var(--mf-up);
 	}
 	.table[data-mf-table="cards"] :is(.td, td) > :is(input[type="text"], input[type="password"], input[type="number"], .cbi-select, .mf-select, .mf-select.mf-select-cbi, .cbi-dropdown:not(.btn):not(.cbi-button)) {
 		width: 100%;
@@ -585,6 +645,18 @@
 	#maincontent #cbi-network-interface .td[data-name="_ifacebox"] .ifacebox {
 		min-width: 0;
 		max-width: 100%;
+	}
+	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid] {
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: 8px 10px;
+	}
+	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid] > .td[data-name="_badge"] {
+		grid-column: 1 / 2;
+		align-self: center;
+	}
+	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid] > .td[data-name="_stat"] {
+		grid-column: 2 / 3;
 	}
 	#maincontent #cbi-wireless-wifi-device .td[data-name="_badge"] > .center {
 		display: flex;
@@ -681,9 +753,37 @@
 		font-size: 13.5px;
 		color: var(--mf-ink);
 	}
+	.table[data-mf-table="kv"] > .tr[data-mf-kv-inline="1"],
+	table.table[data-mf-table="kv"] > tbody > tr[data-mf-kv-inline="1"],
+	table.table[data-mf-table="kv"] > tr[data-mf-kv-inline="1"] {
+		flex-direction: row;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.table[data-mf-table="kv"] > .tr[data-mf-kv-inline="1"] > .td:first-child,
+	table.table[data-mf-table="kv"] > tbody > tr[data-mf-kv-inline="1"] > td:first-child,
+	table.table[data-mf-table="kv"] > tr[data-mf-kv-inline="1"] > td:first-child {
+		width: auto !important;
+		flex: 0 0 auto;
+		white-space: nowrap;
+	}
+	.table[data-mf-table="kv"] > .tr[data-mf-kv-inline="1"] > .td:last-child,
+	table.table[data-mf-table="kv"] > tbody > tr[data-mf-kv-inline="1"] > td:last-child,
+	table.table[data-mf-table="kv"] > tr[data-mf-kv-inline="1"] > td:last-child {
+		width: auto !important;
+		flex: 1 1 auto;
+		text-align: right;
+	}
 	.table[data-mf-table="kv"] .cbi-progressbar {
 		min-width: 0;
 		width: 100%;
+	}
+	/* Ethernet port status grid (21_ethinfo.js) -> fill tracks cleanly without right-side blanks */
+	body[data-page="admin-status-overview"] .cbi-section > div[style*="grid-template-columns"] > div[style*="max-width: 100px"] {
+		max-width: none !important;
+		width: 100%;
+		min-width: 0;
 	}
 	/* Realtime Graphs summary table -> Compact 2-column metric cards */
 	.table.mf-rt-stats,

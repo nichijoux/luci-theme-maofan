@@ -55,7 +55,7 @@
 	color: var(--mf-ink);
 }
 
-.mf-rule-flow {
+.mf-rule-flow:not(.td):not(td) {
 	display: block;
 	font-size: inherit;
 }

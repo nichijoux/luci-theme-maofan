@@ -39,13 +39,14 @@ function createEl(tag, opts = {}, children = []) {
 			String(val || '').split(/\s+/).filter(Boolean).forEach(n => classes.add(n));
 		},
 		get textContent() {
-			if (!this.children.length)
+			if (!this.childNodes.length)
 				return this._text;
-			return this._text + this.children.map(c => c.textContent).join(' ');
+			return this._text + this.childNodes.map(c => c.textContent || '').join(' ');
 		},
 		set textContent(val) {
 			this._text = String(val || '');
 			this.children = [];
+			this.childNodes = [];
 		},
 		getAttribute(name) {
 			if (name === 'id') return this.id || null;
@@ -160,6 +161,45 @@ function matchAny(el, selector) {
 	return selector.split(',').some(sel => matchSimple(el, sel.trim()));
 }
 
+function matchDescendantChain(el, tokens, root) {
+	if (!matchSimple(el, tokens[tokens.length - 1]))
+		return false;
+	let idx = tokens.length - 2;
+	let cur = el;
+	while (idx >= 0) {
+		const op = tokens[idx];
+		if (op === '>') {
+			const parentSel = tokens[idx - 1];
+			cur = cur.parentNode;
+			if (!cur || cur === root && !matchSimple(cur, parentSel))
+				return false;
+			if (!matchSimple(cur, parentSel))
+				return false;
+			idx -= 2;
+		} else {
+			const ancSel = op;
+			let found = null;
+			let p = cur.parentNode;
+			while (p) {
+				if (matchSimple(p, ancSel)) {
+					found = p;
+					break;
+				}
+				if (p === root) break;
+				p = p.parentNode;
+			}
+			if (!found) return false;
+			cur = found;
+			idx -= 1;
+		}
+	}
+	return true;
+}
+
+function tokenizeSelector(sel) {
+	return sel.replace(/\s*>\s*/g, ' > ').trim().split(/\s+/).filter(Boolean);
+}
+
 function queryAll(root, selector) {
 	const results = [];
 	const seen = new Set();
@@ -185,9 +225,10 @@ function queryAll(root, selector) {
 				}
 			}
 		} else {
+			const tokens = tokenizeSelector(sel);
 			const visit = (node) => {
 				for (const child of node.children) {
-					if (matchSimple(child, sel) && !seen.has(child)) {
+					if (matchDescendantChain(child, tokens, root) && !seen.has(child)) {
 						seen.add(child);
 						results.push(child);
 					}
@@ -218,16 +259,18 @@ function runStatusPages(page, container) {
 	fn(cb => cb(container));
 }
 
-test('assoclist combined RX/TX rate spans full width while MAC and signal stay paired', () => {
+test('assoclist combined RX/TX rate uses 2-col rate-pair flow, network badge inlines, and MAC/signal stay paired', () => {
 	const signalCell = createEl('div', { className: 'td' }, [
 		createEl('span', { className: 'ifacebadge', text: '-44 dBm' }, [createEl('br')])
 	]);
-	const rateCell = createEl('div', { className: 'td', text: '6.0 Mbit/s, 20 MHz, MCS 0, Short GI' }, [
+	const rateWrap = createEl('span', {}, [
+		createEl('span', { text: '72.0 Mbit/s, 20 MHz, MCS 7, Short GI' }),
 		createEl('br'),
-		createEl('span', { text: '2401.0 Mbit/s, 160 MHz, HE-MCS 11, HE-NSS 2' })
+		createEl('span', { text: '6.0 Mbit/s, 20 MHz' })
 	]);
+	const rateCell = createEl('div', { className: 'td' }, [rateWrap]);
 	const row = createEl('div', { className: 'tr' }, [
-		createEl('div', { className: 'td' }, [createEl('span', { className: 'ifacebadge', text: '主设备 "MIAX3000T" (rax0)' })]),
+		createEl('div', { className: 'td' }, [createEl('span', { className: 'ifacebadge', text: '主设备 "MIAX3000T-2.4G" (ra0)' })]),
 		createEl('div', { className: 'td', text: 'FA:9C:41:11:15:F0' }),
 		createEl('div', { className: 'td', text: 'OnePlus-Ace-5.lan (192.168.31.21, 2409:8a62:320:e5e0:10ec:b684:c6a5:84dc)' }),
 		signalCell,
@@ -249,10 +292,16 @@ test('assoclist combined RX/TX rate spans full width while MAC and signal stay p
 
 	assert.equal(table.getAttribute('data-mf-table'), 'cards');
 	assert.equal(row.children[0].getAttribute('data-mf-span'), 'full');
+	assert.equal(row.children[0].getAttribute('data-mf-inline-kv'), '1');
 	assert.equal(row.children[1].getAttribute('data-mf-span'), null);
 	assert.equal(row.children[2].getAttribute('data-mf-span'), 'full');
+	assert.equal(row.children[2].getAttribute('data-mf-inline-kv'), null);
 	assert.equal(row.children[3].getAttribute('data-mf-span'), null);
 	assert.equal(row.children[4].getAttribute('data-mf-span'), 'full');
+	assert.equal(rateWrap.classList.contains('mf-rule-flow'), true);
+	assert.equal(rateWrap.classList.contains('mf-rate-pair'), true);
+	assert.equal(rateWrap.children.length, 2);
+	assert.equal(rateWrap.children.every(c => c.classList.contains('mf-rule-part')), true);
 });
 
 test('startup table gives priority narrow span, script wide span, and multi-button action bar', () => {
@@ -426,4 +475,116 @@ test('firewall _match cell groups <br>-separated clauses into fluid rule parts a
 	assert.equal(small.children.length, 3);
 	assert.equal(small.children.every(c => c.classList.contains('mf-rule-part')), true);
 	assert.equal(matchCell.getAttribute('data-mf-span'), 'full');
+});
+
+test('generic <br>-separated cells in any card table wrap in child flow span without mutating td display', () => {
+	const txt = s => ({ nodeType: 3, textContent: s, parentNode: null });
+	const multiLineCell = createEl('div', { className: 'td' }, [
+		txt('TCP 443'), createEl('br'),
+		txt('UDP 443'), createEl('br'),
+		txt('   ')
+	]);
+	const checkCell = createEl('div', { className: 'td' }, [createEl('input', { type: 'checkbox' })]);
+	const row = createEl('div', { className: 'tr' }, [
+		createEl('div', { className: 'td', text: 'Node-A' }),
+		createEl('div', { className: 'td', text: 'Running' }),
+		multiLineCell,
+		checkCell
+	]);
+	const table = createEl('div', { className: 'table' }, [
+		createEl('div', { className: 'tr table-titles' }, [
+			createEl('div', { className: 'th', text: '名称' }),
+			createEl('div', { className: 'th', text: '状态' }),
+			createEl('div', { className: 'th', text: '监听端口' }),
+			createEl('div', { className: 'th', text: '启用' })
+		]),
+		row
+	]);
+	const main = createEl('div', { id: 'maincontent' }, [table]);
+
+	runMobileTables('admin-services-custom', main);
+
+	assert.equal(multiLineCell.classList.contains('mf-rule-flow'), false);
+	assert.equal(multiLineCell.children.length, 1);
+	assert.equal(multiLineCell.children[0].classList.contains('mf-rule-flow'), true);
+	assert.equal(multiLineCell.children[0].children.length, 2);
+	assert.equal(multiLineCell.getAttribute('data-mf-span'), 'full');
+	assert.equal(checkCell.getAttribute('data-mf-span'), 'full');
+	assert.equal(checkCell.getAttribute('data-mf-inline-kv'), '1');
+});
+
+test('class-based leases tables and 2-col KV tables tag short rows inline while keeping long/progressbar rows vertical', () => {
+	const leaseRow = createEl('tr', { className: 'tr' }, [
+		createEl('td', { className: 'td', text: 'MyPhone' }),
+		createEl('td', { className: 'td', text: '192.168.31.21' }),
+		createEl('td', { className: 'td', text: 'FA:9C:41:11:15:F0' }),
+		createEl('td', { className: 'td', text: '11h 45m 20s' })
+	]);
+	const leaseTable = createEl('table', { className: 'table leases' }, [
+		createEl('tr', { className: 'tr table-titles' }, [
+			createEl('th', { className: 'th', text: '主机名' }),
+			createEl('th', { className: 'th', text: 'IPv4 地址' }),
+			createEl('th', { className: 'th', text: 'MAC 地址' }),
+			createEl('th', { className: 'th', text: '剩余租期' })
+		]),
+		leaseRow
+	]);
+
+	const shortKvRow = createEl('tr', { className: 'tr' }, [
+		createEl('td', { className: 'td', text: '内核版本' }),
+		createEl('td', { className: 'td', text: '5.4.281' })
+	]);
+	const longKvRow = createEl('tr', { className: 'tr' }, [
+		createEl('td', { className: 'td', text: '固件版本' }),
+		createEl('td', { className: 'td', text: 'ImmortalWrt 21.02-SNAPSHOT r12345-abcdef1234 / LuCI' })
+	]);
+	const barKvRow = createEl('tr', { className: 'tr' }, [
+		createEl('td', { className: 'td', text: '可用内存' }),
+		createEl('td', { className: 'td' }, [createEl('div', { className: 'cbi-progressbar', text: '120 MiB / 256 MiB' })])
+	]);
+	const kvTable = createEl('table', { className: 'table' }, [shortKvRow, longKvRow, barKvRow]);
+
+	const main = createEl('div', { id: 'maincontent' }, [leaseTable, kvTable]);
+	runMobileTables('admin-status-overview', main);
+
+	assert.equal(leaseRow.children[0].getAttribute('data-mf-span'), 'full');
+	assert.equal(leaseRow.children[0].getAttribute('data-mf-inline-kv'), '1');
+	assert.equal(leaseRow.children[3].getAttribute('data-mf-span'), 'full');
+	assert.equal(leaseRow.children[3].getAttribute('data-mf-inline-kv'), '1');
+
+	assert.equal(kvTable.getAttribute('data-mf-table'), 'kv');
+	assert.equal(shortKvRow.getAttribute('data-mf-kv-inline'), '1');
+	assert.equal(longKvRow.getAttribute('data-mf-kv-inline'), null);
+	assert.equal(barKvRow.getAttribute('data-mf-kv-inline'), null);
+});
+
+test('status network/wireless itemlist <br> blocks convert to fluid flow while tooltips stay untouched', () => {
+	const txt = s => ({ nodeType: 3, textContent: s, parentNode: null });
+	const bodyList = createEl('span', {}, [
+		createEl('strong', { text: '信道:' }), txt(' 36 (5.180 GHz)'),
+		createEl('br'),
+		createEl('strong', { text: '比特率:' }), txt(' 1200 Mbit/s'),
+		createEl('br')
+	]);
+	const tooltipList = createEl('span', {}, [
+		createEl('strong', { text: 'Type:' }), txt(' Ethernet'),
+		createEl('br'),
+		createEl('strong', { text: 'MAC:' }), txt(' AA:BB:CC:DD:EE:FF')
+	]);
+	const netTable = createEl('div', { className: 'network-status-table' }, [
+		createEl('div', { className: 'ifacebox' }, [
+			createEl('div', { className: 'ifacebox-body' }, [
+				bodyList,
+				createEl('span', { className: 'cbi-tooltip ifacebadge large' }, [tooltipList])
+			])
+		])
+	]);
+	const main = createEl('div', { id: 'maincontent' }, [netTable]);
+
+	runMobileTables('admin-status-overview', main);
+
+	assert.equal(bodyList.classList.contains('mf-rule-flow'), true);
+	assert.equal(bodyList.classList.contains('mf-itemlist-flow'), true);
+	assert.equal(bodyList.children.length, 2);
+	assert.equal(tooltipList.classList.contains('mf-rule-flow'), false);
 });

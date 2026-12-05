@@ -4,7 +4,7 @@
 
 set -eu
 
-DEFAULT_VER="1.3.4-r3"
+DEFAULT_VER="1.3.4-r4"
 MANIFEST_FILE="/etc/maofan/installed-files.list"
 
 ACTION="install"
