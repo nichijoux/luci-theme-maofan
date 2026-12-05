@@ -405,6 +405,36 @@ table.table > tr:last-child > td {
 	border-bottom: 0;
 }
 
+.cbi-section-table-titles.named::before,
+.cbi-section-table-descr.named::before {
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	border: 0;
+	font-size: 12px;
+	font-weight: 600;
+	padding: 9px 12px;
+	line-height: 1.4;
+	border-radius: 9px 0 0 9px;
+}
+
+.cbi-section-table-titles.named > .th:first-child {
+	border-radius: 0;
+}
+
+.cbi-section-table-row[data-title]::before {
+	padding: 11px 12px;
+	border-top: 0;
+	border-bottom: 1px solid var(--mf-border);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.5;
+	color: var(--mf-ink);
+}
+
+.table .tr:last-child.cbi-section-table-row[data-title]::before {
+	border-bottom: 0;
+}
+
 .table .tr.cbi-section-table-row:hover > .td,
 .table .tr.cbi-section-table-row:hover::before,
 table.table tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.placeholder):hover > td,

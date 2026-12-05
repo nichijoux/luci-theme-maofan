@@ -328,19 +328,49 @@
 	table.table[data-mf-table="cards"] tr:hover > td {
 		background: transparent;
 	}
-	.table[data-mf-table="cards"] > .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > .td,
-	table.table[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td,
-	table.table[data-mf-table="cards"] > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td {
+	.table[data-mf-table="cards"] > .tr.cbi-section-table-row[data-title]::before,
+	.table[data-mf-table="cards"] > .tr[data-title]::before,
+	table.table[data-mf-table="cards"] > tbody > tr[data-title]::before,
+	table.table[data-mf-table="cards"] > tr[data-title]::before {
+		grid-column: 1 / -1;
+		display: block;
+		width: 100%;
+		box-sizing: border-box;
+		padding: 0 0 8px;
+		margin: 0 0 2px;
+		border: 0;
+		border-bottom: 1px solid var(--mf-border);
+		background: transparent !important;
+		font-size: 14px;
+		font-weight: 650;
+		line-height: 1.4;
+		color: var(--mf-ink);
+		text-align: left;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		word-break: break-word;
+	}
+	.table[data-mf-table="cards"] > .tr[data-title=""]::before,
+	table.table[data-mf-table="cards"] > tbody > tr[data-title=""]::before,
+	table.table[data-mf-table="cards"] > tr[data-title=""]::before {
+		display: none;
+	}
+	/* Zero-specificity defaults so span/action/placeholder modifiers always win cleanly */
+	:where(.table[data-mf-table="cards"], table.table[data-mf-table="cards"] > tbody, table.table[data-mf-table="cards"]) > :where(.tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]), tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"])) > :where(.td, td) {
 		grid-column: span 6;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 3px;
+	}
+	.table[data-mf-table="cards"] > .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > .td,
+	table.table[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td,
+	table.table[data-mf-table="cards"] > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td {
 		width: auto !important;
 		min-width: 0 !important;
 		max-width: 100%;
-		padding: 0 !important;
-		border: 0 !important;
+		padding: 0;
+		border: 0;
 		background: transparent !important;
 		text-align: left !important;
 		font-size: 13px;

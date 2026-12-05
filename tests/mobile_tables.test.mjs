@@ -369,3 +369,13 @@ test('firewall status toolbar is tagged for mobile layout and direct table targe
 	assert.equal(targetCell.dataset.mfTargetPill, 'ACCEPT');
 	assert.equal(targetCell.children[0].classList.contains('tone-ok'), true);
 });
+
+test('mobile card CSS spans row data-title headers full width and keeps default span at zero specificity', () => {
+	const mobileCss = readFileSync(new URL(
+		'../packages/luci-theme-maofan/src/cascade/07-mobile-layout.css',
+		import.meta.url
+	), 'utf8');
+
+	assert.match(mobileCss, /\.tr\.cbi-section-table-row\[data-title\]::before[\s\S]*?grid-column:\s*1\s*\/\s*-1/);
+	assert.match(mobileCss, /:where\(\.table\[data-mf-table="cards"][\s\S]*?>\s*:where\(\.td,\s*td\)\s*\{\s*grid-column:\s*span 6;/);
+});
