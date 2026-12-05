@@ -16,7 +16,7 @@ var setText = dom.setText;
 var svgNode = dom.svgNode;
 var icon = icons.icon;
 
-var VERSION = '1.3.4-r4';
+var VERSION = '1.3.4-r5';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
 function button(text, fn, cls, iconName) {

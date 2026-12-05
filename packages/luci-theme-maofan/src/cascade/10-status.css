@@ -73,6 +73,359 @@
 	}
 }
 
+/* Status → Firewall: Search / Filter Control Bar & Collapsible Tables / Chains */
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-mf-fw-hidden="1"],
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-mf-fw-row-hidden="1"],
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table][data-mf-collapsed="1"] > :last-child:not(h3),
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain][data-mf-collapsed="1"] > :is(table, .table) {
+	display: none !important;
+}
+
+.mf-fw-controls {
+	clear: both;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin: 12px 0 14px;
+	padding: 12px 14px;
+	border-radius: 14px;
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	box-shadow: var(--mf-shadow);
+	box-sizing: border-box;
+}
+
+.mf-fw-controls-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+}
+
+.mf-fw-search-wrap {
+	position: relative;
+	flex: 1 1 240px;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+}
+
+.mf-fw-search {
+	width: 100%;
+	min-width: 0;
+	height: 36px;
+	padding: 0 32px 0 12px;
+	border-radius: 10px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font-size: 13px;
+	box-sizing: border-box;
+	transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.mf-fw-search:focus {
+	outline: none;
+	border-color: var(--mf-accent);
+	background: var(--mf-card);
+	box-shadow: 0 0 0 3px var(--mf-focus-ring);
+}
+
+.mf-fw-search::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.mf-fw-search-clear {
+	position: absolute;
+	right: 6px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: var(--mf-muted-bg);
+	color: var(--mf-muted);
+	font-size: 14px;
+	line-height: 1;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.mf-fw-search-clear[hidden] {
+	display: none;
+}
+
+.mf-fw-search-clear:hover {
+	color: var(--mf-ink);
+	background: var(--mf-border);
+}
+
+.mf-fw-controls-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 0 0 auto;
+}
+
+.mf-fw-count {
+	font-variant-numeric: tabular-nums;
+}
+
+.mf-fw-action-btn,
+.mf-fw-reset-btn {
+	height: 32px;
+	padding: 0 12px;
+	border-radius: 9px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1;
+	cursor: pointer;
+	white-space: nowrap;
+	transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.mf-fw-action-btn:hover,
+.mf-fw-reset-btn:hover {
+	border-color: var(--mf-accent);
+	color: var(--mf-accent);
+}
+
+.mf-fw-reset-btn[hidden] {
+	display: none;
+}
+
+.mf-fw-controls-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.mf-fw-chip-group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.mf-fw-chip {
+	height: 28px;
+	padding: 0 10px;
+	border-radius: 999px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	font-size: 12px;
+	font-weight: 550;
+	line-height: 1;
+	cursor: pointer;
+	white-space: nowrap;
+	transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.mf-fw-chip:hover {
+	border-color: var(--mf-accent);
+	color: var(--mf-ink);
+}
+
+.mf-fw-chip.is-active {
+	background: var(--mf-primary);
+	border-color: var(--mf-primary);
+	color: var(--mf-primary-fg);
+}
+
+.mf-fw-chip.mf-fw-traffic-chip.is-active {
+	background: var(--mf-info-bg);
+	border-color: var(--mf-accent);
+	color: var(--mf-info-fg);
+}
+
+.mf-fw-chip:focus-visible,
+.mf-fw-action-btn:focus-visible,
+.mf-fw-reset-btn:focus-visible,
+h3.mf-fw-table-head:focus-visible,
+h4.mf-fw-chain-head:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px var(--mf-focus-ring);
+}
+
+/* Collapsible Table Headers (Filter / NAT / Mangle / Raw) */
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] {
+	margin-bottom: 14px;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] > h3.mf-fw-table-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 10px;
+	padding: 11px 14px;
+	border-radius: 12px;
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	color: var(--mf-ink);
+	font-size: 14.5px;
+	font-weight: 650;
+	line-height: 1.35;
+	cursor: pointer;
+	user-select: none;
+	transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table][data-mf-collapsed="1"] > h3.mf-fw-table-head {
+	margin-bottom: 0;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] > h3.mf-fw-table-head:hover {
+	border-color: var(--mf-accent);
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] > h3.mf-fw-table-head::before {
+	content: "";
+	flex: 0 0 auto;
+	width: 7px;
+	height: 7px;
+	border-right: 2px solid var(--mf-muted);
+	border-bottom: 2px solid var(--mf-muted);
+	transform: rotate(45deg) translateY(-1px);
+	transition: transform 150ms ease, border-color 140ms ease;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table][data-mf-collapsed="1"] > h3.mf-fw-table-head::before {
+	transform: rotate(-45deg);
+}
+
+.mf-fw-table-title {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.mf-fw-table-meta {
+	flex: 0 0 auto;
+	padding: 2px 9px;
+	border-radius: 999px;
+	background: var(--mf-card-subtle);
+	border: 1px solid var(--mf-border);
+	color: var(--mf-muted);
+	font-size: 11.5px;
+	font-weight: 550;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* Collapsible Chain Headers (INPUT / FORWARD / OUTPUT / custom chains) */
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain] > h4.mf-fw-chain-head {
+	position: relative;
+	padding-left: 30px;
+	cursor: pointer;
+	user-select: none;
+	transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain] > h4.mf-fw-chain-head:hover {
+	border-color: var(--mf-accent);
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain] > h4.mf-fw-chain-head::before {
+	content: "";
+	position: absolute;
+	left: 12px;
+	top: 50%;
+	width: 6px;
+	height: 6px;
+	border-right: 1.8px solid var(--mf-muted);
+	border-bottom: 1.8px solid var(--mf-muted);
+	transform: translateY(-65%) rotate(45deg);
+	transition: transform 150ms ease;
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain][data-mf-collapsed="1"] > h4.mf-fw-chain-head::before {
+	transform: translateY(-50%) rotate(-45deg);
+}
+
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-chain][data-mf-collapsed="1"] > h4.mf-fw-chain-head {
+	margin-bottom: 6px;
+}
+
+.mf-fw-empty-state {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 10px 14px;
+	padding: 24px 16px;
+	margin: 8px 0 14px;
+	border-radius: 12px;
+	border: 1px dashed var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	font-size: 13px;
+}
+
+.mf-fw-empty-state[hidden] {
+	display: none;
+}
+
+@media (max-width: 800px) {
+	.mf-fw-controls {
+		padding: 10px 11px;
+		gap: 8px;
+		margin: 8px 0 12px;
+	}
+
+	.mf-fw-controls-top {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.mf-fw-search-wrap {
+		flex: 1 1 auto;
+		width: 100%;
+	}
+
+	.mf-fw-controls-actions {
+		width: 100%;
+		justify-content: space-between;
+	}
+
+	.mf-fw-controls-filters {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 7px;
+	}
+
+	.mf-fw-chip-group {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		scrollbar-width: none;
+		padding-bottom: 1px;
+	}
+
+	.mf-fw-chip-group::-webkit-scrollbar {
+		display: none;
+		height: 0;
+	}
+
+	.mf-fw-chip {
+		flex: 0 0 auto;
+	}
+
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) [data-table] > h3.mf-fw-table-head {
+		padding: 10px 12px;
+		font-size: 14px;
+	}
+}
+
 /* ============================================================================
  * Status → Overview (S1)
  * KV rows (System / Memory / Storage), interface cards, DHCP leases, assoc list

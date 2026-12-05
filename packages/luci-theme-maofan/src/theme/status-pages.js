@@ -113,6 +113,8 @@ function mountThemeStatusPages(observeLuciContainers) {
 				var el = candidates[i];
 				if (el.id === 'view' || el.id === 'maincontent')
 					continue;
+				if (el.closest && el.closest('.mf-fw-controls, .mf-fw-empty-state'))
+					continue;
 				if (el.classList && (
 					el.classList.contains('cbi-map')
 					|| el.classList.contains('cbi-section')
