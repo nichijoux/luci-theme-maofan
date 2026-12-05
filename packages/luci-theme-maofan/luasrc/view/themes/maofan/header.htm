@@ -88,7 +88,7 @@
 		end
 		return "generic"
 	end
-	local function mf_menu_children(parent, is_top)
+	local function mf_menu_children(parent, is_top, branch_name)
 		local list = {}
 		if type(parent) ~= "table" or type(parent.children) ~= "table" then return list end
 		for k, v in pairs(parent.children) do
@@ -106,6 +106,10 @@
 				wB = (type(b.node.order) == "number" and b.node.order ~= 0) and b.node.order or 1000
 			end
 			if wA ~= wB then return wA < wB end
+			-- Keep service ties consistent with menu-maofan.js, including UPnP before rate limiting.
+			if branch_name == "services" and (a.name == "upnp" or b.name == "upnp") then
+				return a.name == "upnp" and b.name ~= "upnp"
+			end
 			return a.name < b.name
 		end)
 		return list
@@ -125,7 +129,7 @@
 		local cur_l1 = request[2]
 		local cur_l2 = request[3]
 		for idx, entry in ipairs(top_list) do
-			local sub_list = mf_menu_children(entry.node, false)
+			local sub_list = mf_menu_children(entry.node, false, entry.name)
 			local label = util.trim((translate(entry.node.title) or entry.node.title):gsub("&darr;", ""):gsub("↓", ""))
 			local href = (#sub_list > 0) and "#" or disp.build_url(ssr_mode_name, entry.name)
 			local icon_path = mf_nav_icons[mf_icon_key(entry.name, label, href)] or mf_nav_icons.generic
@@ -174,14 +178,14 @@
 		<meta charset="utf-8">
 		<title><%=page_title%> - LuCI</title>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-		<script src="<%=media%>/appearance.js?v=1.4.0-r1"></script>
+		<script src="<%=media%>/appearance.js?v=1.4.1-r3"></script>
 		<script>
 			try {
 				if (localStorage.getItem('maofan-sidebar') === 'collapsed')
 					document.documentElement.setAttribute('data-sidebar', 'collapsed');
 			} catch (e) {}
 		</script>
-		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.4.0-r1">
+		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.4.1-r3">
 		<link rel="icon" href="<%=media%>/cat-logo.svg" type="image/svg+xml">
 		<% if node and node.css then %>
 		<link rel="stylesheet" href="<%=resource%>/<%=node.css%>">
@@ -232,10 +236,15 @@
 			<dialog id="mf-mobile-menu" aria-labelledby="mf-mobile-menu-title">
 				<div class="mf-mobile-menu-head">
 					<strong id="mf-mobile-menu-title">导航菜单</strong>
+					<button type="button" id="mf-mobile-guide" class="mf-guide-trigger" aria-haspopup="dialog" disabled>使用引导</button>
 					<button type="button" id="mf-mobile-menu-close" class="btn" autofocus>关闭</button>
 				</div>
 			</dialog>
 			<div id="indicators" class="pull-right"></div>
+			<button type="button" id="mf-guide-trigger" class="mf-guide-trigger" data-media="<%=pcdata(media)%>" title="使用引导" aria-label="使用引导" aria-haspopup="dialog" disabled>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4M12 17h.01"></path></svg>
+				<span>使用引导</span>
+			</button>
 			<div class="mf-sidebar-foot">
 				<%+themes/maofan/theme_mode%>
 				<div class="mf-foot-actions">

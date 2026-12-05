@@ -73,24 +73,33 @@ return baseclass.extend({
 		return String(text || '').replace(/&darr;|↓/g, '').replace(/\s+/g, ' ').trim();
 	},
 
-	getTopChildren: function(tree) {
+	getNavChildren: function(tree, isTop, branchName) {
 		var children = ui.menu.getChildren(tree);
-		children.sort(function(a, b) {
-			var wA = a.name === 'dashboard' ? -1 : ((typeof a.order === 'number') ? a.order : 1000);
-			var wB = b.name === 'dashboard' ? -1 : ((typeof b.order === 'number') ? b.order : 1000);
+		function weight(child) {
+			if (isTop && child.name === 'dashboard')
+				return -1;
+			return (typeof child.order === 'number' && (isTop || child.order !== 0)) ? child.order : 1000;
+		}
+		return children.filter(function(child) {
+			return typeof child.title === 'string';
+		}).sort(function(a, b) {
+			var wA = weight(a);
+			var wB = weight(b);
 			if (wA !== wB)
 				return wA - wB;
+			// Match header.htm when plug-ins share an order.
+			if (branchName === 'services' && (a.name === 'upnp') !== (b.name === 'upnp'))
+				return a.name === 'upnp' ? -1 : 1;
 			return a.name > b.name ? 1 : (a.name < b.name ? -1 : 0);
 		});
-		return children;
 	},
 
 	buildTreeSignature: function(tree, url) {
 		var sig = [];
-		var top = this.getTopChildren(tree);
+		var top = this.getNavChildren(tree, true);
 		for (var i = 0; i < top.length; i++) {
 			var child = top[i];
-			var sub = ui.menu.getChildren(child);
+			var sub = this.getNavChildren(child, false, child.name);
 			var href = sub.length ? '#' : this.normPath(L.url(url, child.name));
 			sig.push('0:' + href + '|' + this.normLabel(_(child.title)));
 			for (var j = 0; j < sub.length; j++) {
@@ -134,13 +143,15 @@ return baseclass.extend({
 		return sig.join('\n');
 	},
 
-	renderMainMenu: function(tree, url, level) {
+	renderMainMenu: function(tree, url, level, branchName) {
 		var ul = level ? E('ul', { 'class': 'dropdown-menu' }) : document.querySelector('#topmenu');
 		if (!ul)
 			return E([]);
 
-		var children = level ? ui.menu.getChildren(tree) : this.getTopChildren(tree);
-		if (children.length == 0 || level > 1)
+		if (level > 1)
+			return E([]);
+		var children = this.getNavChildren(tree, !level, branchName);
+		if (children.length == 0)
 			return E([]);
 
 		if (!level && ul.children.length > 0) {
@@ -151,7 +162,7 @@ return baseclass.extend({
 
 		var target = level ? ul : document.createDocumentFragment();
 		children.forEach(L.bind(function(child) {
-			var submenu = this.renderMainMenu(child, url + '/' + child.name, (level || 0) + 1);
+			var submenu = this.renderMainMenu(child, url + '/' + child.name, (level || 0) + 1, child.name);
 			var subclass = (!level && submenu.firstElementChild) ? 'dropdown' : '';
 			var linkclass = (!level && submenu.firstElementChild) ? 'menu' : '';
 			var linkurl = submenu.firstElementChild ? '#' : L.url(url, child.name);
@@ -181,7 +192,7 @@ return baseclass.extend({
 		if (!ul)
 			return;
 
-		var children = ui.menu.getChildren(tree);
+		var children = this.getNavChildren(tree, false);
 		children.forEach(L.bind(function(child, index) {
 			var isActive = L.env.requestpath.length
 				? child.name === L.env.requestpath[0]

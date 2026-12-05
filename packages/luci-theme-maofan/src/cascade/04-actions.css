@@ -198,6 +198,15 @@ html[data-darkmode="true"] .cbi-button:focus-visible {
 	box-shadow: 0 0 0 3px rgba(60, 202, 224, 0.26) !important;
 }
 
+@media (any-pointer: coarse) {
+	:where(a, button, input, label, select, textarea, summary, .btn, .cbi-button, .mf-btn, [role="button"]) {
+		-webkit-tap-highlight-color: transparent;
+	}
+	:where(a[href], button, input[type="button"], input[type="submit"], input[type="reset"], summary, .btn, .cbi-button, .mf-btn, [role="button"]):active:not(:where(:disabled, .disabled, [aria-disabled="true"])) {
+		opacity: 0.76;
+	}
+}
+
 /* Bottom Page Action Bar (kept at page bottom in clean card strip) */
 .cbi-page-actions {
 	margin: 16px 0 6px;

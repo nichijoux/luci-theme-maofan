@@ -2,7 +2,7 @@
 /* Status → Routes & Processes: unified MaoFan 16px collapsible cards + filter visibility */
 :is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent [data-mf-status-hidden="1"],
 :is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent [data-mf-row-hidden="1"],
-:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card[data-mf-collapsed="1"] > :is(table, .table) {
+:is(body[data-page="admin-status-routes"], body[data-page="admin-status-processes"]) #maincontent .mf-status-card[data-mf-collapsed="1"]:not([data-mf-animating]) > :is(table, .table) {
 	display: none !important;
 }
 

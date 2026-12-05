@@ -2,6 +2,7 @@ var firewallHelpers = typeof window !== 'undefined' && window.__mfThemeRuntime |
 	normalizeText: typeof normalizeText === 'function' ? normalizeText : null,
 	setAttrIfChanged: typeof setAttrIfChanged === 'function' ? setAttrIfChanged : null,
 	removeAttrIfPresent: typeof removeAttrIfPresent === 'function' ? removeAttrIfPresent : null,
+	setStatusCardCollapsed: typeof setStatusCardCollapsed === 'function' ? setStatusCardCollapsed : null,
 	setTextIfChanged: typeof setTextIfChanged === 'function' ? setTextIfChanged : null,
 	createSvgIcon: typeof createSvgIcon === 'function' ? createSvgIcon : null,
 	THEME_ICON_PATHS: typeof THEME_ICON_PATHS !== 'undefined' ? THEME_ICON_PATHS : null
@@ -12,6 +13,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 	var setAttrIfChanged = runtime.setAttrIfChanged;
 	var removeAttrIfPresent = runtime.removeAttrIfPresent;
 	var setTextIfChanged = runtime.setTextIfChanged;
+	var setStatusCardCollapsed = runtime.setStatusCardCollapsed;
 	var createSvgIcon = runtime.createSvgIcon;
 	var THEME_ICON_PATHS = runtime.THEME_ICON_PATHS;
 	/* ============================================================================
@@ -118,7 +120,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			manualCollapsedChains: Object.create(null),
 			searchCollapsedTables: Object.create(null),
 			searchCollapsedChains: Object.create(null),
-			lastTableKeysSig: ''
+			lastTableKeysSig: null
 		};
 
 		var controls = null;
@@ -183,7 +185,8 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			var topRow = document.createElement('div');
 			topRow.className = 'mf-fw-controls-top';
 
-			var searchWrap = document.createElement('div');
+			/* A span avoids the mobile native-toolbar div:has(> button) reset. */
+			var searchWrap = document.createElement('span');
 			searchWrap.className = 'mf-fw-search-wrap';
 
 			var searchIcon = document.createElement('span');
@@ -211,7 +214,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			searchWrap.appendChild(searchInput);
 			searchWrap.appendChild(clearBtn);
 
-			var rightGroup = document.createElement('div');
+			var rightGroup = document.createElement('span');
 			rightGroup.className = 'mf-fw-controls-actions';
 
 			countBadge = document.createElement('span');
@@ -233,18 +236,24 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			var filterRow = document.createElement('div');
 			filterRow.className = 'mf-fw-controls-filters';
 
-			tableChipGroup = document.createElement('div');
+			tableChipGroup = document.createElement('span');
 			tableChipGroup.className = 'mf-fw-chip-group mf-fw-seg';
 			tableChipGroup.setAttribute('data-group', 'table');
+			tableChipGroup.setAttribute('role', 'group');
+			tableChipGroup.setAttribute('aria-label', '按表筛选');
+			state.lastTableKeysSig = null;
+			syncTableChips(getActivePanel(getPanels()));
 
-			targetChipGroup = document.createElement('div');
+			targetChipGroup = document.createElement('span');
 			targetChipGroup.className = 'mf-fw-chip-group mf-fw-seg';
 			targetChipGroup.setAttribute('data-group', 'target');
+			targetChipGroup.setAttribute('role', 'group');
+			targetChipGroup.setAttribute('aria-label', '按目标筛选');
 			TARGET_OPTIONS.forEach(function(opt) {
 				targetChipGroup.appendChild(createChip(opt.label, opt.value, opt.value === ''));
 			});
 
-			var extraGroup = document.createElement('div');
+			var extraGroup = document.createElement('span');
 			extraGroup.className = 'mf-fw-chip-group mf-fw-chip-extra';
 
 			trafficChip = createChip('仅看有流量', 'traffic', false, 'mf-fw-traffic-chip');
@@ -350,7 +359,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 						}
 					}
 				});
-				applyAll();
+				applyAll(true);
 			});
 		}
 
@@ -414,12 +423,13 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 				return;
 			state.lastTableKeysSig = sig;
 
-			while (tableChipGroup.firstChild)
-				tableChipGroup.removeChild(tableChipGroup.firstChild);
-			tableChipGroup.appendChild(createChip('全部表', '', state.tableFilter === ''));
+			/* Build off DOM, then publish the entire group in one mutation. */
+			var chips = document.createDocumentFragment();
+			chips.appendChild(createChip('全部表', '', state.tableFilter === ''));
 			names.forEach(function(n) {
-				tableChipGroup.appendChild(createChip(n.label, n.lower, state.tableFilter === n.lower));
+				chips.appendChild(createChip(n.label, n.lower, state.tableFilter === n.lower));
 			});
+			tableChipGroup.replaceChildren(chips);
 		}
 
 		function enhanceTableHeader(tdiv) {
@@ -460,12 +470,12 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 				var map = hasActiveFilter() ? state.searchCollapsedTables : state.manualCollapsedTables;
 				var currentlyCollapsed = tdiv.getAttribute('data-mf-collapsed') === '1';
 				map[tKey] = !currentlyCollapsed;
-				applyAll();
+				applyAll(true);
 			}
 
 			h3.addEventListener('click', toggleTable);
 			h3.addEventListener('keydown', function(ev) {
-				if (ev.key === 'Enter' || ev.key === ' ') {
+				if (!ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) {
 					ev.preventDefault();
 					toggleTable();
 				}
@@ -495,12 +505,12 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 				var map = hasActiveFilter() ? state.searchCollapsedChains : state.manualCollapsedChains;
 				var currentlyCollapsed = cdiv.getAttribute('data-mf-collapsed') === '1';
 				map[cKey] = !currentlyCollapsed;
-				applyAll();
+				applyAll(true);
 			}
 
 			h4.addEventListener('click', toggleChain);
 			h4.addEventListener('keydown', function(ev) {
-				if (ev.key === 'Enter' || ev.key === ' ') {
+				if (ev.target === h4 && !ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) {
 					ev.preventDefault();
 					toggleChain(ev);
 				}
@@ -531,7 +541,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			return banner;
 		}
 
-		function applyPanel(panel, tokens, filtering, hideEmptyNative) {
+		function applyPanel(panel, tokens, filtering, hideEmptyNative, animate) {
 			var tdivs = Array.from(panel.querySelectorAll('[data-table]'));
 			var stats = {
 				totalTables: tdivs.length,
@@ -639,12 +649,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 					var cCollapsed = filtering
 						? !!state.searchCollapsedChains[cKey]
 						: !!state.manualCollapsedChains[cKey];
-					if (cCollapsed)
-						setAttrIfChanged(cdiv, 'data-mf-collapsed', '1');
-					else
-						removeAttrIfPresent(cdiv, 'data-mf-collapsed');
-					if (h4)
-						setAttrIfChanged(h4, 'aria-expanded', cCollapsed ? 'false' : 'true');
+					setStatusCardCollapsed(cdiv, h4, cCollapsed, animate);
 				});
 
 				var tableVisible = filtering
@@ -658,12 +663,8 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 				var tCollapsed = filtering
 					? !!state.searchCollapsedTables[tKey]
 					: !!state.manualCollapsedTables[tKey];
-				if (tCollapsed)
-					setAttrIfChanged(tdiv, 'data-mf-collapsed', '1');
-				else
-					removeAttrIfPresent(tdiv, 'data-mf-collapsed');
+				setStatusCardCollapsed(tdiv, h3, tCollapsed, animate);
 				if (h3) {
-					setAttrIfChanged(h3, 'aria-expanded', tCollapsed ? 'false' : 'true');
 					var meta = h3.querySelector('.mf-fw-table-meta');
 					if (meta) {
 						var metaText = filtering
@@ -688,7 +689,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			return stats;
 		}
 
-		function applyAll() {
+		function applyAll(animate) {
 			ensureControls();
 			var panels = getPanels();
 			var activePanel = getActivePanel(panels);
@@ -701,7 +702,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 
 			var activeStats = null;
 			for (var i = 0; i < panels.length; i++) {
-				var s = applyPanel(panels[i], tokens, filtering, hideEmptyNative);
+				var s = applyPanel(panels[i], tokens, filtering, hideEmptyNative, animate === true);
 				if (panels[i] === activePanel)
 					activeStats = s;
 			}
@@ -737,13 +738,13 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 					if (targetTable) {
 						var tk = targetTable.getAttribute('data-table') || '';
 						(filtering ? state.searchCollapsedTables : state.manualCollapsedTables)[tk] = false;
-						removeAttrIfPresent(targetTable, 'data-mf-collapsed');
 					}
 					if (targetChain) {
 						var ck = tableAttr + '::' + (targetChain.getAttribute('data-chain') || '');
 						(filtering ? state.searchCollapsedChains : state.manualCollapsedChains)[ck] = false;
-						removeAttrIfPresent(targetChain, 'data-mf-collapsed');
 					}
+					if (targetTable || targetChain)
+						applyAll();
 				}
 				return;
 			}

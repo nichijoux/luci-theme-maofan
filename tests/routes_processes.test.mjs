@@ -273,7 +273,7 @@ function mountPage(page, view, bridge = false) {
 		body,
 		createElement: tag => createEl(tag)
 	};
-	const runtime = new Function('document', `${helpersSrc}\nreturn { normalizeText, setAttrIfChanged, removeAttrIfPresent, setTextIfChanged, createSvgIcon, THEME_ICON_PATHS };`)(document);
+	const runtime = new Function('document', `${helpersSrc}\nreturn { normalizeText, setAttrIfChanged, removeAttrIfPresent, setTextIfChanged, setStatusCardCollapsed, createSvgIcon, THEME_ICON_PATHS };`)(document);
 	let registered;
 	runtime.registerPage = (key, mount) => { assert.equal(key, 'routes-processes'); registered = mount; };
 	const fn = bridge

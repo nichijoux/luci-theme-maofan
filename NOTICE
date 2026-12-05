@@ -6,3 +6,5 @@ Copyright 2008-2022 Jo-Philipp Wich <jo@mein.io>
 See retained source headers for additional Bootstrap CSS author notices.
 OpenWrt marks remain property of their respective owners.
 Includes Chart.js v4.4.7 (MIT License), Copyright (c) 2014-2024 Chart.js Contributors.
+Includes Driver.js v1.14.0 (MIT License), Copyright (c) Kamran Ahmed.
+See packages/luci-theme-maofan/htdocs/luci-static/maofan/vendor/driver-LICENSE.txt.

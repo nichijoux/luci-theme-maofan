@@ -42,6 +42,20 @@
 				</form>
 			</div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.4.1-r3</h3>
+				<ul>
+					<li>为侧边栏与顶部导航增加方向键、Home/End、Escape 和 Space 键盘操作，并补充键盘焦点提示。</li>
+				</ul>
+				<h3>1.4.1-r2</h3>
+				<ul>
+					<li>修复使用引导在非对应页面时缺少高亮目标的问题，改为定位可见的导航或当前操作项。</li>
+					<li>菜单文字禁用鼠标选择，避免浏览导航时误选中标签。</li>
+				</ul>
+				<h3>1.4.1-r1</h3>
+				<ul>
+					<li>新增页面使用引导，覆盖菜单导航、仪表盘、接口与 Wi-Fi、防火墙规则、配置应用和常用系统管理入口。</li>
+					<li>优化顶部与移动导航的菜单排序一致性，并改进防火墙、路由表、进程页和移动端表格交互。</li>
+				</ul>
 				<h3>1.4.0-r1</h3>
 				<ul>
 					<li>架构与前端性能大幅升级：主 `theme.js` 将计划任务、防火墙状态、路由/进程与软件包上传拆分为按页面懒加载模块，普通页面下载体积降低约 48%；将每页 10+ 个独立 `MutationObserver` 收敛为容器级统一调度器，并补齐实时图表实例销毁与可见性守卫。</li>
@@ -140,7 +154,7 @@
 				<a href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/theme.js?v=1.4.0-r1"></script>
+		<script src="<%=media%>/theme.js?v=1.4.1-r3"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

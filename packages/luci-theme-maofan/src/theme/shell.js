@@ -5,6 +5,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 	var runtime = {
 		normalizeText: normalizeText, setAttrIfChanged: setAttrIfChanged,
 		removeAttrIfPresent: removeAttrIfPresent, setTextIfChanged: setTextIfChanged,
+		setStatusCardCollapsed: setStatusCardCollapsed,
 		createSvgEl: createSvgEl, createSvgIcon: createSvgIcon, THEME_ICON_PATHS: THEME_ICON_PATHS,
 		formatFileSize: formatFileSize, normalizePath: normalizePath, createDragDepth: createDragDepth,
 		observeLuciContainers: observeLuciContainers,
@@ -61,7 +62,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 
 function mountTheme() {
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.4.0-r1';
+	var THEME_VER = '1.4.1-r3';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -75,6 +76,7 @@ function mountTheme() {
 	var nav = document.getElementById('topmenu');
 	var mobile = document.getElementById('mf-menu-toggle');
 	mountThemeChangelog();
+	mountThemeGuide();
 
 	function isTopNav() {
 		return root.getAttribute('data-nav') === 'top' && window.innerWidth > 800;
@@ -998,19 +1000,13 @@ function mountTheme() {
 		});
 	});
 
-	nav.addEventListener('keydown', function(event) {
-		if (event.key === ' ' && event.target.getAttribute('role') === 'button') {
-			event.preventDefault();
-			event.target.click();
-		}
-		if (event.key === 'Escape' && !nav.closest('dialog[open]')) {
-			var li = event.target.closest('.mf-branch');
-			if (li) {
-				setBranchOpen(li, false, true);
-				var trigger = direct(li, 'A');
-				if (trigger)
-					trigger.focus();
-			}
+	mountThemeMenuKeyboard(nav, {
+		isTopNav: isTopNav,
+		isCollapsed: isCollapsed,
+		setBranchOpen: setBranchOpen,
+		expandSidebar: function() {
+			applySidebar(false);
+			try { localStorage.setItem('maofan-sidebar', 'expanded'); } catch (e) {}
 		}
 	});
 

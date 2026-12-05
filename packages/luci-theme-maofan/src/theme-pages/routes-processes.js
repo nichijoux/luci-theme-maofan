@@ -2,6 +2,7 @@ var routesHelpers = typeof window !== 'undefined' && window.__mfThemeRuntime || 
 	normalizeText: typeof normalizeText === 'function' ? normalizeText : null,
 	setAttrIfChanged: typeof setAttrIfChanged === 'function' ? setAttrIfChanged : null,
 	removeAttrIfPresent: typeof removeAttrIfPresent === 'function' ? removeAttrIfPresent : null,
+	setStatusCardCollapsed: typeof setStatusCardCollapsed === 'function' ? setStatusCardCollapsed : null,
 	setTextIfChanged: typeof setTextIfChanged === 'function' ? setTextIfChanged : null,
 	createSvgIcon: typeof createSvgIcon === 'function' ? createSvgIcon : null,
 	THEME_ICON_PATHS: typeof THEME_ICON_PATHS !== 'undefined' ? THEME_ICON_PATHS : null
@@ -12,6 +13,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 	var setAttrIfChanged = runtime.setAttrIfChanged;
 	var removeAttrIfPresent = runtime.removeAttrIfPresent;
 	var setTextIfChanged = runtime.setTextIfChanged;
+	var setStatusCardCollapsed = runtime.setStatusCardCollapsed;
 	var createSvgIcon = runtime.createSvgIcon;
 	var THEME_ICON_PATHS = runtime.THEME_ICON_PATHS;
 	/* ============================================================================
@@ -83,7 +85,8 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 		var topRow = document.createElement('div');
 		topRow.className = 'mf-fw-controls-top';
 
-		var searchWrap = document.createElement('div');
+		/* Avoid the mobile native-toolbar div:has(> button) reset. */
+		var searchWrap = document.createElement('span');
 		searchWrap.className = 'mf-fw-search-wrap';
 
 		var searchIcon = document.createElement('span');
@@ -181,7 +184,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 
 		h3.addEventListener('click', onToggle);
 		h3.addEventListener('keydown', function(ev) {
-			if (ev.key === 'Enter' || ev.key === ' ') {
+			if (!ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) {
 				ev.preventDefault();
 				onToggle();
 			}
@@ -390,7 +393,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 				cards.forEach(function(c) {
 					map[c.getAttribute('data-mf-section') || ''] = next;
 				});
-				applyAll();
+				applyAll(true);
 			});
 		}
 
@@ -466,7 +469,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 			}
 		}
 
-		function applyAll() {
+		function applyAll(animate) {
 			wrapSections();
 			ensureControls();
 			var cards = Array.from(root.querySelectorAll('.mf-routes-card'));
@@ -493,7 +496,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 					var map = hasActiveFilter() ? state.searchCollapsed : state.manualCollapsed;
 					var collapsed = card.getAttribute('data-mf-collapsed') === '1';
 					map[key] = !collapsed;
-					applyAll();
+					applyAll(true);
 				});
 
 				var secAllowed = !state.sectionFilter || state.sectionFilter === key;
@@ -536,13 +539,9 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 					setAttrIfChanged(card, 'data-mf-status-hidden', '1');
 
 				var collapsed = filtering ? !!state.searchCollapsed[key] : !!state.manualCollapsed[key];
-				if (collapsed)
-					setAttrIfChanged(card, 'data-mf-collapsed', '1');
-				else
-					removeAttrIfPresent(card, 'data-mf-collapsed');
+				setStatusCardCollapsed(card, h3, collapsed, animate === true);
 
 				if (h3) {
-					setAttrIfChanged(h3, 'aria-expanded', collapsed ? 'false' : 'true');
 					var meta = h3.querySelector('.mf-fw-table-meta');
 					if (meta) {
 						var metaTxt = filtering
@@ -861,7 +860,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 			}
 		}
 
-		function applyAll() {
+		function applyAll(animate) {
 			var card = ensureProcessCard();
 			if (!card)
 				return;
@@ -875,7 +874,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 					state.searchCollapsed = !collapsed;
 				else
 					state.manualCollapsed = !collapsed;
-				applyAll();
+				applyAll(true);
 			});
 
 			var tbl = card.querySelector('table.table, .table');
@@ -927,13 +926,9 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 			});
 
 			var collapsed = filtering ? state.searchCollapsed : state.manualCollapsed;
-			if (collapsed)
-				setAttrIfChanged(card, 'data-mf-collapsed', '1');
-			else
-				removeAttrIfPresent(card, 'data-mf-collapsed');
+			setStatusCardCollapsed(card, h3, collapsed, animate === true);
 
 			if (h3) {
-				setAttrIfChanged(h3, 'aria-expanded', collapsed ? 'false' : 'true');
 				var meta = h3.querySelector('.mf-fw-table-meta');
 				if (meta) {
 					var metaTxt = filtering

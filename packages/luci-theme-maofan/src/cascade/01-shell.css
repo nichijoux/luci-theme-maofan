@@ -315,6 +315,13 @@ html[data-darkmode="true"] .mf-brand-cat {
 	opacity: 0.9;
 }
 
+/* Navigation labels act as controls; keep them out of text selection. */
+#topmenu,
+#topmenu * {
+	-webkit-user-select: none;
+	user-select: none;
+}
+
 /* Sidebar Navigation */
 header #topmenu.nav {
 	float: none;
@@ -361,6 +368,13 @@ header #topmenu a:hover {
 
 header #topmenu a:hover {
 	background: var(--mf-card-subtle);
+}
+
+header #topmenu a:focus-visible,
+#mf-menu-toggle:focus-visible,
+#mf-mobile-menu-close:focus-visible {
+	outline: 2px solid var(--mf-primary);
+	outline-offset: 2px;
 }
 
 header #topmenu a:after {
@@ -516,6 +530,12 @@ header #indicators [data-indicator][data-style="active"] {
 header #indicators [data-indicator][data-clickable]:hover {
 	color: var(--mf-ink);
 	border-color: var(--border-color-high);
+}
+
+/* LuCI keeps polling without exposing the polling toggle in navigation. */
+header #indicators [data-indicator="poll-status"],
+header #indicators:not(:has(> :not([data-indicator="poll-status"]))) {
+	display: none;
 }
 
 /* Sidebar Footer: Light/Auto/Dark Pill Switch + Collapse Button */

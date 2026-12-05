@@ -22,7 +22,7 @@ var formatWanProto = format.formatWanProto;
 var guessDeviceIcon = format.guessDeviceIcon;
 var copyText = dom.copyText;
 
-var VERSION = '1.4.0-r1';
+var VERSION = '1.4.1-r3';
 
 function mount(root, api) {
 	var control = controls.create();

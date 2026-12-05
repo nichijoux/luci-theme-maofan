@@ -243,13 +243,15 @@ function queryAll(root, selector) {
 	return results;
 }
 
-function runMobileTables(page, container) {
+function runMobileTables(page, container, translations = {}) {
 	const body = createEl('body', { attrs: { 'data-page': page } }, [container]);
 	const document = { body, createElement: tag => createEl(tag) };
-	const fn = new Function('document', 'MutationObserver', 'requestAnimationFrame',
+	const fn = new Function('document', 'MutationObserver', 'requestAnimationFrame', 'window',
 		`${helpersSrc}\n${mobileTablesSrc}\nreturn mountThemeMobileTables;`
-	)(document, undefined, cb => cb());
-	fn(cb => cb(container));
+	)(document, undefined, cb => cb(), { _: label => translations[label] || label });
+	let scan;
+	fn(cb => { scan = cb; scan(container); });
+	return () => scan(container);
 }
 
 function runStatusPages(page, container) {
@@ -638,21 +640,27 @@ test('named table headers never curve first-child .th away from ::before and flu
 	assert.match(routesCss, /\.mf-status-card > :is\(table\.table, \.table\) :is\(tr, \.tr\)\.table-titles > :is\(th, \.th\)\s*\{[\s\S]*?border-radius:\s*0;/);
 });
 
-test('rule-flow and interface _ifacestat itemlists flow horizontally on desktop too instead of stacking vertically', () => {
+test('generic rule lists still flow horizontally', () => {
 	const fwCss = readFileSync(new URL(
 		'../packages/luci-theme-maofan/src/cascade/06-firewall-and-overlays.css',
 		import.meta.url
 	), 'utf8');
 	assert.match(fwCss, /\.mf-rule-flow:not\(\.td\):not\(td\)\s*\{[\s\S]*?display:\s*flex;[\s\S]*?flex-wrap:\s*wrap;/);
 	assert.match(fwCss, /\.mf-rule-flow > \.mf-rule-part\s*\{[\s\S]*?display:\s*inline-block;/);
+});
 
+test('interface states group translated labels and repeated addresses after a LuCI poll', () => {
 	const txt = s => ({ nodeType: 3, textContent: s, parentNode: null });
+	const item = (label, value) => createEl('span', { className: 'nowrap' }, [
+		createEl('strong', { text: label + ': ' }), txt(value)
+	]);
+	const pending = createEl('a', { text: '接口有待应用的更改' });
 	const ifaceDiv = createEl('div', {}, [
-		createEl('strong', { text: '运行时间:' }), txt(' 3d 14h'),
-		createEl('br'),
-		createEl('strong', { text: 'MAC:' }), txt(' AA:BB:CC:DD:EE:FF'),
-		createEl('br'),
-		createEl('strong', { text: 'IPv4:' }), txt(' 192.168.31.1/24')
+		item('运行时间', '3d 14h'), createEl('br'),
+		item('接收', '43.19 GB'), createEl('br'),
+		item('IPv4', '192.168.31.1/24'), createEl('br'),
+		item('IPv6', '2409:8a62:320:e5e0::1/60'), createEl('br'),
+		item('IPv6', 'fdc4:6a08:f070::1/60'), createEl('br'), pending
 	]);
 	const main = createEl('div', { id: 'maincontent' }, [
 		createEl('div', { id: 'cbi-network-interface' }, [
@@ -660,9 +668,22 @@ test('rule-flow and interface _ifacestat itemlists flow horizontally on desktop 
 		])
 	]);
 
-	runMobileTables('admin-network-network', main);
+	const rescan = runMobileTables('admin-network-network', main, { Uptime: '运行时间', RX: '接收' });
+	const layout = ifaceDiv.children[0];
+	assert.deepEqual(layout.children.map(group => group.getAttribute('data-group')), ['connection', 'traffic', 'address', 'notes']);
+	assert.equal(layout.children[2].children.length, 4);
+	assert.equal(layout.children[3].children[0].children[0], pending);
+	rescan();
+	assert.equal(ifaceDiv.children[0], layout);
 
-	assert.equal(ifaceDiv.classList.contains('mf-rule-flow'), true);
-	assert.equal(ifaceDiv.classList.contains('mf-itemlist-flow'), true);
-	assert.equal(ifaceDiv.children.length, 3);
+	ifaceDiv.textContent = '';
+	const stopping = createEl('em', { text: '正在停止接口' });
+	ifaceDiv.appendChild(stopping);
+	rescan();
+	assert.equal(ifaceDiv.children[0], stopping);
+
+	ifaceDiv.textContent = '';
+	ifaceDiv.appendChild(item('IPv6-PD', 'fdc4:6a08:f070::/60'));
+	rescan();
+	assert.equal(ifaceDiv.children[0].children[0].getAttribute('data-group'), 'address');
 });

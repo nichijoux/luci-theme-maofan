@@ -466,6 +466,55 @@ body[data-page="admin-network-network"] .ifacebadge.large > span strong {
 	margin-right: 4px;
 }
 
+.mf-interface-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+	gap: 6px;
+	white-space: normal;
+}
+
+.mf-interface-status-group {
+	flex: 1 1 9.25rem;
+	min-width: 0;
+	padding: 6px 9px;
+	border: 1px solid var(--mf-border);
+	border-radius: 8px;
+	background: var(--mf-card-subtle);
+}
+
+.mf-interface-status-group[data-group="traffic"] {
+	flex-basis: 10.25rem;
+}
+
+.mf-interface-status-group[data-group="address"] {
+	flex-basis: 14rem;
+}
+
+.mf-interface-status-group[data-group="notes"] {
+	flex-basis: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.mf-interface-status-label,
+.mf-interface-status-row {
+	display: block;
+}
+
+.mf-interface-status-label {
+	margin-bottom: 2px;
+	font-size: 11px;
+	font-weight: 650;
+	color: var(--mf-muted);
+}
+
+.mf-interface-status-row .nowrap {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 /* Right column: compact vertical-safe action buttons (reboot / stop / edit / delete) */
 body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions {
 	white-space: nowrap;
@@ -482,6 +531,13 @@ body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-a
 	padding: 4px 10px;
 	font-size: 12px;
 	border-radius: 8px;
+}
+
+@media (min-width: 801px) and (max-width: 1050px) {
+	body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions > div {
+		display: grid;
+		grid-template-columns: repeat(2, auto);
+	}
 }
 
 /* Device tab & auxiliary network tables: bold mono name, soft mono details */

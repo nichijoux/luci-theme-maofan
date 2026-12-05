@@ -644,6 +644,12 @@ html[data-darkmode="true"] .mf-login-cat {
 	}
 }
 
+@media (any-pointer: coarse) {
+	:where(a, button, input, label) {
+		-webkit-tap-highlight-color: transparent;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.mf-login-gradient,
 	.mf-login-orb,

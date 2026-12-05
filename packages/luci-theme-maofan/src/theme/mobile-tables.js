@@ -146,11 +146,7 @@ function mountThemeMobileTables(observeLuciContainers) {
 		flushRun();
 	}
 
-	function groupBrNodes(container, wrapInChild, flowClass, isRatePair) {
-		var brs = container.querySelectorAll(':scope > br');
-		if (!brs.length)
-			return false;
-
+	function getBrGroups(container) {
 		var nodes = Array.from(container.childNodes || []);
 		var groups = [];
 		var cur = [];
@@ -172,6 +168,11 @@ function mountThemeMobileTables(observeLuciContainers) {
 				cur.push(n);
 		}
 		pushGroup();
+		return groups;
+	}
+
+	function groupBrNodes(container, wrapInChild, flowClass, isRatePair) {
+		var groups = getBrGroups(container);
 		if (!groups.length)
 			return false;
 
@@ -199,6 +200,61 @@ function mountThemeMobileTables(observeLuciContainers) {
 		if (wrapInChild)
 			container.appendChild(flow);
 		return true;
+	}
+
+	function groupInterfaceStatus(container) {
+		var groups = getBrGroups(container);
+		var labels = {
+			connection: ['Protocol', 'Uptime', 'MAC'],
+			traffic: ['RX', 'TX'],
+			address: ['IPv4', 'IPv6', 'IPv6-PD']
+		};
+		var headings = { connection: '连接', traffic: '流量', address: '地址' };
+		var sections = { connection: [], traffic: [], address: [], notes: [] };
+		var types = Object.keys(labels);
+		var labelTypes = new Map();
+		types.forEach(function(type) {
+			labels[type].forEach(function(label) {
+				labelTypes.set(label, type);
+				if (typeof window._ === 'function')
+					labelTypes.set(window._(label), type);
+			});
+		});
+		groups.forEach(function(nodes) {
+			var first = nodes.find(function(node) { return node.nodeType === 1; });
+			var label = first && first.tagName === 'STRONG' ? first : null;
+			if (first && first.tagName === 'SPAN' && !first.querySelector(':scope > br'))
+				label = first.querySelector(':scope > strong');
+			var type = label && labelTypes.get(normalizeText(label.textContent).replace(/\s*[:：]$/, ''));
+			sections[type || 'notes'].push(nodes);
+		});
+		if (!types.some(function(type) { return sections[type].length; }))
+			return;
+
+		var layout = document.createElement('span');
+		layout.className = 'mf-interface-status';
+		types.concat('notes').forEach(function(type) {
+			if (!sections[type].length)
+				return;
+			var section = document.createElement('span');
+			section.className = 'mf-interface-status-group';
+			section.setAttribute('data-group', type);
+			if (headings[type]) {
+				var heading = document.createElement('span');
+				heading.className = 'mf-interface-status-label';
+				heading.textContent = headings[type];
+				section.appendChild(heading);
+			}
+			sections[type].forEach(function(nodes) {
+				var row = document.createElement('span');
+				row.className = 'mf-interface-status-row';
+				nodes.forEach(function(node) { row.appendChild(node); });
+				section.appendChild(row);
+			});
+			layout.appendChild(section);
+		});
+		container.textContent = '';
+		container.appendChild(layout);
 	}
 
 	function enhanceCellBrFlow(cell, isCombinedAssocRate) {
@@ -253,6 +309,10 @@ function mountThemeMobileTables(observeLuciContainers) {
 				continue;
 			if (el.querySelector(FLOW_BLOCK_DESCENDANT_SELECTOR))
 				continue;
+			if (el.closest('[data-name="_ifacestat"]')) {
+				groupInterfaceStatus(el);
+				continue;
+			}
 			if (!el.querySelector(':scope > br'))
 				continue;
 			var isTd = el.tagName === 'TD' || (el.classList && el.classList.contains('td'));

@@ -19,6 +19,56 @@ function setTextIfChanged(el, text) {
 		el.textContent = String(text);
 }
 
+/* Animate the outer card so the native LuCI heading and table stay siblings. */
+function setStatusCardCollapsed(card, heading, collapsed, animate) {
+	var changed = (card.getAttribute('data-mf-collapsed') === '1') !== collapsed;
+	var motion = changed && animate && typeof card.animate === 'function'
+		&& !(typeof window !== 'undefined' && window.matchMedia
+			&& window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+	var from = motion ? card.getBoundingClientRect().height : 0;
+	if (card._mfCollapseAnimation && (changed || !animate)) {
+		card._mfCollapseAnimation.cancel();
+		card._mfCollapseAnimation = null;
+		removeAttrIfPresent(card, 'data-mf-animating');
+	}
+	if (collapsed)
+		setAttrIfChanged(card, 'data-mf-collapsed', '1');
+	else
+		removeAttrIfPresent(card, 'data-mf-collapsed');
+	if (heading) {
+		setAttrIfChanged(heading, 'aria-expanded', String(!collapsed));
+		var content = heading.nextElementSibling;
+		if (content) {
+			if (collapsed && document.activeElement && content.contains(document.activeElement))
+				heading.focus();
+			if (content.inert !== collapsed)
+				content.inert = collapsed;
+			if (collapsed)
+				setAttrIfChanged(content, 'aria-hidden', 'true');
+			else
+				removeAttrIfPresent(content, 'aria-hidden');
+		}
+	}
+	if (!from)
+		return;
+	var to = card.getBoundingClientRect().height;
+	if (from === to)
+		return;
+	setAttrIfChanged(card, 'data-mf-animating', '1');
+	var animation = card.animate([
+		{ height: from + 'px', overflow: 'hidden', boxSizing: 'border-box' },
+		{ height: to + 'px', overflow: 'hidden', boxSizing: 'border-box' }
+	], { duration: 180, easing: 'ease-out' });
+	card._mfCollapseAnimation = animation;
+	function clearAnimation() {
+		if (card._mfCollapseAnimation !== animation)
+			return;
+		removeAttrIfPresent(card, 'data-mf-animating');
+		card._mfCollapseAnimation = null;
+	}
+	animation.finished.then(clearAnimation, clearAnimation);
+}
+
 var LUCI_SVG_NS = 'http://www.w3.org/2000/svg';
 var THEME_ICON_PATHS = {
 	search: 'M7.2 12.2a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm6.8 1.8-3.1-3.1',

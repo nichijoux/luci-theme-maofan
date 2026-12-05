@@ -90,12 +90,20 @@ function createEl(tag, opts = {}, children = []) {
 			attrs.delete(name);
 		},
 		appendChild(child) {
+			if (child.nodeType === 11) {
+				for (const node of [...child.childNodes]) this.appendChild(node);
+				return child;
+			}
 			if (child.parentNode) child.parentNode.removeChild(child);
 			child.parentNode = this;
 			this.childNodes.push(child);
 			if (child.nodeType === 1)
 				this.children.push(child);
 			return child;
+		},
+		replaceChildren(...nodes) {
+			for (const child of [...this.childNodes]) this.removeChild(child);
+			for (const node of nodes) this.appendChild(node);
 		},
 		insertBefore(child, ref) {
 			if (!ref) return this.appendChild(child);
@@ -361,11 +369,12 @@ function buildFirewallFixture(bridge = false) {
 	const document = {
 		body,
 		createElement: tag => createEl(tag),
+		createDocumentFragment() { return Object.assign(createEl('fragment'), { nodeType: 11 }); },
 		getElementById(id) { return queryAll(body, `#${id}`)[0] || null; }
 	};
 
 	function UnexpectedObserver() { throw new Error('page modules must use shared subscriptions'); }
-	const runtime = new Function('document', `${helpersSrc}\nreturn { normalizeText, setAttrIfChanged, removeAttrIfPresent, setTextIfChanged, createSvgIcon, THEME_ICON_PATHS };`)(document);
+	const runtime = new Function('document', `${helpersSrc}\nreturn { normalizeText, setAttrIfChanged, removeAttrIfPresent, setTextIfChanged, setStatusCardCollapsed, createSvgIcon, THEME_ICON_PATHS };`)(document);
 	let registered;
 	runtime.registerPage = (key, mount) => { assert.equal(key, 'firewall-status'); registered = mount; };
 	const mountFw = bridge
@@ -524,6 +533,59 @@ test('firewall search, table filter, target filter, and traffic filter auto-expa
 	assert.equal(fx.natRow1.getAttribute('data-mf-fw-row-hidden'), null);
 });
 
+test('firewall groups update together, keep stable chips on counter refresh and recover after controls replacement', () => {
+	const fx = buildFirewallFixture();
+	const controls = fx.view.querySelector('.mf-fw-controls');
+	const group = controls.querySelector('[data-group="table"]');
+	assert.equal(group.getAttribute('role'), 'group');
+	assert.equal(group.getAttribute('aria-label'), '按表筛选');
+	const initial = [...group.children];
+	fx.notify([{ type: 'characterData', target: fx.inputRow1.children[0] }]);
+	assert.deepEqual(group.children, initial, 'polling must preserve chip identity and keyboard focus');
+
+	let replacements = 0;
+	const replace = group.replaceChildren;
+	group.replaceChildren = function(...nodes) { replacements++; replace.apply(this, nodes); };
+	const extra = createEl('div', { attrs: { 'data-table': 'ipv4-Raw' } }, [
+		createEl('h3', { text: 'Raw' }), createEl('div')
+	]);
+	fx.ipv4Tab.appendChild(extra);
+	fx.notify([{ type: 'childList', target: fx.ipv4Tab, addedNodes: [extra] }]);
+	assert.equal(replacements, 1);
+	assert.deepEqual(group.children.map(button => button.textContent), ['全部表', 'Filter', 'NAT', 'Raw']);
+	assert.equal(controls.querySelector('[data-group="target"]').children.length, 5);
+
+	controls.parentNode.removeChild(controls);
+	fx.notify([{ type: 'childList', target: fx.view, addedNodes: [] }]);
+	assert.deepEqual(fx.view.querySelector('[data-group="table"]').children.map(button => button.textContent),
+		['全部表', 'Filter', 'NAT', 'Raw'], 'recreated controls must rebuild an unchanged table signature');
+});
+
+test('firewall keyboard collapse synchronizes accessibility and ignores held keys and nested links', () => {
+	const fx = buildFirewallFixture();
+	const head = fx.inputChain.querySelector(':scope > h4');
+	const table = head.nextElementSibling;
+	let prevented = false;
+	head.dispatchEvent({ type: 'keydown', key: ' ', preventDefault() { prevented = true; } });
+	assert.equal(prevented, true);
+	assert.equal(head.getAttribute('aria-expanded'), 'false');
+	assert.equal(table.getAttribute('aria-hidden'), 'true');
+	assert.equal(table.inert, true);
+	head.dispatchEvent({ type: 'keydown', key: ' ', repeat: true });
+	assert.equal(head.getAttribute('aria-expanded'), 'false');
+	head.dispatchEvent({ type: 'keydown', key: 'Enter' });
+	assert.equal(head.getAttribute('aria-expanded'), 'true');
+	assert.equal(table.getAttribute('aria-hidden'), null);
+	assert.equal(table.inert, false);
+
+	const link = createEl('a', { text: 'native link' });
+	head.appendChild(link);
+	prevented = false;
+	link.dispatchEvent({ type: 'keydown', key: 'Enter', preventDefault() { prevented = true; } });
+	assert.equal(prevented, false);
+	assert.equal(head.getAttribute('aria-expanded'), 'true');
+});
+
 test('clicking a jump target auto-expands collapsed destination table and chain', () => {
 	const fx = buildFirewallFixture();
 
@@ -535,6 +597,8 @@ test('clicking a jump target auto-expands collapsed destination table and chain'
 	const jumpLink = fx.inputRow2.querySelector('span.jump');
 	jumpLink.click();
 	assert.equal(fx.wanChain.getAttribute('data-mf-collapsed'), null);
+	assert.equal(fx.wanChain.querySelector(':scope > h4').getAttribute('aria-expanded'), 'true');
+	assert.equal(fx.wanChain.querySelector('table').inert, false);
 });
 
 test('firewall table header CSS beats #maincontent h3 padding reset and uses MaoFan segmented controls', () => {
