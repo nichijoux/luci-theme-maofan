@@ -553,6 +553,11 @@
 	background: transparent;
 }
 
+:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent [data-chain] > table.table tr.table-titles > :is(th, .th) {
+	border-radius: 0;
+	border-bottom: 1px solid var(--mf-border);
+}
+
 #maincontent .mf-fw-empty-state {
 	display: flex;
 	align-items: center;

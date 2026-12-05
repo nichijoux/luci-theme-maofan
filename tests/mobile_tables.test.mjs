@@ -613,3 +613,25 @@ test('action buttons strip trailing ellipsis from 配置.../配置… and keep P
 	), 'utf8');
 	assert.doesNotMatch(netCss, /\.cbi-section-actions\s*>\s*div\s*\{[^}]*flex-wrap:\s*wrap/);
 });
+
+test('named table headers never curve first-child .th away from ::before and flush card headers stay square', () => {
+	const formsCss = readFileSync(new URL(
+		'../packages/luci-theme-maofan/src/cascade/02-cbi-forms.css',
+		import.meta.url
+	), 'utf8');
+	const statusCss = readFileSync(new URL(
+		'../packages/luci-theme-maofan/src/cascade/10-status.css',
+		import.meta.url
+	), 'utf8');
+	const routesCss = readFileSync(new URL(
+		'../packages/luci-theme-maofan/src/cascade/13-routes-and-connections.css',
+		import.meta.url
+	), 'utf8');
+
+	assert.match(formsCss, /\.table \.tr\.cbi-section-table-titles:not\(\.named\) > \.th:first-child/);
+	assert.match(formsCss, /\.table \.tr\.cbi-section-table-titles\.named > \.th:first-child[\s\S]*?border-radius:\s*0;/);
+	assert.match(formsCss, /\.cbi-section-table-descr\.named::before\s*\{[\s\S]*?background:\s*transparent;/);
+	assert.match(formsCss, /\.cbi-section-table-row\[data-title\]::before\s*\{[\s\S]*?vertical-align:\s*middle;/);
+	assert.match(statusCss, /\[data-chain\] > table\.table tr\.table-titles > :is\(th, \.th\)\s*\{[\s\S]*?border-radius:\s*0;/);
+	assert.match(routesCss, /\.mf-status-card > :is\(table\.table, \.table\) :is\(tr, \.tr\)\.table-titles > :is\(th, \.th\)\s*\{[\s\S]*?border-radius:\s*0;/);
+});
