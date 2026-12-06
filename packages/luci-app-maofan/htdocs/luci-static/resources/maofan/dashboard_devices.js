@@ -6,134 +6,86 @@
 'require maofan.icons as icons';
 'require maofan.format as format';
 
-var el = dom.el;
-var add = dom.add;
-var setText = dom.setText;
-var svgNode = dom.svgNode;
-var icon = icons.icon;
-var guessDeviceIcon = format.guessDeviceIcon;
-var DEFAULT_VISIBLE_DEVICES = 6;
+const { el, add, setText, show } = dom;
+const DEFAULT_VISIBLE_DEVICES = 6;
 
 function create(ui, rowMap, onOpen) {
-	function createDeviceRow(mac, initialIconKey) {
-		var tr = el('tr');
+	function createDeviceRow(mac) {
+		const devIcoBox = el('span', 'mf-dev-ico-box');
+		const nameStrong = el('strong', 'mf-dev-name', '');
+		const ipSmall = el('small', 'mf-note', '');
+		const accessIcoWrap = el('span', 'mf-access-ico');
+		const accessText = el('span', '', '');
+		const downSpark = el('span', 'mf-spark-wrap');
+		const downText = el('span', 'mf-rate-num mf-down', '—');
+		const upSpark = el('span', 'mf-spark-wrap');
+		const upText = el('span', 'mf-rate-num mf-up', '—');
 
-		var devIcoBox = add(el('span', 'mf-dev-ico-box'), [icon(initialIconKey, 'mf-dev-ico')]);
-		var nameStrong = el('strong', 'mf-dev-name', '');
-		var ipSmall = el('small', 'mf-note', '');
-		var nameTd = el('td');
-		nameTd.appendChild(add(el('div', 'mf-dev-cell'), [
-			devIcoBox,
-			add(el('div', 'mf-dev-meta'), [nameStrong, ipSmall])
-		]));
-
-		var accessIcoWrap = el('span', 'mf-access-ico');
-		var accessText = el('span', '', '');
-		var accessTd = el('td');
-		accessTd.appendChild(add(el('div', 'mf-access-cell'), [accessIcoWrap, accessText]));
-
-		var downSpark = el('span', 'mf-spark-wrap');
-		var downText = el('span', 'mf-rate-num mf-down', '—');
-		var downTd = el('td');
-		downTd.appendChild(add(el('div', 'mf-rate-cell'), [downSpark, downText]));
-
-		var upSpark = el('span', 'mf-spark-wrap');
-		var upText = el('span', 'mf-rate-num mf-up', '—');
-		var upTd = el('td');
-		upTd.appendChild(add(el('div', 'mf-rate-cell'), [upSpark, upText]));
-
-		var lastSeenTd = el('td', 'mf-lastseen-cell', '—');
-		lastSeenTd.style.display = 'none';
-
-		var totalTd = el('td', 'is-right mf-total-cell', '—');
-
-		add(tr, [nameTd, accessTd, downTd, upTd, lastSeenTd, totalTd]);
-
-		tr.onclick = function() {
-			onOpen(mac);
-		};
+		const nameTd = add(el('td'), [add(el('div', 'mf-dev-cell'), [devIcoBox, add(el('div', 'mf-dev-meta'), [nameStrong, ipSmall])])]);
+		const accessTd = add(el('td'), [add(el('div', 'mf-access-cell'), [accessIcoWrap, accessText])]);
+		const downTd = add(el('td'), [add(el('div', 'mf-rate-cell'), [downSpark, downText])]);
+		const upTd = add(el('td'), [add(el('div', 'mf-rate-cell'), [upSpark, upText])]);
+		const lastSeenTd = el('td', 'mf-lastseen-cell', '—', { style: { display: 'none' } });
+		const totalTd = el('td', 'is-right mf-total-cell', '—');
+		const tr = add(el('tr', '', null, { onclick: () => onOpen(mac) }), [nameTd, accessTd, downTd, upTd, lastSeenTd, totalTd]);
 
 		return {
-			tr: tr,
-			iconKey: initialIconKey,
-			devIcoBox: devIcoBox,
-			nameStrong: nameStrong,
-			ipSmall: ipSmall,
-			accessType: null,
-			accessIcoWrap: accessIcoWrap,
-			accessText: accessText,
-			downTd: downTd,
-			downSpark: downSpark,
-			downText: downText,
-			upTd: upTd,
-			upSpark: upSpark,
-			upText: upText,
-			lastSeenTd: lastSeenTd,
-			totalTd: totalTd
+			tr, devIcoBox, nameStrong, ipSmall, accessType: null, accessIcoWrap, accessText,
+			downTd, downSpark, downText, upTd, upSpark, upText, lastSeenTd, totalTd
 		};
 	}
 
 	function update(list, isOfflineTab, nowSec, accountingAvailable, options) {
-		var showAllDevices = options.showAllDevices;
-		var selectedMac = options.selectedMac;
-		var trafficPeriodMode = options.trafficPeriodMode;
-		var tbody = ui.tableBody;
-		var limit = showAllDevices ? list.length : DEFAULT_VISIBLE_DEVICES;
-		var visible = list.slice(0, limit);
-		var activeMacs = new Set();
-		var desiredNodes = [];
+		const { showAllDevices, selectedMac, trafficPeriodMode } = options;
+		const tbody = ui.tableBody;
+		const totalCount = options.totalCount == null ? list.length : options.totalCount;
+		const visible = list.slice(0, showAllDevices ? list.length : DEFAULT_VISIBLE_DEVICES);
+		const activeMacs = new Set();
+		const desiredNodes = [];
 
 		setText(ui.colAccessTh, isOfflineTab ? '上次接入' : '接入方式');
-		ui.colDownTh.style.display = isOfflineTab ? 'none' : '';
-		ui.colUpTh.style.display = isOfflineTab ? 'none' : '';
-		ui.colLastSeenTh.style.display = isOfflineTab ? '' : 'none';
+		show(ui.colDownTh, !isOfflineTab);
+		show(ui.colUpTh, !isOfflineTab);
+		show(ui.colLastSeenTh, isOfflineTab);
 
-		visible.forEach(function(d) {
-			var mac = d.client.mac;
+		for (const d of visible) {
+			const c = d.client, mac = c.mac;
 			activeMacs.add(mac);
-			var newIconKey = d.client.icon || guessDeviceIcon(d.client.name);
-			var entry = rowMap.get(mac);
+			let entry = rowMap.get(mac);
 			if (!entry) {
-				entry = createDeviceRow(mac, newIconKey);
+				entry = createDeviceRow(mac);
 				rowMap.set(mac, entry);
 			}
-
-			if (entry.iconKey !== newIconKey) {
-				entry.iconKey = newIconKey;
-				entry.devIcoBox.replaceChildren(icon(newIconKey, 'mf-dev-ico'));
+			const iconKey = c.icon || format.guessDeviceIcon(c.name);
+			if (entry.iconKey !== iconKey) {
+				entry.iconKey = iconKey;
+				entry.devIcoBox.replaceChildren(icons.icon(iconKey, 'mf-dev-ico'));
 			}
-
 			entry.tr.classList.toggle('is-selected', mac === selectedMac);
 			entry.tr.classList.toggle('mf-row-offline', isOfflineTab);
-			setText(entry.nameStrong, d.client.name);
-			setText(entry.ipSmall, d.client.ip || d.client.mac);
+			setText(entry.nameStrong, c.name);
+			setText(entry.ipSmall, c.ip || mac);
 
-			var rawAccess = d.client.access || d.client.device || '';
-			var isWifi = rawAccess.indexOf('Wi-Fi') !== -1;
-			var isHist = rawAccess === '历史记录';
-			var accessKind = isWifi ? 'wifi' : (isHist ? 'clock' : 'wired');
+			const rawAccess = c.access || c.device || '';
+			const isWifi = rawAccess.includes('Wi-Fi'), isHist = rawAccess === '历史记录';
+			const accessKind = isWifi ? 'wifi' : (isHist ? 'clock' : 'wired');
 			if (entry.accessType !== accessKind) {
 				entry.accessType = accessKind;
-				entry.accessIcoWrap.replaceChildren(icon(accessKind, 'mf-acc-svg'));
+				entry.accessIcoWrap.replaceChildren(icons.icon(accessKind, 'mf-acc-svg'));
 			}
-			var accessLabel = isWifi ? rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') : (isHist ? '历史记录' : '有线');
-			setText(entry.accessText, accessLabel);
-			entry.accessText.parentNode.title = d.client.signal != null
-				? (rawAccess + ' · 信号 ' + d.client.signal + ' dBm')
-				: rawAccess;
+			setText(entry.accessText, isWifi ? rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') : (isHist ? '历史记录' : '有线'));
+			entry.accessText.parentNode.title = c.signal != null ? `${rawAccess} · 信号 ${c.signal} dBm` : rawAccess;
 
-			entry.downTd.style.display = isOfflineTab ? 'none' : '';
-			entry.upTd.style.display = isOfflineTab ? 'none' : '';
-			entry.lastSeenTd.style.display = isOfflineTab ? '' : 'none';
+			show(entry.downTd, !isOfflineTab);
+			show(entry.upTd, !isOfflineTab);
+			show(entry.lastSeenTd, isOfflineTab);
 
 			if (isOfflineTab) {
-				setText(entry.lastSeenTd, format.formatLastSeen(d.client.last_seen, nowSec));
+				setText(entry.lastSeenTd, format.formatLastSeen(c.last_seen, nowSec));
 			} else {
-				var hist = d.history || [];
-				var rxHist = hist.map(function(pt) { return pt[0]; });
-				var txHist = hist.map(function(pt) { return pt[1]; });
-				var rxSig = JSON.stringify(rxHist);
-				var txSig = JSON.stringify(txHist);
+				const hist = d.history || [];
+				const rxHist = hist.map(pt => pt[0]), txHist = hist.map(pt => pt[1]);
+				const rxSig = JSON.stringify(rxHist), txSig = JSON.stringify(txHist);
 				if (entry.rxSig !== rxSig) {
 					entry.downSpark.replaceChildren(charts.createSparkline(rxHist, 'var(--mf-down)'));
 					entry.rxSig = rxSig;
@@ -146,52 +98,39 @@ function create(ui, rowMap, onOpen) {
 				setText(entry.upText, core.rate(d.tx));
 			}
 
-			var showT = trafficPeriodMode === 'today' ? d.todayT : d.t;
-			var hasTraffic = showT && (accountingAvailable || (showT.rx + showT.tx) > 0);
+			const showT = trafficPeriodMode === 'today' ? d.todayT : d.t;
+			const hasTraffic = showT && (accountingAvailable || (showT.rx + showT.tx) > 0);
 			setText(entry.totalTd, hasTraffic ? core.bytes(showT.rx + showT.tx) : '—');
-
 			desiredNodes.push(entry.tr);
-		});
+		}
 
-		Array.from(rowMap.keys()).forEach(function(mac) {
+		for (const [mac, old] of rowMap) {
 			if (!activeMacs.has(mac)) {
-				var old = rowMap.get(mac);
-				if (old.tr.parentNode)
-					old.tr.remove();
+				if (old.tr.parentNode) old.tr.remove();
 				rowMap.delete(mac);
 			}
-		});
+		}
 
-		var cursor = tbody.firstChild;
-		desiredNodes.forEach(function(node) {
-			if (cursor === node) {
-				cursor = cursor.nextSibling;
-			} else {
-				tbody.insertBefore(node, cursor);
-			}
-		});
+		let cursor = tbody.firstChild;
+		for (const node of desiredNodes) {
+			if (cursor === node) cursor = cursor.nextSibling;
+			else tbody.insertBefore(node, cursor);
+		}
 		while (cursor) {
-			var next = cursor.nextSibling;
+			const next = cursor.nextSibling;
 			tbody.removeChild(cursor);
 			cursor = next;
 		}
 
-		if (list.length > DEFAULT_VISIBLE_DEVICES) {
-			ui.toggleMoreBtn.style.display = '';
-			setText(
-				ui.toggleMoreBtn,
-				showAllDevices ? '收起列表' : ('展开全部' + (isOfflineTab ? '离线' : '在线') + '客户端（共 ' + list.length + ' 台）')
-			);
-		} else {
-			ui.toggleMoreBtn.style.display = 'none';
+		show(ui.toggleMoreBtn, totalCount > DEFAULT_VISIBLE_DEVICES);
+		if (totalCount > DEFAULT_VISIBLE_DEVICES) {
+			setText(ui.toggleMoreBtn, showAllDevices ? '收起列表'
+				: `展开全部${isOfflineTab ? '离线' : '在线'}客户端（共 ${totalCount} 台）`);
 		}
-
-		if (ui.rowBottom)
-			ui.rowBottom.classList.toggle('is-aligned', !showAllDevices);
-
+		if (ui.rowBottom) ui.rowBottom.classList.toggle('is-aligned', !showAllDevices);
 	}
 
-	return { update: update };
+	return { update };
 }
 
-return baseclass.extend({ create: create });
+return baseclass.extend({ create });

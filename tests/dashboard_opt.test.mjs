@@ -73,12 +73,16 @@ function runtime() {
 	const window = new Element('window');
 	window.isSecureContext = true;
 	window.location = {};
-	const frames = new Map(), timers = new Map();
+	const frames = new Map(), timers = new Map(), observers = [];
 	let nextId = 0;
 	const navigator = {};
 	const env = {
 		document, window, navigator, L: { resource: () => '/resources' },
-		MutationObserver: class { observe() {} disconnect() {} },
+		MutationObserver: class {
+			constructor(callback) { this.callback = callback; observers.push(this); }
+			observe(target, options) { this.target = target; this.options = options; }
+			disconnect() { this.target = null; }
+		},
 		requestAnimationFrame: fn => { frames.set(++nextId, fn); return nextId; },
 		cancelAnimationFrame: id => frames.delete(id),
 		setTimeout: (fn, delay) => { timers.set(++nextId, { fn, delay }); return nextId; },
@@ -96,7 +100,7 @@ function runtime() {
 		return result;
 	}
 	return {
-		load, document, navigator, frames, timers,
+		load, document, window, navigator, frames, timers, observers,
 		flushFrames() { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(fn => fn()); },
 		tick() {
 			const timer = [...timers].find(([, value]) => value.delay === 3000);
@@ -172,6 +176,40 @@ test('line charts reuse static nodes, skip identical data, batch hover and survi
 	chart.update(data, 900);
 });
 
+test('traffic charts preserve missing samples and the other direction at each timestamp', () => {
+	const rt = runtime(), container = new Element('div');
+	const chart = rt.load('charts').createTrafficChart(container);
+	const data = [
+		{ time: 1000, rx: 100, tx: 100 },
+		{ time: 1003, rx: null, tx: 500 },
+		{ time: 1006, rx: 300, tx: 200 }
+	];
+	const paths = direction => container.firstChild.children[3].children
+		.filter(n => n.attributes.stroke === `var(--mf-${direction})`)
+		.map(n => n.attributes.d);
+	chart.update(data, 300);
+	assert.equal(paths('down').length, 2, 'missing download data breaks its line');
+	assert.ok(paths('down').every(d => !d.includes('L')));
+	assert.equal((paths('up')[0].match(/L/g) || []).length, 2, 'valid upload sample is retained');
+
+	chart.update(data.map(p => ({ time: p.time, rx: p.tx, tx: p.rx })), 300);
+	assert.equal(paths('up').length, 2, 'missing upload data breaks its line');
+	assert.equal((paths('down')[0].match(/L/g) || []).length, 2);
+
+	chart.update(data.map((p, i) => i === 1 ? { ...p, tx: null } : p), 300);
+	assert.equal(paths('down').length, 2);
+	assert.equal(paths('up').length, 2, 'a missing sample breaks both lines');
+	chart.destroy();
+});
+
+test('device sparklines scale fractional rates and keep zero data finite', () => {
+	const charts = runtime().load('charts');
+	assert.equal(charts.createSparkline([0.1, 0.5, 0.2], 'red').firstChild.attributes.d,
+		'M2.0,12.1L30.0,2.5L58.0,9.7');
+	assert.equal(charts.createSparkline([0, 0], 'red').firstChild.attributes.d,
+		'M2.0,14.5L58.0,14.5');
+});
+
 test('device sparklines cache each direction independently and rows remain selectable after sorting', () => {
 	const rt = runtime(), dom = rt.load('dom');
 	const ui = Object.fromEntries(['tableBody', 'colAccessTh', 'colDownTh', 'colUpTh', 'colLastSeenTh', 'toggleMoreBtn', 'rowBottom'].map(key => [key, dom.el('div')]));
@@ -233,9 +271,15 @@ test('drawer realtime cache invalidates on data, device and tab changes', () => 
 
 test('dashboard mounts all LuCI modules, reuses CSS and stops pending refreshes after cleanup', async () => {
 	const rt = runtime(), dashboard = rt.load('dashboard');
+	const host = new Element('main'); host.isConnected = true;
+	rt.document.body.appendChild(host);
 	const root = new Element('div'); root.isConnected = true;
-	rt.document.body.appendChild(root);
+	host.appendChild(root);
 	const stop = dashboard.mount(root, { snapshot: async () => snapshot() });
+	const observer = rt.observers[0];
+	observer.callback();
+	assert.equal(observer.target, host);
+	assert.deepEqual(observer.options, { childList: true });
 	await settle();
 	assert.equal(byClass(root, 'mf-model')?.textContent, 'Test Router');
 	assert.equal(byClass(root, 'mf-notice')?.style.display, 'none');
@@ -253,6 +297,29 @@ test('dashboard mounts all LuCI modules, reuses CSS and stops pending refreshes 
 	resolveSnapshot(snapshot()); await settle();
 	assert.equal(byClass(root2, 'mf-model'), undefined);
 	assert.equal([...rt.timers.values()].some(t => t.delay === 3000), false);
+});
+
+test('dashboard renders a bounded top-client view and sorts all rows only after expansion', async () => {
+	const rt = runtime(), dashboard = rt.load('dashboard');
+	const data = snapshot(1000);
+	data.clients = Array.from({ length: 30 }, (_, i) => ({
+		mac: 'aa:bb:cc:dd:ee:' + String(i).padStart(2, '0'),
+		name: 'Client ' + i,
+		ip: '192.168.1.' + (i + 2),
+		state: 'REACHABLE'
+	}));
+	data.accounting.rates = {};
+	data.offline_clients = [];
+	const root = new Element('div'); root.isConnected = true;
+	rt.document.body.appendChild(root);
+	const stop = dashboard.mount(root, { snapshot: async () => data });
+	await settle();
+	assert.equal(nodes(root).filter(n => n.classList.contains('mf-dev-name')).length, 6);
+	const more = byClass(root, 'mf-more-btn');
+	assert.match(more.textContent, /共 30 台/);
+	more.onclick();
+	assert.equal(nodes(root).filter(n => n.classList.contains('mf-dev-name')).length, 30);
+	stop();
 });
 
 test('extracted static IP form preserves DHCP and device-gateway save payloads', async () => {

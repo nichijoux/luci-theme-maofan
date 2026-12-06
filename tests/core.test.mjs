@@ -66,6 +66,15 @@ assert.deepEqual(merged, [
 	{ time: 903, rx: 30, tx: 40 }
 ]);
 
+const mergedIncremental = core.mergeSample(merged, { time: 900, rx: 25, tx: 35 }, 1000, 900);
+assert.deepEqual(mergedIncremental, [
+	{ time: 897, rx: 5, tx: 6 },
+	{ time: 900, rx: 25, tx: 35 },
+	{ time: 903, rx: 30, tx: 40 }
+]);
+const appended = core.mergeSample(mergedIncremental, { time: 904, rx: 40, tx: 50 }, 1000, 900);
+assert.deepEqual(appended[appended.length - 1], { time: 904, rx: 40, tx: 50 });
+
 assert.deepEqual(core.rateParts(null), { num: '—', unit: '' });
 assert.deepEqual(core.rateParts(12500000), { num: '100.0', unit: 'Mbps' });
 assert.deepEqual(core.rateParts(25000), { num: '200', unit: 'Kbps' });
