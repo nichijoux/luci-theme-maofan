@@ -4,52 +4,70 @@
  Licensed under Apache-2.0.
 -%>
 <%
-	local fs, util, http = require "nixio.fs", require "luci.util", require "luci.http"
-	local disp, uci, ver, jsonc = require "luci.dispatcher", require "luci.model.uci".cursor(), require "luci.version", require "luci.jsonc"
-	local media = luci.config.main.mediaurlbase or "/luci-static/maofan"
+	local fs    = require "nixio.fs"
+	local util  = require "luci.util"
+	local http  = require "luci.http"
+	local disp  = require "luci.dispatcher"
+	local uci   = require "luci.model.uci".cursor()
+	local ver   = require "luci.version"
+	local jsonc = require "luci.jsonc"
+
+	local media    = luci.config.main.mediaurlbase or "/luci-static/maofan"
 	local resource = luci.config.main.resourcebase or "/luci-static/resources"
-	local lang = luci.i18n.context.lang or "en"
+	local lang     = luci.i18n.context.lang or "en"
 
 	local boardinfo = util.ubus("system", "board") or {}
 	local model = util.striptags(boardinfo.model or "")
-	local function pick_text(...)
-		for i = 1, select("#", ...) do
-			local v = select(i, ...)
-			if type(v) == "string" then
-				v = util.trim(util.striptags(v))
-				if v ~= "" then return v end
-			end
+	local custom_brand = uci:get("maofan", "main", "brand_title")
+	local brand_title
+	if type(custom_brand) == "string" and util.trim(custom_brand) ~= "" then
+		brand_title = util.striptags(util.trim(custom_brand))
+	else
+		local fallback_brand = util.trim(util.striptags(ver.distname or ""))
+		if fallback_brand == "" then
+			fallback_brand = util.trim(util.striptags(boardinfo.hostname or ""))
 		end
-		return "ImmortalWrt"
+		brand_title = (fallback_brand ~= "") and fallback_brand or "ImmortalWrt"
 	end
-	local brand_title = pick_text(uci:get("maofan", "main", "brand_title"), ver.distname, boardinfo.hostname)
 
-	-- Three-layer wallpaper pool: local background/, online custom/Bing cache, CSS ambient gradients.
-	local wp_mode = util.trim(uci:get("maofan", "main", "wallpaper_mode") or "bing"):lower()
-	local wp_custom_url = util.trim(uci:get("maofan", "main", "wallpaper_url") or "")
+	-- Three-layer wallpaper pool:
+	-- 1) Local custom folder: /www/luci-static/maofan/background/*.{jpg,jpeg,png,webp}
+	-- 2) Online pool: UCI custom URL or RAM-cached official cn.bing.com 8-day scenic list
+	-- 3) Zero-footprint built-in CSS ambient gradients (instant paint + 100% offline fallback)
+	local wp_mode = (uci:get("maofan", "main", "wallpaper_mode") or "bing"):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+	local wp_custom_url = (uci:get("maofan", "main", "wallpaper_url") or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	local wallpapers = {}
+
 	if wp_mode ~= "gradient" then
-		local dir_iter = fs.dir("/www" .. media .. "/background")
+		local bg_dir = "/www" .. media .. "/background"
+		local dir_iter = fs.dir(bg_dir)
 		if dir_iter then
-			local files, exts = {}, { jpg = true, jpeg = true, png = true, webp = true }
+			local files = {}
 			for f in dir_iter do
-				if exts[f:lower():match("%.([^.]+)$") or ""] then files[#files + 1] = f end
+				local lf = f:lower()
+				if lf:match("%.jpg$") or lf:match("%.jpeg$") or lf:match("%.png$") or lf:match("%.webp$") then
+					files[#files + 1] = f
+				end
 			end
 			table.sort(files)
 			for _, f in ipairs(files) do
 				wallpapers[#wallpapers + 1] = { url = media .. "/background/" .. f, title = f, ["local"] = true }
 			end
 		end
+
 		if #wallpapers == 0 and wp_mode == "custom" and wp_custom_url:match("^https?://") then
 			wallpapers[#wallpapers + 1] = { url = wp_custom_url, title = "自定义壁纸", dynamic = true }
 		elseif #wallpapers == 0 and wp_mode ~= "local" then
 			local raw_wp = fs.readfile("/tmp/maofan-wallpapers.json")
 			if raw_wp and #raw_wp > 0 then
-				local ok_wp, parsed = pcall(jsonc.parse, raw_wp)
-				if ok_wp and type(parsed) == "table" and type(parsed.items) == "table" then
-					for _, item in ipairs(parsed.items) do
+				local ok_wp, parsed_wp = pcall(jsonc.parse, raw_wp)
+				if ok_wp and type(parsed_wp) == "table" and type(parsed_wp.items) == "table" then
+					for _, item in ipairs(parsed_wp.items) do
 						if type(item) == "table" and type(item.url) == "string" and item.url:match("^https?://") then
-							wallpapers[#wallpapers + 1] = { url = item.url, title = type(item.title) == "string" and item.title or "" }
+							wallpapers[#wallpapers + 1] = {
+								url = item.url,
+								title = type(item.title) == "string" and item.title or ""
+							}
 						end
 					end
 				end
@@ -57,7 +75,18 @@
 		end
 	end
 
-	local https_ports, port_seen = {}, {}
+	-- JSON travels in an HTML attribute, escaped with pcdata at the output boundary.
+	local wallpapers_json = "[]"
+	if #wallpapers > 0 then
+		local ok_j, enc = pcall(jsonc.stringify, wallpapers)
+		if ok_j and type(enc) == "string" then
+			wallpapers_json = enc:gsub("<", "\\u003c")
+		end
+	end
+
+	local raw_https = uci:get("uhttpd", "main", "listen_https")
+	local https_ports = {}
+	local port_seen = {}
 	local function add_ports(val)
 		if type(val) == "table" then
 			for _, v in ipairs(val) do add_ports(v) end
@@ -71,16 +100,16 @@
 			end
 		end
 	end
-	if not legacy_sysauth then add_ports(uci:get("uhttpd", "main", "listen_https")) end
+	if not legacy_sysauth then add_ports(raw_https) end
 
-	local function to_json(list, esc_lt)
-		if #list == 0 then return "[]" end
-		local ok, enc = pcall(jsonc.stringify, list)
-		if not (ok and type(enc) == "string") then return "[]" end
-		return esc_lt and enc:gsub("<", "\\u003c") or enc
+	local https_ports_json = "[]"
+	if #https_ports > 0 then
+		local ok_p, enc_p = pcall(jsonc.stringify, https_ports)
+		if ok_p and type(enc_p) == "string" then
+			https_ports_json = enc_p
+		end
 	end
-	local wallpapers_json = to_json(wallpapers, true)
-	local https_ports_json = to_json(https_ports, false)
+
 	local action_url = pcdata(FULL_REQUEST_URI or disp.build_url())
 
 	http.prepare_content("text/html; charset=UTF-8")
@@ -92,8 +121,8 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 		<title><%=pcdata(brand_title)%> - 登录</title>
 		<link rel="icon" href="<%=pcdata(media)%>/cat-logo.svg" type="image/svg+xml">
-		<script src="<%=pcdata(media)%>/appearance.js?v=1.4.1-r6"></script>
-		<link rel="stylesheet" href="<%=pcdata(media)%>/login.css?v=1.4.1-r6">
+		<script src="<%=pcdata(media)%>/appearance.js?v=1.4.1-r3"></script>
+		<link rel="stylesheet" href="<%=pcdata(media)%>/login.css?v=1.4.1-r3">
 	</head>
 	<body class="mf-login-body" data-gradient="0"
 		data-wallpapers="<%=pcdata(wallpapers_json)%>"
@@ -115,9 +144,13 @@
 					<div class="mf-login-brand">
 						<div class="mf-login-wordmark" title="<%=pcdata(brand_title)%> · 猫点饭主题">
 							<span class="mf-login-brand-name"><%=pcdata(brand_title)%></span>
-							<span class="mf-login-pill" aria-hidden="true"><img class="mf-login-cat" src="<%=pcdata(media)%>/cat-logo.svg" alt=""></span>
+							<span class="mf-login-pill" aria-hidden="true">
+								<img class="mf-login-cat" src="<%=pcdata(media)%>/cat-logo.svg" alt="">
+							</span>
 						</div>
-						<% if model ~= "" then %><div class="mf-login-model"><%=pcdata(model)%></div><% end %>
+						<% if model ~= "" then %>
+							<div class="mf-login-model"><%=pcdata(model)%></div>
+						<% end %>
 					</div>
 					<%+themes/maofan/theme_mode%>
 				</header>
@@ -137,6 +170,7 @@
 							<input id="luci_username" class="mf-input" type="text" name="luci_username" value="<%=pcdata(duser or "")%>" autocomplete="username" placeholder="root" required>
 						</div>
 					</div>
+
 					<div class="mf-field">
 						<label class="mf-field-label" for="luci_password"><%:Password%></label>
 						<div class="mf-input-box">
@@ -148,6 +182,7 @@
 							</button>
 						</div>
 					</div>
+
 					<button type="submit" class="mf-login-submit">
 						<span><%:Log in%></span>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
@@ -163,7 +198,8 @@
 				<span>换一张</span>
 			</button>
 		</footer>
-		<script src="<%=pcdata(media)%>/login.js?v=1.4.1-r6"></script>
+
+		<script src="<%=pcdata(media)%>/login.js?v=1.4.1-r3"></script>
 <% if not legacy_sysauth then %>
 	</body>
 </html>

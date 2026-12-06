@@ -6,7 +6,6 @@ local common = require "common"
 local ct_acct = require "conntrack_accounting"
 local wan_mod = require "wan"
 local clients = require "clients"
-local upstream_names = require "upstream_names"
 local collector_pid = common.nixio and common.nixio.getpid()
 if collector_pid then common.writefile("/tmp/maofan-collector.pid", tostring(collector_pid)) end
 
@@ -357,7 +356,7 @@ local function flush_daily_flash(now_ts)
 	end
 end
 
-local function poll_known_clients(now_ts, wan_info)
+local function poll_known_clients(now_ts)
 	local lan = ubus_call("network.interface.lan", "status")
 	local lan_dev = lan.l3_device
 	lan_self_ip = (type(lan["ipv4-address"]) == "table" and type(lan["ipv4-address"][1]) == "table") and lan["ipv4-address"][1].address or nil
@@ -396,33 +395,13 @@ local function poll_known_clients(now_ts, wan_info)
 		end
 	end
 
-	local upstream_ctx = upstream_names.discover_context(cfg, wan_info, lan, lan_self_ip)
-	local probe_list = {}
-	for mac, info in pairs(seen_now) do
-		local prev = known_clients[mac] or {}
-		local hint_ip = (names[mac] and type(names[mac].ipaddrs) == "table") and names[mac].ipaddrs[1] or nil
-		local ip = info.ip or hint_ip or prev.ip
-		if ip and ip ~= lan_self_ip then
-			local local_name = upstream_names.pick_best_name(mac, ip, names[mac] and names[mac].name)
-			probe_list[#probe_list + 1] = { mac = mac, ip = ip, has_local_name = (local_name ~= nil) }
-		end
-	end
-	local upstream_cache = nil
-	if upstream_ctx.active then
-		upstream_cache = upstream_names.refresh(probe_list, upstream_ctx, { now = now_ts })
-	elseif upstream_ctx.enabled then
-		upstream_cache = upstream_names.read_cache()
-	end
-
 	local changed = false
 	for mac, info in pairs(seen_now) do
 		local prev = known_clients[mac] or {}
 		local hint_ip = (names[mac] and type(names[mac].ipaddrs) == "table") and names[mac].ipaddrs[1] or nil
 		local ip = info.ip or hint_ip or prev.ip
 		local ipv6 = info.ipv6 or prev.ipv6
-		local local_name = upstream_names.pick_best_name(mac, ip, names[mac] and names[mac].name)
-		local up_name = (not local_name and upstream_ctx.enabled) and upstream_names.lookup_cached(upstream_cache, mac, ip, now_ts) or nil
-		local hname = local_name or up_name or upstream_names.pick_best_name(mac, ip, prev.name)
+		local hname = (names[mac] and names[mac].name) or prev.name
 		if wifi_band[mac] or ip or hname then
 			local access
 			if wifi_band[mac] then
@@ -800,7 +779,7 @@ while true do
 		else
 			nlbw_available = false
 			if not next(lan_ip_to_mac) then
-				poll_known_clients(now, wan_info)
+				poll_known_clients(now)
 			end
 			if poll_conntrack_accounting(mono) then
 				accounting_source = "conntrack"
@@ -823,7 +802,7 @@ while true do
 	local eff_dev_interval = (accounting_source == "conntrack") and CT_DEVICE_INTERVAL or DEVICE_INTERVAL
 	if mono ~= nil and (mono - last_device_poll_mono) >= eff_dev_interval then
 		last_device_poll_mono = mono
-		local roster_changed = poll_known_clients(now, wan_info)
+		local roster_changed = poll_known_clients(now)
 		local totals = nil
 		if nlbw_available then
 			totals = read_nlbw_totals()

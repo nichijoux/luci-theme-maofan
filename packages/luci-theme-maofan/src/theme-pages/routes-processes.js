@@ -1,500 +1,981 @@
+var routesHelpers = typeof window !== 'undefined' && window.__mfThemeRuntime || {
+	normalizeText: typeof normalizeText === 'function' ? normalizeText : null,
+	setAttrIfChanged: typeof setAttrIfChanged === 'function' ? setAttrIfChanged : null,
+	removeAttrIfPresent: typeof removeAttrIfPresent === 'function' ? removeAttrIfPresent : null,
+	setStatusCardCollapsed: typeof setStatusCardCollapsed === 'function' ? setStatusCardCollapsed : null,
+	setTextIfChanged: typeof setTextIfChanged === 'function' ? setTextIfChanged : null,
+	createSvgIcon: typeof createSvgIcon === 'function' ? createSvgIcon : null,
+	THEME_ICON_PATHS: typeof THEME_ICON_PATHS !== 'undefined' ? THEME_ICON_PATHS : null
+};
 function mountThemeRoutesAndProcesses(observeLuciContainers) {
-	/* Status → Routes & Status → Processes: collapsible cards + real-time search & segmented filters. */
-	const rt = typeof window !== 'undefined' && window.__mfThemeRuntime;
-	const {
-		normalizeText: norm, setAttrIfChanged: setAttr, removeAttrIfPresent: rmAttr,
-		setTextIfChanged: setText, setStatusCardCollapsed: setCollapsed,
-		createSvgIcon: svgIcon, THEME_ICON_PATHS: ICONS
-	} = rt || {
-		normalizeText, setAttrIfChanged, removeAttrIfPresent,
-		setTextIfChanged, setStatusCardCollapsed, createSvgIcon, THEME_ICON_PATHS
-	};
+	var runtime = routesHelpers;
+	var normalizeText = runtime.normalizeText;
+	var setAttrIfChanged = runtime.setAttrIfChanged;
+	var removeAttrIfPresent = runtime.removeAttrIfPresent;
+	var setTextIfChanged = runtime.setTextIfChanged;
+	var setStatusCardCollapsed = runtime.setStatusCardCollapsed;
+	var createSvgIcon = runtime.createSvgIcon;
+	var THEME_ICON_PATHS = runtime.THEME_ICON_PATHS;
+	/* ============================================================================
+	 * Status → Routes & Status → Processes
+	 * Unified MaoFan 16px collapsible cards + real-time search & segmented filters
+	 * Page gated: zero work (no observer, no query) on every other page.
+	 * ============================================================================ */
+	var page = runtime.resolvePage ? runtime.resolvePage() : (document.body && document.body.getAttribute('data-page')) || '';
+	if (page !== 'admin-status-routes' && page !== 'admin-status-processes')
+		return;
 
-	const page = rt?.resolvePage ? rt.resolvePage() : document.body?.getAttribute('data-page') || '';
-	if (page !== 'admin-status-routes' && page !== 'admin-status-processes') return;
-
-	const DOM_PROPS = { className: 1, type: 1, value: 1, hidden: 1, title: 1, placeholder: 1 };
-	let subscriptions = [];
-
-	function el(tag, clsOrProps, children) {
-		const node = document.createElement(tag);
-		if (typeof clsOrProps === 'string') {
-			node.className = clsOrProps;
-		} else if (clsOrProps) {
-			for (const [k, v] of Object.entries(clsOrProps)) {
-				if (v == null || v === false) continue;
-				if (k === 'on') for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
-				else if (DOM_PROPS[k]) node[k] = v;
-				else node.setAttribute(k, String(v));
-			}
-		}
-		if (typeof children === 'string') node.textContent = children;
-		else if (Array.isArray(children)) children.forEach(c => c && node.appendChild(c));
-		else if (children) node.appendChild(children);
-		return node;
-	}
-
-	const setAttrFlag = (node, attr, on) => on ? setAttr(node, attr, '1') : rmAttr(node, attr);
-	const matchesTokens = (hay, tokens) => tokens.every(tok => hay.includes(tok));
-	const setActiveBtn = (node, on) => { node.classList.toggle('is-active', on); node.setAttribute('aria-pressed', String(on)); };
-	const createChip = (label, value, active, extra) => el('button', {
-		type: 'button',
-		className: `mf-fw-chip${extra ? ` ${extra}` : ''}${active ? ' is-active' : ''}`,
-		'data-value': value, 'aria-pressed': String(active)
-	}, label);
-	const segGroup = (name, kids) => el('div', { className: 'mf-fw-chip-group mf-fw-seg', 'data-group': name }, kids);
-	const fillChips = (group, allLabel, items, cur, hideSingle) => {
-		group.textContent = '';
-		const hide = hideSingle && items.length <= 1;
-		group.hidden = !!hide;
-		if (hide) return;
-		group.appendChild(createChip(allLabel, '', cur === ''));
-		items.forEach(([label, val]) => group.appendChild(createChip(label, val, cur === val)));
-	};
-	const syncChips = (group, cur, fallback = '') =>
-		group.querySelectorAll('button.mf-fw-chip').forEach(b => setActiveBtn(b, cur === (b.getAttribute('data-value') || fallback)));
-	const bindChipGroup = (group, onPick) => group.addEventListener('click', ev => {
-		const chip = ev.target?.closest?.('button.mf-fw-chip');
-		if (chip) onPick(chip.getAttribute('data-value') || '');
-	});
-
-	function countSorted(items, extract) {
-		const counts = Object.create(null);
-		items.forEach(item => { const k = extract(item); if (k) counts[k] = (counts[k] || 0) + 1; });
-		return Object.keys(counts).sort((a, b) => counts[b] - counts[a] || (a < b ? -1 : 1));
-	}
+	var subscriptions = [];
 
 	function subscribe(root, apply, isBusy) {
-		let pending = false;
-		subscriptions.push({ root, schedule: records => {
-			if (pending || isBusy?.() || !records.some(record => {
-				if (record.type !== 'childList' && record.type !== 'characterData') return false;
-				let node = record.target, inCard = node === root;
+		var pending = false;
+		subscriptions.push({ root: root, schedule: function(records) {
+			if (pending || (isBusy && isBusy()) || !records.some(function(record) {
+				if (record.type !== 'childList' && record.type !== 'characterData')
+					return false;
+				var node = record.target;
+				var inCard = node === root;
 				while (node && node !== root) {
-					const cl = node.classList;
-					if (cl?.contains('mf-fw-controls')) return false;
-					if (cl && (cl.contains('mf-routes-card') || cl.contains('mf-proc-card') || cl.contains('table'))) inCard = true;
+					if (node.classList && node.classList.contains('mf-fw-controls'))
+						return false;
+					if (node.classList && (node.classList.contains('mf-routes-card')
+						|| node.classList.contains('mf-proc-card') || node.classList.contains('table')))
+						inCard = true;
 					node = node.parentNode;
 				}
-				const addsSection = Array.from(record.addedNodes || []).some(added =>
-					added.nodeType === 1 && (/^(H3|TABLE)$/.test(added.tagName) || added.querySelector?.('h3, table, .table')));
+				/* New sections may be inserted outside an existing card. */
+				var addsSection = Array.from(record.addedNodes || []).some(function(added) {
+					return added.nodeType === 1 && (/^(H3|TABLE)$/.test(added.tagName)
+						|| (added.querySelector && added.querySelector('h3, table, .table')));
+				});
 				return node === root && (inCard || addsSection);
 			})) return;
 			pending = true;
-			requestAnimationFrame(() => { pending = false; apply(); });
+			requestAnimationFrame(function() {
+				pending = false;
+				apply();
+			});
 		} });
 	}
 
-	const getDataRows = tbl => tbl ? Array.from(tbl.querySelectorAll(':scope > .tr, :scope > tbody > tr, :scope > tr'))
-		.filter(r => !r.classList.contains('table-titles')
-			&& !r.classList.contains('cbi-section-table-titles')
-			&& !r.classList.contains('placeholder')) : [];
+	function createChip(label, value, active, extraClass) {
+		var btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'mf-fw-chip' + (extraClass ? ' ' + extraClass : '') + (active ? ' is-active' : '');
+		btn.setAttribute('data-value', value);
+		btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+		btn.textContent = label;
+		return btn;
+	}
 
-	function buildControlShell({ placeholder, ariaLabel, toggleLabel, onQuery, onReset, groups, extra = [] }) {
-		const searchInput = el('input', {
-			type: 'search', className: 'mf-fw-search', placeholder,
-			'aria-label': ariaLabel, autocomplete: 'off', spellcheck: 'false',
-			on: { input: () => onQuery(norm(searchInput.value).toLowerCase()) }
+	function getDataRows(tbl) {
+		if (!tbl)
+			return [];
+		return Array.from(tbl.querySelectorAll(':scope > .tr, :scope > tbody > tr, :scope > tr')).filter(function(r) {
+			return !r.classList.contains('table-titles')
+				&& !r.classList.contains('cbi-section-table-titles')
+				&& !r.classList.contains('placeholder');
 		});
-		const clearBtn = el('button', {
-			type: 'button', className: 'mf-fw-search-clear', 'aria-label': '清除搜索',
-			title: '清除搜索', hidden: true,
-			on: { click: () => { searchInput.value = ''; onQuery(''); searchInput.focus?.(); } }
-		}, '×');
-		const countBadge = el('span', 'mf-pill mf-fw-count', '0 条');
-		const toggleAllBtn = toggleLabel
-			? el('button', { type: 'button', className: 'mf-fw-action-btn mf-fw-toggle-all', 'aria-pressed': 'false' }, toggleLabel)
-			: null;
-		const resetBtn = el('button', { type: 'button', className: 'mf-fw-reset-btn', hidden: true, on: { click: onReset } }, '重置过滤');
-		/* Span avoids the mobile native-toolbar div:has(> button) reset. */
-		const controls = el('div', 'mf-fw-controls', [
-			el('div', 'mf-fw-controls-top', [
-				el('span', 'mf-fw-search-wrap', [
-					el('span', { className: 'mf-fw-search-icon', 'aria-hidden': 'true' }, svgIcon(ICONS.search)),
-					searchInput, clearBtn
-				]),
-				el('div', 'mf-fw-controls-actions', [countBadge, toggleAllBtn])
-			]),
-			el('div', 'mf-fw-controls-filters', [
-				...groups, el('div', 'mf-fw-chip-group mf-fw-chip-extra', [...extra, resetBtn])
-			])
-		]);
-		return { controls, searchInput, clearBtn, countBadge, toggleAllBtn, resetBtn };
+	}
+
+	function buildControlShell(placeholder, ariaLabel, toggleLabel) {
+		var controls = document.createElement('div');
+		controls.className = 'mf-fw-controls';
+
+		var topRow = document.createElement('div');
+		topRow.className = 'mf-fw-controls-top';
+
+		/* Avoid the mobile native-toolbar div:has(> button) reset. */
+		var searchWrap = document.createElement('span');
+		searchWrap.className = 'mf-fw-search-wrap';
+
+		var searchIcon = document.createElement('span');
+		searchIcon.className = 'mf-fw-search-icon';
+		searchIcon.setAttribute('aria-hidden', 'true');
+		searchIcon.appendChild(createSvgIcon(THEME_ICON_PATHS.search));
+
+		var searchInput = document.createElement('input');
+		searchInput.type = 'search';
+		searchInput.className = 'mf-fw-search';
+		searchInput.placeholder = placeholder;
+		searchInput.setAttribute('aria-label', ariaLabel);
+		searchInput.setAttribute('autocomplete', 'off');
+		searchInput.setAttribute('spellcheck', 'false');
+
+		var clearBtn = document.createElement('button');
+		clearBtn.type = 'button';
+		clearBtn.className = 'mf-fw-search-clear';
+		clearBtn.setAttribute('aria-label', '清除搜索');
+		clearBtn.title = '清除搜索';
+		clearBtn.textContent = '×';
+		clearBtn.hidden = true;
+
+		searchWrap.appendChild(searchIcon);
+		searchWrap.appendChild(searchInput);
+		searchWrap.appendChild(clearBtn);
+
+		var rightGroup = document.createElement('div');
+		rightGroup.className = 'mf-fw-controls-actions';
+
+		var countBadge = document.createElement('span');
+		countBadge.className = 'mf-pill mf-fw-count';
+		countBadge.textContent = '0 条';
+		rightGroup.appendChild(countBadge);
+
+		var toggleAllBtn = null;
+		if (toggleLabel) {
+			toggleAllBtn = document.createElement('button');
+			toggleAllBtn.type = 'button';
+			toggleAllBtn.className = 'mf-fw-action-btn mf-fw-toggle-all';
+			toggleAllBtn.textContent = toggleLabel;
+			toggleAllBtn.setAttribute('aria-pressed', 'false');
+			rightGroup.appendChild(toggleAllBtn);
+		}
+
+		topRow.appendChild(searchWrap);
+		topRow.appendChild(rightGroup);
+
+		var filterRow = document.createElement('div');
+		filterRow.className = 'mf-fw-controls-filters';
+
+		controls.appendChild(topRow);
+		controls.appendChild(filterRow);
+
+		return {
+			controls: controls,
+			searchInput: searchInput,
+			clearBtn: clearBtn,
+			countBadge: countBadge,
+			toggleAllBtn: toggleAllBtn,
+			filterRow: filterRow
+		};
 	}
 
 	function decorateCardHeader(h3, onToggle) {
-		if (!h3 || h3.dataset?.mfCardHead === '1') return h3;
-		h3.dataset = h3.dataset || {};
+		if (!h3 || (h3.dataset && h3.dataset.mfCardHead === '1'))
+			return h3;
+		if (!h3.dataset)
+			h3.dataset = {};
 		h3.dataset.mfCardHead = '1';
 		h3.classList.add('mf-fw-table-head');
 		h3.setAttribute('role', 'button');
 		h3.setAttribute('tabindex', '0');
 		h3.setAttribute('aria-expanded', 'true');
 
-		const titleText = norm(h3.textContent);
-		h3.textContent = '';
-		[
-			el('span', { className: 'mf-fw-chevron', 'aria-hidden': 'true' }, svgIcon(ICONS.chevron)),
-			el('span', 'mf-fw-table-title', titleText),
-			el('span', 'mf-pill mf-fw-table-meta')
-		].forEach(n => h3.appendChild(n));
+		var titleText = normalizeText(h3.textContent);
+		while (h3.firstChild)
+			h3.removeChild(h3.firstChild);
+
+		var chevron = document.createElement('span');
+		chevron.className = 'mf-fw-chevron';
+		chevron.setAttribute('aria-hidden', 'true');
+		chevron.appendChild(createSvgIcon(THEME_ICON_PATHS.chevron));
+
+		var titleSpan = document.createElement('span');
+		titleSpan.className = 'mf-fw-table-title';
+		titleSpan.textContent = titleText;
+
+		var metaSpan = document.createElement('span');
+		metaSpan.className = 'mf-pill mf-fw-table-meta';
+
+		h3.appendChild(chevron);
+		h3.appendChild(titleSpan);
+		h3.appendChild(metaSpan);
+
 		h3.addEventListener('click', onToggle);
-		h3.addEventListener('keydown', ev => {
-			if (!ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); onToggle(); }
+		h3.addEventListener('keydown', function(ev) {
+			if (!ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) {
+				ev.preventDefault();
+				onToggle();
+			}
 		});
 		return h3;
 	}
 
-	function updateCardMeta(h3, text, filtering) {
-		const meta = h3?.querySelector('.mf-fw-table-meta');
-		if (meta) { setText(meta, text); meta.classList.toggle('tone-info', filtering); }
-	}
-
 	function ensureEmptyBanner(parent, message, onReset) {
-		return parent.querySelector(':scope > .mf-fw-empty-state') || parent.appendChild(
-			el('div', { className: 'mf-fw-empty-state', hidden: true }, [
-				el('span', null, message),
-				el('button', { type: 'button', className: 'mf-fw-reset-btn', on: { click: onReset } }, '重置过滤')
-			])
-		);
+		var banner = parent.querySelector(':scope > .mf-fw-empty-state');
+		if (banner)
+			return banner;
+		banner = document.createElement('div');
+		banner.className = 'mf-fw-empty-state';
+		banner.hidden = true;
+
+		var msg = document.createElement('span');
+		msg.textContent = message;
+
+		var btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'mf-fw-reset-btn';
+		btn.textContent = '重置过滤';
+		btn.addEventListener('click', onReset);
+
+		banner.appendChild(msg);
+		banner.appendChild(btn);
+		parent.appendChild(banner);
+		return banner;
 	}
 
-	/* Status → Routes (ARP / IPv4 Routes / IPv6 Neighbours / IPv6 Routes) */
+	/* ============================================================================
+	 * Status → Routes (ARP / IPv4 Routes / IPv6 Neighbours / IPv6 Routes)
+	 * ============================================================================ */
 	function mountRoutes(root) {
-		if (!root || root.nodeType !== 1 || root._mfRoutesMounted) return;
+		if (!root || root.nodeType !== 1 || root._mfRoutesMounted)
+			return;
 		root._mfRoutesMounted = true;
 
-		const state = {
-			query: '', sectionFilter: '', ifaceFilter: '',
-			manualCollapsed: Object.create(null), searchCollapsed: Object.create(null),
-			lastSectionSig: '', lastIfaceSig: ''
+		var state = {
+			query: '',
+			sectionFilter: '',
+			ifaceFilter: '',
+			manualCollapsed: Object.create(null),
+			searchCollapsed: Object.create(null),
+			lastSectionSig: '',
+			lastIfaceSig: ''
 		};
-		let ui, sectionGroup, ifaceGroup;
 
-		const hasActiveFilter = () => state.query.length > 0 || state.sectionFilter !== '' || state.ifaceFilter !== '';
+		var ui = null;
+		var sectionGroup = null;
+		var ifaceGroup = null;
+		var resetBtn = null;
+
+		function hasActiveFilter() {
+			return state.query.length > 0 || state.sectionFilter !== '' || state.ifaceFilter !== '';
+		}
 
 		function shortSectionLabel(title, idx) {
-			const t = norm(title), low = t.toLowerCase();
-			if (low === 'arp') return 'ARP';
-			if (/ipv6/.test(low) && /邻|neigh/i.test(t)) return 'IPv6 邻居';
-			if (/ipv6/.test(low) && /路由|route/i.test(t)) return 'IPv6 路由';
-			if (/ipv4/.test(low) && /路由|route/i.test(t)) return 'IPv4 路由';
-			return t || `分组 ${idx + 1}`;
+			var t = normalizeText(title);
+			var low = t.toLowerCase();
+			if (low === 'arp')
+				return 'ARP';
+			if (/ipv6/.test(low) && /邻|neigh/i.test(t))
+				return 'IPv6 邻居';
+			if (/ipv6/.test(low) && /路由|route/i.test(t))
+				return 'IPv6 路由';
+			if (/ipv4/.test(low) && /路由|route/i.test(t))
+				return 'IPv4 路由';
+			return t || ('分组 ' + (idx + 1));
 		}
 
 		function extractRowIface(row) {
-			const badge = row.querySelector('.ifacebadge, .mf-pill');
-			if (badge) return norm(badge.textContent);
-			const cells = row.children || [];
+			var badge = row.querySelector('.ifacebadge, .mf-pill');
+			if (badge)
+				return normalizeText(badge.textContent);
+			var cells = row.children || [];
 			if (cells.length >= 3) {
-				const first = norm(cells[0].textContent), last = norm(cells[cells.length - 1].textContent);
-				if (first && !/[.:]/.test(first)) return first;
-				if (last && !/[.:]/.test(last)) return last;
+				var first = normalizeText(cells[0].textContent);
+				var last = normalizeText(cells[cells.length - 1].textContent);
+				if (first && !/[.:]/.test(first))
+					return first;
+				if (last && !/[.:]/.test(last))
+					return last;
 			}
 			return '';
 		}
 
 		function wrapSections() {
-			let seq = 0;
-			root.querySelectorAll('h3').forEach(h3 => {
-				if (h3.closest?.('.mf-status-card')) return;
-				const next = h3.nextElementSibling;
-				if (!next?.classList?.contains('table') || !h3.parentNode) return;
-				const rawTitle = norm(h3.textContent), idx = seq++;
-				const card = el('div', {
-					className: 'mf-status-card mf-routes-card',
-					'data-mf-section': `sec-${idx}`,
-					'data-mf-section-label': shortSectionLabel(rawTitle, idx),
-					'data-mf-section-title': rawTitle
-				});
-				h3.parentNode.insertBefore(card, h3);
+			var h3s = Array.from(root.querySelectorAll('h3'));
+			var seq = 0;
+			h3s.forEach(function(h3) {
+				if (h3.closest && h3.closest('.mf-status-card'))
+					return;
+				var next = h3.nextElementSibling;
+				if (!next || !(next.classList && next.classList.contains('table')))
+					return;
+				var parent = h3.parentNode;
+				if (!parent)
+					return;
+
+				var card = document.createElement('div');
+				card.className = 'mf-status-card mf-routes-card';
+				var key = 'sec-' + (seq++);
+				var rawTitle = normalizeText(h3.textContent);
+				card.setAttribute('data-mf-section', key);
+				card.setAttribute('data-mf-section-label', shortSectionLabel(rawTitle, seq - 1));
+				card.setAttribute('data-mf-section-title', rawTitle);
+
+				parent.insertBefore(card, h3);
 				card.appendChild(h3);
 				card.appendChild(next);
 			});
 		}
 
 		function resetAll() {
-			state.query = state.sectionFilter = state.ifaceFilter = '';
+			state.query = '';
+			state.sectionFilter = '';
+			state.ifaceFilter = '';
 			state.searchCollapsed = Object.create(null);
-			if (ui?.searchInput) ui.searchInput.value = '';
+			if (ui && ui.searchInput)
+				ui.searchInput.value = '';
 			applyAll();
 		}
 
 		function ensureControls() {
-			if (ui?.controls.parentNode) return;
-			const firstCard = root.querySelector('.mf-routes-card');
-			if (!firstCard?.parentNode) return;
+			if (ui && ui.controls.parentNode)
+				return;
+			var firstCard = root.querySelector('.mf-routes-card');
+			if (!firstCard || !firstCard.parentNode)
+				return;
 
-			sectionGroup = segGroup('section');
-			ifaceGroup = segGroup('iface');
-			ui = buildControlShell({
-				placeholder: '搜索 IP、MAC、网关、接口、路由表、协议...', ariaLabel: '搜索路由与邻居表',
-				toggleLabel: '全部收起', groups: [sectionGroup, ifaceGroup], onReset: resetAll,
-				onQuery: q => { state.query = q; state.searchCollapsed = Object.create(null); applyAll(); }
-			});
+			ui = buildControlShell('搜索 IP、MAC、网关、接口、路由表、协议...', '搜索路由与邻居表', '全部收起');
+
+			sectionGroup = document.createElement('div');
+			sectionGroup.className = 'mf-fw-chip-group mf-fw-seg';
+			sectionGroup.setAttribute('data-group', 'section');
+
+			ifaceGroup = document.createElement('div');
+			ifaceGroup.className = 'mf-fw-chip-group mf-fw-seg';
+			ifaceGroup.setAttribute('data-group', 'iface');
+
+			var extraGroup = document.createElement('div');
+			extraGroup.className = 'mf-fw-chip-group mf-fw-chip-extra';
+
+			resetBtn = document.createElement('button');
+			resetBtn.type = 'button';
+			resetBtn.className = 'mf-fw-reset-btn';
+			resetBtn.textContent = '重置过滤';
+			resetBtn.hidden = true;
+			extraGroup.appendChild(resetBtn);
+
+			ui.filterRow.appendChild(sectionGroup);
+			ui.filterRow.appendChild(ifaceGroup);
+			ui.filterRow.appendChild(extraGroup);
+
 			firstCard.parentNode.insertBefore(ui.controls, firstCard);
 
-			bindChipGroup(sectionGroup, val => {
-				state.sectionFilter = state.sectionFilter === val ? '' : val;
+			ui.searchInput.addEventListener('input', function() {
+				state.query = normalizeText(ui.searchInput.value).toLowerCase();
 				state.searchCollapsed = Object.create(null);
 				applyAll();
 			});
-			bindChipGroup(ifaceGroup, val => {
-				state.ifaceFilter = state.ifaceFilter === val ? '' : val;
+
+			ui.clearBtn.addEventListener('click', function() {
+				state.query = '';
+				ui.searchInput.value = '';
+				state.searchCollapsed = Object.create(null);
+				applyAll();
+				if (ui.searchInput.focus)
+					ui.searchInput.focus();
+			});
+
+			sectionGroup.addEventListener('click', function(ev) {
+				var btn = ev.target && ev.target.closest ? ev.target.closest('button.mf-fw-chip') : null;
+				if (!btn)
+					return;
+				var val = btn.getAttribute('data-value') || '';
+				state.sectionFilter = (state.sectionFilter === val) ? '' : val;
 				state.searchCollapsed = Object.create(null);
 				applyAll();
 			});
-			ui.toggleAllBtn.addEventListener('click', () => {
-				const cards = Array.from(root.querySelectorAll('.mf-routes-card'))
-					.filter(c => c.getAttribute('data-mf-status-hidden') !== '1');
-				if (!cards.length) return;
-				const map = hasActiveFilter() ? state.searchCollapsed : state.manualCollapsed;
-				const next = !cards.every(c => c.getAttribute('data-mf-collapsed') === '1');
-				cards.forEach(c => { map[c.getAttribute('data-mf-section') || ''] = next; });
+
+			ifaceGroup.addEventListener('click', function(ev) {
+				var btn = ev.target && ev.target.closest ? ev.target.closest('button.mf-fw-chip') : null;
+				if (!btn)
+					return;
+				var val = btn.getAttribute('data-value') || '';
+				state.ifaceFilter = (state.ifaceFilter === val) ? '' : val;
+				state.searchCollapsed = Object.create(null);
+				applyAll();
+			});
+
+			resetBtn.addEventListener('click', resetAll);
+
+			ui.toggleAllBtn.addEventListener('click', function() {
+				var cards = Array.from(root.querySelectorAll('.mf-routes-card')).filter(function(c) {
+					return c.getAttribute('data-mf-status-hidden') !== '1';
+				});
+				if (!cards.length)
+					return;
+				var map = hasActiveFilter() ? state.searchCollapsed : state.manualCollapsed;
+				var allCollapsed = cards.every(function(c) {
+					return c.getAttribute('data-mf-collapsed') === '1';
+				});
+				var next = !allCollapsed;
+				cards.forEach(function(c) {
+					map[c.getAttribute('data-mf-section') || ''] = next;
+				});
 				applyAll(true);
 			});
 		}
 
 		function syncDynamicChips(cards) {
-			if (!sectionGroup || !ifaceGroup) return;
-			const secList = cards.map(c => [c.getAttribute('data-mf-section-label') || '', c.getAttribute('data-mf-section') || '']);
-			const secSig = secList.map(([l, k]) => `${k}:${l}`).join('|');
+			if (!sectionGroup || !ifaceGroup)
+				return;
+
+			var secList = cards.map(function(c) {
+				return {
+					key: c.getAttribute('data-mf-section') || '',
+					label: c.getAttribute('data-mf-section-label') || ''
+				};
+			});
+			var secSig = secList.map(function(s) { return s.key + ':' + s.label; }).join('|');
 			if (secSig !== state.lastSectionSig) {
 				state.lastSectionSig = secSig;
-				fillChips(sectionGroup, '全部', secList, state.sectionFilter);
+				while (sectionGroup.firstChild)
+					sectionGroup.removeChild(sectionGroup.firstChild);
+				sectionGroup.appendChild(createChip('全部', '', state.sectionFilter === ''));
+				secList.forEach(function(s) {
+					sectionGroup.appendChild(createChip(s.label, s.key, state.sectionFilter === s.key));
+				});
 			}
 
-			const allRows = cards.flatMap(c => getDataRows(c.querySelector('table.table, .table')));
-			const ifaces = countSorted(allRows, extractRowIface).slice(0, 8);
-			const ifaceSig = ifaces.join('|');
+			var ifaceCounts = Object.create(null);
+			cards.forEach(function(c) {
+				var tbl = c.querySelector('table.table, .table');
+				getDataRows(tbl).forEach(function(row) {
+					var ifc = extractRowIface(row);
+					if (ifc)
+						ifaceCounts[ifc] = (ifaceCounts[ifc] || 0) + 1;
+				});
+			});
+			var ifaces = Object.keys(ifaceCounts).sort(function(a, b) {
+				return ifaceCounts[b] - ifaceCounts[a] || (a < b ? -1 : 1);
+			}).slice(0, 8);
+			var ifaceSig = ifaces.join('|');
 			if (ifaceSig !== state.lastIfaceSig) {
 				state.lastIfaceSig = ifaceSig;
-				fillChips(ifaceGroup, '全部接口', ifaces.map(i => [i, i.toLowerCase()]), state.ifaceFilter, true);
+				while (ifaceGroup.firstChild)
+					ifaceGroup.removeChild(ifaceGroup.firstChild);
+				if (ifaces.length > 1) {
+					ifaceGroup.hidden = false;
+					ifaceGroup.appendChild(createChip('全部接口', '', state.ifaceFilter === ''));
+					ifaces.forEach(function(ifc) {
+						ifaceGroup.appendChild(createChip(ifc, ifc.toLowerCase(), state.ifaceFilter === ifc.toLowerCase()));
+					});
+				} else {
+					ifaceGroup.hidden = true;
+				}
+			}
+		}
+
+		function syncChipStates() {
+			if (!ui)
+				return;
+			ui.clearBtn.hidden = state.query.length === 0;
+			resetBtn.hidden = !hasActiveFilter();
+
+			var sBtns = sectionGroup.querySelectorAll('button.mf-fw-chip');
+			for (var i = 0; i < sBtns.length; i++) {
+				var sv = sBtns[i].getAttribute('data-value') || '';
+				var sOn = state.sectionFilter === sv;
+				sBtns[i].classList.toggle('is-active', sOn);
+				sBtns[i].setAttribute('aria-pressed', sOn ? 'true' : 'false');
+			}
+			var iBtns = ifaceGroup.querySelectorAll('button.mf-fw-chip');
+			for (var j = 0; j < iBtns.length; j++) {
+				var iv = iBtns[j].getAttribute('data-value') || '';
+				var iOn = state.ifaceFilter === iv;
+				iBtns[j].classList.toggle('is-active', iOn);
+				iBtns[j].setAttribute('aria-pressed', iOn ? 'true' : 'false');
 			}
 		}
 
 		function applyAll(animate) {
 			wrapSections();
 			ensureControls();
-			const cards = Array.from(root.querySelectorAll('.mf-routes-card'));
-			if (!cards.length) return;
+			var cards = Array.from(root.querySelectorAll('.mf-routes-card'));
+			if (!cards.length)
+				return;
 
 			syncDynamicChips(cards);
-			if (ui) {
-				ui.clearBtn.hidden = !state.query.length;
-				ui.resetBtn.hidden = !hasActiveFilter();
-				syncChips(sectionGroup, state.sectionFilter);
-				syncChips(ifaceGroup, state.ifaceFilter);
-			}
+			syncChipStates();
 
-			const filtering = hasActiveFilter();
-			const tokens = state.query ? state.query.split(/\s+/).filter(Boolean) : [];
-			let totalRows = 0, matchedRows = 0, visibleCards = 0, allVisibleCollapsed = true;
+			var filtering = hasActiveFilter();
+			var tokens = state.query ? state.query.split(/\s+/).filter(Boolean) : [];
 
-			cards.forEach(card => {
-				const key = card.getAttribute('data-mf-section') || '';
-				const label = card.getAttribute('data-mf-section-label') || '';
-				const title = card.getAttribute('data-mf-section-title') || label;
-				const h3 = decorateCardHeader(card.querySelector(':scope > h3'), () => {
-					const map = hasActiveFilter() ? state.searchCollapsed : state.manualCollapsed;
-					map[key] = card.getAttribute('data-mf-collapsed') !== '1';
+			var totalRows = 0;
+			var matchedRows = 0;
+			var visibleCards = 0;
+			var allVisibleCollapsed = true;
+
+			cards.forEach(function(card) {
+				var key = card.getAttribute('data-mf-section') || '';
+				var label = card.getAttribute('data-mf-section-label') || '';
+				var title = card.getAttribute('data-mf-section-title') || label;
+				var h3 = card.querySelector(':scope > h3');
+				decorateCardHeader(h3, function() {
+					var map = hasActiveFilter() ? state.searchCollapsed : state.manualCollapsed;
+					var collapsed = card.getAttribute('data-mf-collapsed') === '1';
+					map[key] = !collapsed;
 					applyAll(true);
 				});
 
-				const secAllowed = !state.sectionFilter || state.sectionFilter === key;
-				const rows = getDataRows(card.querySelector('table.table, .table'));
-				let cardMatched = 0;
-				const prefix = `${label} ${title}`.toLowerCase();
+				var secAllowed = !state.sectionFilter || state.sectionFilter === key;
+				var tbl = card.querySelector('table.table, .table');
+				var rows = getDataRows(tbl);
+				var cardMatched = 0;
+				var prefix = (label + ' ' + title).toLowerCase();
 
-				rows.forEach(row => {
+				rows.forEach(function(row) {
 					totalRows++;
-					const ok = secAllowed
-						&& (!state.ifaceFilter || extractRowIface(row).toLowerCase() === state.ifaceFilter)
-						&& (!tokens.length || matchesTokens(`${prefix} ${norm(row.textContent).toLowerCase()}`, tokens));
-					setAttrFlag(row, 'data-mf-row-hidden', !ok);
-					if (ok) { cardMatched++; matchedRows++; }
+					var ok = secAllowed;
+					if (ok && state.ifaceFilter) {
+						var ifc = extractRowIface(row).toLowerCase();
+						ok = ifc === state.ifaceFilter;
+					}
+					if (ok && tokens.length) {
+						var hay = prefix + ' ' + normalizeText(row.textContent).toLowerCase();
+						for (var k = 0; k < tokens.length; k++) {
+							if (hay.indexOf(tokens[k]) === -1) {
+								ok = false;
+								break;
+							}
+						}
+					}
+					if (ok) {
+						removeAttrIfPresent(row, 'data-mf-row-hidden');
+						cardMatched++;
+						matchedRows++;
+					} else {
+						setAttrIfChanged(row, 'data-mf-row-hidden', '1');
+					}
 				});
 
-				const cardVisible = !filtering || (secAllowed && (cardMatched > 0 || (!rows.length && !state.ifaceFilter && !tokens.length)));
-				setAttrFlag(card, 'data-mf-status-hidden', !cardVisible);
+				var cardVisible = filtering
+					? (secAllowed && (cardMatched > 0 || (rows.length === 0 && !state.ifaceFilter && !tokens.length)))
+					: true;
+				if (cardVisible)
+					removeAttrIfPresent(card, 'data-mf-status-hidden');
+				else
+					setAttrIfChanged(card, 'data-mf-status-hidden', '1');
 
-				const collapsed = filtering ? !!state.searchCollapsed[key] : !!state.manualCollapsed[key];
-				setCollapsed(card, h3, collapsed, animate === true);
-				updateCardMeta(h3, filtering ? `命中 ${cardMatched} / ${rows.length} 条` : `${rows.length} 条记录`, filtering);
+				var collapsed = filtering ? !!state.searchCollapsed[key] : !!state.manualCollapsed[key];
+				setStatusCardCollapsed(card, h3, collapsed, animate === true);
 
-				if (cardVisible) { visibleCards++; if (!collapsed) allVisibleCollapsed = false; }
+				if (h3) {
+					var meta = h3.querySelector('.mf-fw-table-meta');
+					if (meta) {
+						var metaTxt = filtering
+							? ('命中 ' + cardMatched + ' / ' + rows.length + ' 条')
+							: (rows.length + ' 条记录');
+						setTextIfChanged(meta, metaTxt);
+						meta.classList.toggle('tone-info', filtering);
+					}
+				}
+
+				if (cardVisible) {
+					visibleCards++;
+					if (!collapsed)
+						allVisibleCollapsed = false;
+				}
 			});
 
 			if (ui) {
-				setText(ui.countBadge, filtering ? `命中 ${matchedRows} / ${totalRows} 条` : `${cards.length} 分组 · ${totalRows} 条记录`);
+				var summary = filtering
+					? ('命中 ' + matchedRows + ' / ' + totalRows + ' 条')
+					: (cards.length + ' 分组 · ' + totalRows + ' 条记录');
+				setTextIfChanged(ui.countBadge, summary);
 				ui.countBadge.classList.toggle('tone-info', filtering);
-				const allCol = visibleCards > 0 && allVisibleCollapsed;
-				setText(ui.toggleAllBtn, allCol ? '全部展开' : '全部收起');
-				setAttr(ui.toggleAllBtn, 'aria-pressed', String(allCol));
+
+				var allCol = visibleCards > 0 && allVisibleCollapsed;
+				setTextIfChanged(ui.toggleAllBtn, allCol ? '全部展开' : '全部收起');
+				setAttrIfChanged(ui.toggleAllBtn, 'aria-pressed', allCol ? 'true' : 'false');
 			}
-			ensureEmptyBanner(cards[0].parentNode || root, '未找到匹配的路由或邻居记录', resetAll).hidden = !(filtering && visibleCards === 0);
+
+			var bannerParent = cards[0].parentNode || root;
+			var banner = ensureEmptyBanner(bannerParent, '未找到匹配的路由或邻居记录', resetAll);
+			banner.hidden = !(filtering && visibleCards === 0);
 		}
 
 		applyAll();
 		subscribe(root, applyAll);
 	}
 
-	/* Status → System Processes (Search / Owner Filter / Sort / Hide Kernel Threads) */
+	/* ============================================================================
+	 * Status → System Processes (Search / Owner Filter / Sort / Hide Kernel Threads)
+	 * ============================================================================ */
 	function mountProcesses(root) {
-		if (!root || root.nodeType !== 1 || root._mfProcsMounted) return;
+		if (!root || root.nodeType !== 1 || root._mfProcsMounted)
+			return;
 		root._mfProcsMounted = true;
 
-		const state = {
-			query: '', ownerFilter: '', sortBy: 'pid', hideKernel: false,
-			manualCollapsed: false, searchCollapsed: false, lastOwnerSig: ''
+		var state = {
+			query: '',
+			ownerFilter: '',
+			sortBy: 'pid',
+			hideKernel: false,
+			manualCollapsed: false,
+			searchCollapsed: false,
+			lastOwnerSig: ''
 		};
-		let ui, ownerGroup, sortGroup, kernelChip, isReordering = false;
 
-		const isFiltering = () => state.query.length > 0 || state.ownerFilter !== '' || state.hideKernel;
-		const cellText = (row, idx) => norm(row?.children?.[idx]?.textContent || '');
-		const parsePercent = str => { const m = str.match(/-?[0-9]+(?:\.[0-9]+)?/); return m ? parseFloat(m[0]) : 0; };
-		const parsePid = row => parseInt(cellText(row, 0), 10) || 0;
-		const getCpu = row => parsePercent(cellText(row, 3));
-		const getMem = row => parsePercent(cellText(row, 4));
+		var ui = null;
+		var ownerGroup = null;
+		var sortGroup = null;
+		var kernelChip = null;
+		var resetBtn = null;
+		var isReordering = false;
+
+		function hasActiveFilter() {
+			return state.query.length > 0
+				|| state.ownerFilter !== ''
+				|| state.hideKernel
+				|| state.sortBy !== 'pid';
+		}
+
+		function parsePercent(str) {
+			var m = normalizeText(str).match(/-?[0-9]+(?:\.[0-9]+)?/);
+			return m ? parseFloat(m[0]) : 0;
+		}
+
+		function parsePid(row) {
+			var c = row && row.children && row.children[0];
+			var n = parseInt(normalizeText(c ? c.textContent : ''), 10);
+			return isNaN(n) ? 0 : n;
+		}
+
+		function getOwner(row) {
+			var c = row && row.children && row.children[1];
+			return normalizeText(c ? c.textContent : '');
+		}
+
+		function getCommand(row) {
+			var c = row && row.children && row.children[2];
+			return normalizeText(c ? c.textContent : '');
+		}
+
+		function getCpu(row) {
+			var c = row && row.children && row.children[3];
+			return parsePercent(c ? c.textContent : '0');
+		}
+
+		function getMem(row) {
+			var c = row && row.children && row.children[4];
+			return parsePercent(c ? c.textContent : '0');
+		}
+
+		function isKernelThread(cmd) {
+			return /^\[.+\]$/.test(cmd);
+		}
 
 		function ensureProcessCard() {
-			const existing = root.querySelector('.mf-proc-card');
-			if (existing) return existing;
-			const tbl = root.querySelector('table.table, .table');
-			if (!tbl?.parentNode) return null;
-			const card = el('div', 'mf-status-card mf-proc-card', el('h3', null, '运行中进程'));
+			var existing = root.querySelector('.mf-proc-card');
+			if (existing)
+				return existing;
+			var tbl = root.querySelector('table.table, .table');
+			if (!tbl || !tbl.parentNode)
+				return null;
+
+			var card = document.createElement('div');
+			card.className = 'mf-status-card mf-proc-card';
+
+			var h3 = document.createElement('h3');
+			h3.textContent = '运行中进程';
+
 			tbl.parentNode.insertBefore(card, tbl);
+			card.appendChild(h3);
 			card.appendChild(tbl);
 			return card;
 		}
 
 		function resetAll() {
-			state.query = state.ownerFilter = '';
+			state.query = '';
+			state.ownerFilter = '';
 			state.sortBy = 'pid';
-			state.hideKernel = state.searchCollapsed = false;
-			if (ui?.searchInput) ui.searchInput.value = '';
+			state.hideKernel = false;
+			state.searchCollapsed = false;
+			if (ui && ui.searchInput)
+				ui.searchInput.value = '';
 			applyAll();
 		}
 
 		function ensureControls(card) {
-			if (ui?.controls.parentNode || !card?.parentNode) return;
-			ownerGroup = segGroup('owner');
-			sortGroup = segGroup('sort', [['pid', 'PID 排序'], ['cpu', 'CPU 降序'], ['mem', '内存降序']]
-				.map(([v, label]) => createChip(label, v, v === 'pid')));
-			kernelChip = createChip('隐藏内核线程', 'kernel', false, 'mf-fw-traffic-chip');
-			kernelChip.addEventListener('click', () => { state.hideKernel = !state.hideKernel; state.searchCollapsed = false; applyAll(); });
+			if (ui && ui.controls.parentNode)
+				return;
+			if (!card || !card.parentNode)
+				return;
 
-			ui = buildControlShell({
-				placeholder: '搜索 PID、所有者、命令关键字...', ariaLabel: '搜索系统进程',
-				groups: [ownerGroup, sortGroup], extra: [kernelChip], onReset: resetAll,
-				onQuery: q => { state.query = q; state.searchCollapsed = false; applyAll(); }
+			ui = buildControlShell('搜索 PID、所有者、命令关键字...', '搜索系统进程', null);
+
+			ownerGroup = document.createElement('div');
+			ownerGroup.className = 'mf-fw-chip-group mf-fw-seg';
+			ownerGroup.setAttribute('data-group', 'owner');
+
+			sortGroup = document.createElement('div');
+			sortGroup.className = 'mf-fw-chip-group mf-fw-seg';
+			sortGroup.setAttribute('data-group', 'sort');
+			[
+				{ value: 'pid', label: 'PID 排序' },
+				{ value: 'cpu', label: 'CPU 降序' },
+				{ value: 'mem', label: '内存降序' }
+			].forEach(function(opt) {
+				sortGroup.appendChild(createChip(opt.label, opt.value, opt.value === 'pid'));
 			});
+
+			var extraGroup = document.createElement('div');
+			extraGroup.className = 'mf-fw-chip-group mf-fw-chip-extra';
+
+			kernelChip = createChip('隐藏内核线程', 'kernel', false, 'mf-fw-traffic-chip');
+
+			resetBtn = document.createElement('button');
+			resetBtn.type = 'button';
+			resetBtn.className = 'mf-fw-reset-btn';
+			resetBtn.textContent = '重置过滤';
+			resetBtn.hidden = true;
+
+			extraGroup.appendChild(kernelChip);
+			extraGroup.appendChild(resetBtn);
+
+			ui.filterRow.appendChild(ownerGroup);
+			ui.filterRow.appendChild(sortGroup);
+			ui.filterRow.appendChild(extraGroup);
+
 			card.parentNode.insertBefore(ui.controls, card);
 
-			bindChipGroup(ownerGroup, val => {
-				state.ownerFilter = state.ownerFilter === val ? '' : val;
+			ui.searchInput.addEventListener('input', function() {
+				state.query = normalizeText(ui.searchInput.value).toLowerCase();
 				state.searchCollapsed = false;
 				applyAll();
 			});
-			bindChipGroup(sortGroup, val => { state.sortBy = val || 'pid'; applyAll(); });
+
+			ui.clearBtn.addEventListener('click', function() {
+				state.query = '';
+				ui.searchInput.value = '';
+				state.searchCollapsed = false;
+				applyAll();
+				if (ui.searchInput.focus)
+					ui.searchInput.focus();
+			});
+
+			ownerGroup.addEventListener('click', function(ev) {
+				var btn = ev.target && ev.target.closest ? ev.target.closest('button.mf-fw-chip') : null;
+				if (!btn)
+					return;
+				var val = btn.getAttribute('data-value') || '';
+				state.ownerFilter = (state.ownerFilter === val) ? '' : val;
+				state.searchCollapsed = false;
+				applyAll();
+			});
+
+			sortGroup.addEventListener('click', function(ev) {
+				var btn = ev.target && ev.target.closest ? ev.target.closest('button.mf-fw-chip') : null;
+				if (!btn)
+					return;
+				var val = btn.getAttribute('data-value') || 'pid';
+				state.sortBy = val;
+				applyAll();
+			});
+
+			kernelChip.addEventListener('click', function() {
+				state.hideKernel = !state.hideKernel;
+				state.searchCollapsed = false;
+				applyAll();
+			});
+
+			resetBtn.addEventListener('click', resetAll);
 		}
 
 		function syncOwnerChips(rows) {
-			if (!ownerGroup) return;
-			const owners = countSorted(rows, r => cellText(r, 1));
-			const top = owners.slice(0, 5), hasOther = owners.length > 5;
-			const sig = top.join('|') + (hasOther ? '|__other' : '');
-			if (sig === state.lastOwnerSig) return;
+			if (!ownerGroup)
+				return;
+			var counts = Object.create(null);
+			rows.forEach(function(r) {
+				var owner = getOwner(r);
+				if (owner)
+					counts[owner] = (counts[owner] || 0) + 1;
+			});
+			var owners = Object.keys(counts).sort(function(a, b) {
+				return counts[b] - counts[a] || (a < b ? -1 : 1);
+			});
+			var top = owners.slice(0, 5);
+			var hasOther = owners.length > 5;
+			var sig = top.join('|') + (hasOther ? '|__other' : '');
+			if (sig === state.lastOwnerSig)
+				return;
 			state.lastOwnerSig = sig;
 
-			const items = top.map(o => [o, o.toLowerCase()]);
-			if (hasOther) items.push(['其他', '__other']);
-			fillChips(ownerGroup, '全部用户', items, state.ownerFilter, true);
-			ownerGroup._mfTopOwners = top.map(o => o.toLowerCase());
+			while (ownerGroup.firstChild)
+				ownerGroup.removeChild(ownerGroup.firstChild);
+			if (owners.length > 1) {
+				ownerGroup.hidden = false;
+				ownerGroup.appendChild(createChip('全部用户', '', state.ownerFilter === ''));
+				top.forEach(function(owner) {
+					ownerGroup.appendChild(createChip(owner, owner.toLowerCase(), state.ownerFilter === owner.toLowerCase()));
+				});
+				if (hasOther)
+					ownerGroup.appendChild(createChip('其他', '__other', state.ownerFilter === '__other'));
+			} else {
+				ownerGroup.hidden = true;
+			}
+			ownerGroup._mfTopOwners = top.map(function(o) { return o.toLowerCase(); });
+		}
+
+		function syncControlStates() {
+			if (!ui)
+				return;
+			ui.clearBtn.hidden = state.query.length === 0;
+			resetBtn.hidden = !hasActiveFilter();
+			kernelChip.classList.toggle('is-active', state.hideKernel);
+			kernelChip.setAttribute('aria-pressed', state.hideKernel ? 'true' : 'false');
+
+			var oBtns = ownerGroup.querySelectorAll('button.mf-fw-chip');
+			for (var i = 0; i < oBtns.length; i++) {
+				var ov = oBtns[i].getAttribute('data-value') || '';
+				var oOn = state.ownerFilter === ov;
+				oBtns[i].classList.toggle('is-active', oOn);
+				oBtns[i].setAttribute('aria-pressed', oOn ? 'true' : 'false');
+			}
+			var sBtns = sortGroup.querySelectorAll('button.mf-fw-chip');
+			for (var j = 0; j < sBtns.length; j++) {
+				var sv = sBtns[j].getAttribute('data-value') || 'pid';
+				var sOn = state.sortBy === sv;
+				sBtns[j].classList.toggle('is-active', sOn);
+				sBtns[j].setAttribute('aria-pressed', sOn ? 'true' : 'false');
+			}
 		}
 
 		function sortRows(rows) {
-			if (rows.length < 2 || !rows[0].parentNode) return;
-			const parent = rows[0].parentNode;
-			const sorted = rows.slice().sort((a, b) =>
-				(state.sortBy === 'cpu' ? getCpu(b) - getCpu(a) : state.sortBy === 'mem' ? getMem(b) - getMem(a) : 0)
-				|| parsePid(a) - parsePid(b));
-			if (!sorted.some((r, i) => r !== rows[i])) return;
+			if (rows.length < 2)
+				return;
+			var parent = rows[0].parentNode;
+			if (!parent)
+				return;
+			var sorted = rows.slice().sort(function(a, b) {
+				if (state.sortBy === 'cpu') {
+					var dc = getCpu(b) - getCpu(a);
+					if (dc !== 0) return dc;
+				} else if (state.sortBy === 'mem') {
+					var dm = getMem(b) - getMem(a);
+					if (dm !== 0) return dm;
+				}
+				return parsePid(a) - parsePid(b);
+			});
+
+			var changed = false;
+			for (var i = 0; i < sorted.length; i++) {
+				if (sorted[i] !== rows[i]) {
+					changed = true;
+					break;
+				}
+			}
+			if (!changed)
+				return;
+
 			isReordering = true;
-			try { sorted.forEach(r => parent.appendChild(r)); }
-			finally { isReordering = false; }
+			try {
+				sorted.forEach(function(r) {
+					parent.appendChild(r);
+				});
+			} finally {
+				isReordering = false;
+			}
 		}
 
 		function applyAll(animate) {
-			const card = ensureProcessCard();
-			if (!card) return;
+			var card = ensureProcessCard();
+			if (!card)
+				return;
 			ensureControls(card);
 
-			const h3 = decorateCardHeader(card.querySelector(':scope > h3'), () => {
-				const next = card.getAttribute('data-mf-collapsed') !== '1';
-				if (isFiltering()) state.searchCollapsed = next;
-				else state.manualCollapsed = next;
+			var h3 = card.querySelector(':scope > h3');
+			decorateCardHeader(h3, function() {
+				var filtering = state.query.length > 0 || state.ownerFilter !== '' || state.hideKernel;
+				var collapsed = card.getAttribute('data-mf-collapsed') === '1';
+				if (filtering)
+					state.searchCollapsed = !collapsed;
+				else
+					state.manualCollapsed = !collapsed;
 				applyAll(true);
 			});
-			const rows = getDataRows(card.querySelector('table.table, .table'));
+
+			var tbl = card.querySelector('table.table, .table');
+			var rows = getDataRows(tbl);
 
 			syncOwnerChips(rows);
-			if (ui) {
-				ui.clearBtn.hidden = !state.query.length;
-				ui.resetBtn.hidden = !(isFiltering() || state.sortBy !== 'pid');
-				setActiveBtn(kernelChip, state.hideKernel);
-				syncChips(ownerGroup, state.ownerFilter);
-				syncChips(sortGroup, state.sortBy, 'pid');
-			}
+			syncControlStates();
 			sortRows(rows);
 
-			const filtering = isFiltering();
-			const tokens = state.query ? state.query.split(/\s+/).filter(Boolean) : [];
-			const topOwners = ownerGroup?._mfTopOwners || [];
-			let matched = 0, sumCpu = 0, sumMem = 0;
+			var filtering = state.query.length > 0 || state.ownerFilter !== '' || state.hideKernel;
+			var tokens = state.query ? state.query.split(/\s+/).filter(Boolean) : [];
+			var topOwners = (ownerGroup && ownerGroup._mfTopOwners) || [];
 
-			rows.forEach(row => {
-				const owner = cellText(row, 1).toLowerCase(), cmd = cellText(row, 2);
+			var matched = 0;
+			var sumCpu = 0;
+			var sumMem = 0;
+
+			rows.forEach(function(row) {
+				var owner = getOwner(row).toLowerCase();
+				var cmd = getCommand(row);
 				sumCpu += getCpu(row);
 				sumMem += getMem(row);
 
-				const ok = !(state.hideKernel && /^\[.+\]$/.test(cmd))
-					&& (!state.ownerFilter || (state.ownerFilter === '__other' ? !topOwners.includes(owner) : owner === state.ownerFilter))
-					&& (!tokens.length || matchesTokens(`${parsePid(row)} ${owner} ${cmd}`.toLowerCase(), tokens));
-				setAttrFlag(row, 'data-mf-row-hidden', !ok);
-				if (ok) matched++;
+				var ok = true;
+				if (state.hideKernel && isKernelThread(cmd))
+					ok = false;
+				if (ok && state.ownerFilter) {
+					if (state.ownerFilter === '__other')
+						ok = topOwners.indexOf(owner) === -1;
+					else
+						ok = owner === state.ownerFilter;
+				}
+				if (ok && tokens.length) {
+					var hay = (parsePid(row) + ' ' + owner + ' ' + cmd).toLowerCase();
+					for (var k = 0; k < tokens.length; k++) {
+						if (hay.indexOf(tokens[k]) === -1) {
+							ok = false;
+							break;
+						}
+					}
+				}
+
+				if (ok) {
+					removeAttrIfPresent(row, 'data-mf-row-hidden');
+					matched++;
+				} else {
+					setAttrIfChanged(row, 'data-mf-row-hidden', '1');
+				}
 			});
 
-			setCollapsed(card, h3, filtering ? state.searchCollapsed : state.manualCollapsed, animate === true);
-			updateCardMeta(h3, filtering
-				? `命中 ${matched} / ${rows.length} 进程`
-				: `${rows.length} 进程 · CPU ${Math.round(sumCpu)}% · 内存 ${Math.round(sumMem)}%`, filtering);
+			var collapsed = filtering ? state.searchCollapsed : state.manualCollapsed;
+			setStatusCardCollapsed(card, h3, collapsed, animate === true);
+
+			if (h3) {
+				var meta = h3.querySelector('.mf-fw-table-meta');
+				if (meta) {
+					var metaTxt = filtering
+						? ('命中 ' + matched + ' / ' + rows.length + ' 进程')
+						: (rows.length + ' 进程 · CPU ' + Math.round(sumCpu) + '% · 内存 ' + Math.round(sumMem) + '%');
+					setTextIfChanged(meta, metaTxt);
+					meta.classList.toggle('tone-info', filtering);
+				}
+			}
 
 			if (ui) {
-				setText(ui.countBadge, filtering ? `命中 ${matched} / ${rows.length} 进程` : `${rows.length} 进程`);
+				var badgeTxt = filtering
+					? ('命中 ' + matched + ' / ' + rows.length + ' 进程')
+					: (rows.length + ' 进程');
+				setTextIfChanged(ui.countBadge, badgeTxt);
 				ui.countBadge.classList.toggle('tone-info', filtering);
 			}
-			const empty = filtering && matched === 0 && rows.length > 0;
-			setAttrFlag(card, 'data-mf-status-hidden', empty);
-			ensureEmptyBanner(card.parentNode || root, '未找到匹配的系统进程', resetAll).hidden = !empty;
+
+			var empty = filtering && matched === 0 && rows.length > 0;
+			if (empty)
+				setAttrIfChanged(card, 'data-mf-status-hidden', '1');
+			else
+				removeAttrIfPresent(card, 'data-mf-status-hidden');
+
+			var banner = ensureEmptyBanner(card.parentNode || root, '未找到匹配的系统进程', resetAll);
+			banner.hidden = !empty;
 		}
 
 		applyAll();
-		subscribe(root, applyAll, () => isReordering);
+		subscribe(root, applyAll, function() { return isReordering; });
 	}
 
-	observeLuciContainers(target => {
-		if (subscriptions.some(sub => {
-			for (let node = target; node; node = node.parentNode) if (node === sub.root) return true;
+	observeLuciContainers(function(target) {
+		if (subscriptions.some(function(sub) {
+			for (var node = target; node; node = node.parentNode)
+				if (node === sub.root) return true;
 			return false;
 		})) return;
-		if (page === 'admin-status-routes') mountRoutes(target);
-		else if (page === 'admin-status-processes') mountProcesses(target);
-	}, records => {
-		subscriptions = subscriptions.filter(sub => sub.root.isConnected !== false);
-		subscriptions.forEach(sub => sub.schedule(records));
+		if (page === 'admin-status-routes')
+			mountRoutes(target);
+		else if (page === 'admin-status-processes')
+			mountProcesses(target);
+	}, function(records) {
+		subscriptions = subscriptions.filter(function(sub) { return sub.root.isConnected !== false; });
+		subscriptions.forEach(function(sub) { sub.schedule(records); });
 	});
 }
 
-if (typeof window !== 'undefined' && typeof window.__mfThemeRuntime?.registerPage === 'function')
+if (typeof window !== 'undefined' && window.__mfThemeRuntime && typeof window.__mfThemeRuntime.registerPage === 'function')
 	window.__mfThemeRuntime.registerPage('routes-processes', mountThemeRoutesAndProcesses);

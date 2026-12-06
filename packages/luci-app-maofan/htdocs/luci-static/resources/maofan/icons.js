@@ -1,9 +1,8 @@
 'use strict';
 'require baseclass';
 'require maofan.dom as dom';
-'require maofan.format as format';
 
-const ICONS = {
+var ICONS = {
 	down: 'M12 5v14M6 13l6 6 6-6',
 	up: 'M12 19V5M6 11l6-6 6 6',
 	link: 'M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.2M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 0 0 7.07 7.07l1.4-1.4',
@@ -18,11 +17,6 @@ const ICONS = {
 	wifi: 'M5 12.5a10 10 0 0 1 14 0M8.2 15.8a5.5 5.5 0 0 1 7.6 0M12 19h.01',
 	wired: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
 	tv: 'M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v9A1.5 1.5 0 0 1 19.5 17h-15A1.5 1.5 0 0 1 3 15.5v-9zM8 20h8',
-	desktop: 'M3 4h13v11H3zM6 19h7M9.5 15v4M19 4h3v16h-3zM20.5 8h.01M20.5 17h.01',
-	appliance: 'M4 4h16a1 1 0 0 1 1 1v7H3V5a1 1 0 0 1 1-1zM6 9h12M7 15v3M12 15v5M17 15v3',
-	camera: 'M5 5h14v9H5zM12 7.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 14v4M8 21l4-3 4 3M8 3h8',
-	printer: 'M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h.01',
-	docker: 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4',
 	laptop: 'M4 6a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 6v9H4V6zM2 18h20',
 	phone: 'M7.5 3h9A1.5 1.5 0 0 1 18 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3zM12 17.5h.01',
 	tablet: 'M5.5 3.5h13A1.5 1.5 0 0 1 20 5v14a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19V5a1.5 1.5 0 0 1 1.5-1.5zM12 17.5h.01',
@@ -44,36 +38,15 @@ const ICONS = {
 	iot: 'M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.5zM9.5 15a3.5 3.5 0 0 1 5 0M12 17.5h.01'
 };
 
-const failedLogos = new Set();
-const OUI_RE = /^\/luci-static\/resources\/oui\/(?:[a-z0-9_-][a-z0-9_.-]*\/)*[a-z0-9_-][a-z0-9_.-]*\.(svg|png)$/i;
-
 function icon(name, cls) {
-	const svg = dom.svgNode('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'mf-ico' + (cls ? ' ' + cls : '') });
-	svg.appendChild(dom.svgNode('path', { d: ICONS[name] || ICONS.info }));
+	var svg = dom.svgNode('svg', {
+		viewBox: '0 0 24 24',
+		'aria-hidden': 'true',
+		class: 'mf-ico' + (cls ? ' ' + cls : '')
+	});
+	var d = ICONS[name] || ICONS.info;
+	svg.appendChild(dom.svgNode('path', { d: d }));
 	return svg;
 }
 
-const safeOuiUrl = url => typeof url === 'string' && url.length <= 240 && !url.includes('..') && OUI_RE.test(url);
-
-function renderDeviceIcon(box, client, enabled, cls) {
-	const manual = client.icon && client.icon !== 'auto';
-	const key = manual ? client.icon : format.guessDeviceIcon(client.name, client.oui_vendor);
-	const url = !manual && enabled !== false && safeOuiUrl(client.oui_icon) ? client.oui_icon : '';
-	const sig = JSON.stringify([key, url, client.oui_vendor || '', cls]);
-	if (box._mfIconSig === sig) return;
-	box._mfIconSig = sig;
-	const fallback = () => {
-		box.classList.remove('has-oui-logo');
-		box.replaceChildren(icon(key, cls));
-	};
-	if (!url || failedLogos.has(url)) return fallback();
-	const img = dom.el('img', 'mf-oui-logo', null, {
-		alt: client.oui_vendor || '', 'aria-hidden': 'true', decoding: 'async',
-		onerror: () => { failedLogos.add(url); if (box.firstChild === img) fallback(); }
-	});
-	box.classList.add('has-oui-logo');
-	box.replaceChildren(img);
-	img.src = url;
-}
-
-return baseclass.extend({ icon, renderDeviceIcon });
+return baseclass.extend({ icon: icon });

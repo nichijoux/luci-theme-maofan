@@ -69,21 +69,6 @@ for pkg in ipks:
 					if ps != '.':
 						assert ps in members, (pkg.name, name, ps)
 				content = d.extractfile(m).read()
-				# Validate directly installed assets too, not only generated bundles.
-				source_base = root / 'packages' / pkg.name.split('_')[0]
-				if name.startswith('www/'):
-					source_path = source_base / 'htdocs' / name.removeprefix('www/')
-				elif name.startswith('usr/lib/lua/luci/view/'):
-					source_path = source_base / 'luasrc/view' / name.removeprefix('usr/lib/lua/luci/view/')
-				else:
-					source_path = source_base / 'root' / name
-				if source_path.is_file():
-					expected_source = source_path.read_bytes()
-					if source_path.suffix.lower() in {'.lua', '.htm', '.sh', '.js', '.css', '.json', '.svg', '.txt', '.md'} or any(
-						part in name for part in ('/rpcd/', '/libexec/', 'uci-defaults/', 'etc/init.d/', 'etc/config/')
-					):
-						expected_source = expected_source.replace(b'\r\n', b'\n')
-					assert content == expected_source, f'Stale package asset: {pkg.name}:{name}'
 				if name in bundles:
 					package, source = bundles[name]
 					parts = sorted((root / 'packages' / package / 'src' / source).glob('*' + Path(name).suffix))
@@ -152,8 +137,6 @@ data_pkg = next(k for k in found_members if k.startswith('maofan-data_'))
 for req in [
 	'usr/share/maofan/clients.lua',
 	'usr/share/maofan/common.lua',
-	'usr/share/maofan/oui.lua',
-	'usr/share/maofan/upstream_names.lua',
 	'usr/share/maofan/wan.lua',
 	'usr/share/maofan/conntrack_accounting.lua',
 	'usr/share/maofan/snapshot.lua',

@@ -73,16 +73,12 @@ function runtime() {
 	const window = new Element('window');
 	window.isSecureContext = true;
 	window.location = {};
-	const frames = new Map(), timers = new Map(), observers = [];
+	const frames = new Map(), timers = new Map();
 	let nextId = 0;
 	const navigator = {};
 	const env = {
 		document, window, navigator, L: { resource: () => '/resources' },
-		MutationObserver: class {
-			constructor(callback) { this.callback = callback; observers.push(this); }
-			observe(target, options) { this.target = target; this.options = options; }
-			disconnect() { this.target = null; }
-		},
+		MutationObserver: class { observe() {} disconnect() {} },
 		requestAnimationFrame: fn => { frames.set(++nextId, fn); return nextId; },
 		cancelAnimationFrame: id => frames.delete(id),
 		setTimeout: (fn, delay) => { timers.set(++nextId, { fn, delay }); return nextId; },
@@ -100,7 +96,7 @@ function runtime() {
 		return result;
 	}
 	return {
-		load, document, window, navigator, frames, timers, observers,
+		load, document, navigator, frames, timers,
 		flushFrames() { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(fn => fn()); },
 		tick() {
 			const timer = [...timers].find(([, value]) => value.delay === 3000);
@@ -135,123 +131,6 @@ function snapshot(time = 1000) {
 		accounting: { available: true, rates: { [device().client.mac]: { rx: 100, tx: 20, h: device().history } } }
 	};
 }
-
-test('list and drawer share OUI priority, reuse images and fall back immediately on errors', () => {
-	const rt = runtime(), dom = rt.load('dom'), icons = rt.load('icons');
-	const root = new Element('div'), rows = new Map();
-	const ui = Object.fromEntries(['tableBody', 'colAccessTh', 'colDownTh', 'colUpTh', 'colLastSeenTh', 'toggleMoreBtn'].map(key => [key, dom.el('div')]));
-	const table = rt.load('dashboard_devices').create(ui, rows, () => {});
-	const drawer = rt.load('drawer').createDeviceDrawer(root, {}, helpers(rt), {});
-	const item = device();
-	Object.assign(item.client, { name: 'smart-camera', icon: 'auto', oui_icon: '/luci-static/resources/oui/Camera.svg', oui_vendor: 'Camera Brand' });
-	function update() {
-		table.update([item], false, 1000, true, { showAllDevices: true });
-		drawer.sync([item]);
-	}
-	table.update([item], false, 1000, true, { showAllDevices: true });
-	drawer.open(item);
-	const small = rows.get(item.client.mac).devIcoBox, big = byClass(root, 'mf-dr-big-ico');
-	for (const box of [small, big]) {
-		assert.equal(box.firstChild.tag, 'img');
-		assert.equal(box.firstChild.src, item.client.oui_icon);
-		assert.equal(box.classList.contains('has-oui-logo'), true);
-	}
-	assert.equal(nodes(root).find(n => n.textContent === '设备厂商').parentNode.children[1].textContent, 'Camera Brand');
-	const image = small.firstChild, largeImage = big.firstChild;
-	update();
-	assert.equal(small.firstChild, image); assert.equal(big.firstChild, largeImage);
-	item.client.icon = 'desktop'; update();
-	for (const box of [small, big]) {
-		assert.equal(box.firstChild.tag, 'svg');
-		assert.equal(box.firstChild.firstChild.attributes.d, icons.icon('desktop').firstChild.attributes.d);
-		assert.equal(box.classList.contains('has-oui-logo'), false);
-	}
-	// A late error from a replaced image must leave the manual icon intact.
-	image.onerror(); assert.equal(small.firstChild.firstChild.attributes.d, icons.icon('desktop').firstChild.attributes.d);
-	item.client.icon = 'auto'; item.client.oui_icon = '/luci-static/resources/oui/Another.png'; update();
-	for (const box of [small, big]) {
-		box.firstChild.onerror();
-		assert.equal(box.firstChild.tag, 'svg');
-		assert.equal(box.firstChild.firstChild.attributes.d, icons.icon('camera').firstChild.attributes.d);
-		assert.equal(box.classList.contains('has-oui-logo'), false);
-	}
-	const fallback = small.firstChild;
-	update(); assert.equal(small.firstChild, fallback);
-	item.client.oui_icon = '/luci-static/resources/oui/Working.svg'; update();
-	assert.equal(small.firstChild.tag, 'img');
-	item.ouiIcons = false; update();
-	assert.equal(small.firstChild.tag, 'svg'); assert.equal(big.firstChild.tag, 'svg');
-	item.ouiIcons = true; update();
-	assert.equal(small.firstChild.tag, 'img'); assert.equal(big.firstChild.tag, 'img');
-	item.client.oui_icon = null; item.client.oui_vendor = null; update();
-	assert.equal(big.firstChild.tag, 'svg');
-	assert.equal(nodes(root).find(n => n.textContent === '设备厂商').parentNode.style.display, 'none');
-	drawer.close();
-});
-
-test('saving the OUI switch updates dashboard rows and an open drawer immediately', async () => {
-	const rt = runtime(), root = new Element('div'), data = snapshot();
-	data.settings = { oui_icons: false, oui_available: true };
-	Object.assign(data.clients[0], { icon: 'auto', oui_icon: '/luci-static/resources/oui/Brand.svg' });
-	root.isConnected = true;
-	rt.document.body.appendChild(root);
-	const stop = rt.load('dashboard').mount(root, {
-		snapshot: async () => data,
-		settingsSave: async options => ({ ok: true, settings: options })
-	});
-	await settle();
-	const small = byClass(root, 'mf-dev-ico-box');
-	nodes(root).find(n => n.tag === 'tr' && n.onclick).onclick();
-	const big = byClass(root, 'mf-dr-big-ico');
-	assert.equal(small.firstChild.tag, 'svg'); assert.equal(big.firstChild.tag, 'svg');
-	for (const enabled of [true, false]) {
-		rt.window.dispatch('maofan-open-settings');
-		const row = nodes(root).find(n => n.tag === 'label' && n.children.some(child => child.textContent === '优先显示系统 OUI 品牌图标'));
-		row.firstChild.checked = enabled;
-		await nodes(root).find(n => n.tag === 'button' && n.textContent === '保存并应用' && typeof n.onclick === 'function').onclick();
-		assert.equal(small.firstChild.tag, enabled ? 'img' : 'svg');
-		assert.equal(big.firstChild.tag, enabled ? 'img' : 'svg');
-	}
-	stop();
-});
-
-test('brand renderer rejects unsafe URLs before creating an image', () => {
-	const rt = runtime(), icons = rt.load('icons');
-	for (const url of [
-		'https://example.test/logo.svg', 'javascript:alert(1)', 'data:image/svg+xml,hello',
-		'//example.test/logo.png', '/luci-static/resources/oui/../evil.svg',
-		'/luci-static/resources/oui/%2e%2e/evil.svg', '/luci-static/resources/oui/a.svg?x=1',
-		'/luci-static/resources/oui/a.svg#id', '/luci-static/resources/oui/a\\\\b.svg',
-		'/luci-static/resources/oui/evil\".svg', '/luci-static/resources/oui//a.svg',
-		'/luci-static/resources/oui/a.html'
-	]) {
-		const box = new Element('span');
-		icons.renderDeviceIcon(box, { name: 'printer', oui_icon: url }, true, 'test-icon');
-		assert.equal(box.firstChild.tag, 'svg', url);
-	}
-	const box = new Element('span');
-	icons.renderDeviceIcon(box, { name: 'printer', oui_icon: '/luci-static/resources/oui/brands/HP_Logo-2.PNG' }, true, 'test-icon');
-	assert.equal(box.firstChild.tag, 'img');
-});
-
-test('drawer saves every new manual icon key and router through the picker', async () => {
-	const rt = runtime(), root = new Element('div'), saved = [];
-	const drawer = rt.load('drawer').createDeviceDrawer(root, {
-		deviceSave: async (...args) => { saved.push(args); return { ok: true }; }
-	}, helpers(rt), {});
-	drawer.open(device());
-	const picker = byClass(root, 'mf-icon-picker');
-	assert.equal(picker.children.length, 16);
-	for (const [key, label] of Object.entries({ desktop: '台式机', appliance: '白电家电', camera: '摄像头', printer: '打印机', docker: '容器/虚机', router: '路由/AP' })) {
-		byClass(root, 'mf-dr-edit-btn').onclick();
-		const choice = picker.children.find(n => n.children.some(child => child.textContent === label));
-		choice.onclick();
-		assert.equal(choice.attributes['aria-pressed'], 'true');
-		await button(root, '保存').onclick();
-		assert.equal(saved.at(-1)[2], key);
-	}
-	drawer.close();
-});
 
 test('line charts reuse static nodes, skip identical data, batch hover and survive view switches', () => {
 	const rt = runtime(), container = new Element('div');
@@ -291,40 +170,6 @@ test('line charts reuse static nodes, skip identical data, batch hover and survi
 	chart.destroy();
 	assert.equal(rt.frames.size, 0);
 	chart.update(data, 900);
-});
-
-test('traffic charts preserve missing samples and the other direction at each timestamp', () => {
-	const rt = runtime(), container = new Element('div');
-	const chart = rt.load('charts').createTrafficChart(container);
-	const data = [
-		{ time: 1000, rx: 100, tx: 100 },
-		{ time: 1003, rx: null, tx: 500 },
-		{ time: 1006, rx: 300, tx: 200 }
-	];
-	const paths = direction => container.firstChild.children[3].children
-		.filter(n => n.attributes.stroke === `var(--mf-${direction})`)
-		.map(n => n.attributes.d);
-	chart.update(data, 300);
-	assert.equal(paths('down').length, 2, 'missing download data breaks its line');
-	assert.ok(paths('down').every(d => !d.includes('L')));
-	assert.equal((paths('up')[0].match(/L/g) || []).length, 2, 'valid upload sample is retained');
-
-	chart.update(data.map(p => ({ time: p.time, rx: p.tx, tx: p.rx })), 300);
-	assert.equal(paths('up').length, 2, 'missing upload data breaks its line');
-	assert.equal((paths('down')[0].match(/L/g) || []).length, 2);
-
-	chart.update(data.map((p, i) => i === 1 ? { ...p, tx: null } : p), 300);
-	assert.equal(paths('down').length, 2);
-	assert.equal(paths('up').length, 2, 'a missing sample breaks both lines');
-	chart.destroy();
-});
-
-test('device sparklines scale fractional rates and keep zero data finite', () => {
-	const charts = runtime().load('charts');
-	assert.equal(charts.createSparkline([0.1, 0.5, 0.2], 'red').firstChild.attributes.d,
-		'M2.0,12.1L30.0,2.5L58.0,9.7');
-	assert.equal(charts.createSparkline([0, 0], 'red').firstChild.attributes.d,
-		'M2.0,14.5L58.0,14.5');
 });
 
 test('device sparklines cache each direction independently and rows remain selectable after sorting', () => {
@@ -383,29 +228,14 @@ test('drawer realtime cache invalidates on data, device and tab changes', () => 
 	button(root, '实时趋势').onclick(); assert.notEqual(chart.firstChild, daily);
 	const realtime = chart.firstChild;
 	drawer.open(device('11:22:33:44:55:66')); assert.notEqual(chart.firstChild, realtime);
-	const upItem = device('22:33:44:55:66:77');
-	upItem.client.name = 'iPhone-15';
-	upItem.client.name_source = 'ptr';
-	drawer.open(upItem);
-	const srcRow = nodes(root).find(n => n.className === 'mf-dr-kv' &&
-		n.children.some(c => c.textContent === '名称来源'));
-	assert.ok(srcRow);
-	assert.equal(srcRow.style.display, '');
-	assert.equal(srcRow.children[1].textContent, '上游 DHCP / DNS (PTR)');
 	drawer.close();
 });
 
 test('dashboard mounts all LuCI modules, reuses CSS and stops pending refreshes after cleanup', async () => {
 	const rt = runtime(), dashboard = rt.load('dashboard');
-	const host = new Element('main'); host.isConnected = true;
-	rt.document.body.appendChild(host);
 	const root = new Element('div'); root.isConnected = true;
-	host.appendChild(root);
+	rt.document.body.appendChild(root);
 	const stop = dashboard.mount(root, { snapshot: async () => snapshot() });
-	const observer = rt.observers[0];
-	observer.callback();
-	assert.equal(observer.target, host);
-	assert.deepEqual(observer.options, { childList: true });
 	await settle();
 	assert.equal(byClass(root, 'mf-model')?.textContent, 'Test Router');
 	assert.equal(byClass(root, 'mf-notice')?.style.display, 'none');
@@ -423,29 +253,6 @@ test('dashboard mounts all LuCI modules, reuses CSS and stops pending refreshes 
 	resolveSnapshot(snapshot()); await settle();
 	assert.equal(byClass(root2, 'mf-model'), undefined);
 	assert.equal([...rt.timers.values()].some(t => t.delay === 3000), false);
-});
-
-test('dashboard renders a bounded top-client view and sorts all rows only after expansion', async () => {
-	const rt = runtime(), dashboard = rt.load('dashboard');
-	const data = snapshot(1000);
-	data.clients = Array.from({ length: 30 }, (_, i) => ({
-		mac: 'aa:bb:cc:dd:ee:' + String(i).padStart(2, '0'),
-		name: 'Client ' + i,
-		ip: '192.168.1.' + (i + 2),
-		state: 'REACHABLE'
-	}));
-	data.accounting.rates = {};
-	data.offline_clients = [];
-	const root = new Element('div'); root.isConnected = true;
-	rt.document.body.appendChild(root);
-	const stop = dashboard.mount(root, { snapshot: async () => data });
-	await settle();
-	assert.equal(nodes(root).filter(n => n.classList.contains('mf-dev-name')).length, 6);
-	const more = byClass(root, 'mf-more-btn');
-	assert.match(more.textContent, /共 30 台/);
-	more.onclick();
-	assert.equal(nodes(root).filter(n => n.classList.contains('mf-dev-name')).length, 30);
-	stop();
 });
 
 test('extracted static IP form preserves DHCP and device-gateway save payloads', async () => {

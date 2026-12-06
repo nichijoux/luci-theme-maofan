@@ -1,29 +1,113 @@
-/* Third-party Lua CBI services and dark mode protection */
-:is(body:is([data-page^="admin-services"],[data-page^="admin-vpn"],[data-page^="admin-nas"]) #maincontent .cbi-section) :is(font:is([color="green" i],[color="#008000" i]),:is(span,b,strong):is([style*="color:green" i],[style*="color: green" i],[style*="color:#008000" i],[style*="color: #008000" i])) { color: var(--mf-ok-fg) !important; }
-:is(body:is([data-page^="admin-services"],[data-page^="admin-vpn"],[data-page^="admin-nas"]) #maincontent .cbi-section) :is(font:is([color="red" i],[color="#ff0000" i],[color="#f00" i]),:is(span,b,strong):is([style*="color:red" i],[style*="color: red" i],[style*="color:#ff0000" i],[style*="color:#f00" i])) { color: var(--mf-danger-fg) !important; }
-:is(body:is([data-page^="admin-services"],[data-page^="admin-vpn"],[data-page^="admin-nas"]) #maincontent .cbi-section) :is(font[color="blue" i],:is(span,b,strong):is([style*="color:blue" i],[style*="color: blue" i])) { color: var(--mf-accent) !important; }
-:is(body:is([data-page^="admin-services"],[data-page^="admin-vpn"],[data-page^="admin-nas"]) #maincontent .cbi-section) :is(font[color="orange" i],:is(span,b,strong):is([style*="color:orange" i],[style*="color: orange" i])) { color: var(--mf-warn-fg) !important; }
 
-html[data-darkmode="true"] body:is([data-page^="admin-services"], [data-page^="admin-vpn"], [data-page^="admin-nas"]) #maincontent .cbi-section :is(div, p, pre, textarea, table, td, th):not(iframe):not(.zonebadge):is(
-	[style*="background:#fff" i], [style*="background: #fff" i],
-	[style*="background-color:#fff" i], [style*="background-color: #fff" i],
-	[style*="background-color:white" i], [style*="background-color: white" i],
-	[style*="background:#f9f9f9" i], [style*="background-color:#f9f9f9" i]
-) { background: var(--mf-card-subtle) !important; color: var(--mf-ink) !important; border-color: var(--mf-border) !important; }
+/* Phase 3.3: third-party Lua CBI services and dark mode protection */
+:is(body[data-page^="admin-services"], body[data-page^="admin-vpn"], body[data-page^="admin-nas"]) #maincontent .cbi-section :is(
+	font[color="green" i],
+	font[color="#008000" i],
+	:is(span, b, strong)[style*="color:green" i],
+	:is(span, b, strong)[style*="color: green" i],
+	:is(span, b, strong)[style*="color:#008000" i],
+	:is(span, b, strong)[style*="color: #008000" i]
+) {
+	color: var(--mf-ok-fg) !important;
+}
 
-:is(:is(body[data-page^="admin-services"] #maincontent .cbi-section) table:not(.table)) > :is(thead,tbody,tfoot) > tr > :is(td,th),:is(:is(body[data-page^="admin-services"] #maincontent .cbi-section) table:not(.table)) > tr > :is(td,th) { padding: 9px 11px; border-bottom: 1px solid var(--mf-border); }
+:is(body[data-page^="admin-services"], body[data-page^="admin-vpn"], body[data-page^="admin-nas"]) #maincontent .cbi-section :is(
+	font[color="red" i],
+	font[color="#ff0000" i],
+	font[color="#f00" i],
+	:is(span, b, strong)[style*="color:red" i],
+	:is(span, b, strong)[style*="color: red" i],
+	:is(span, b, strong)[style*="color:#ff0000" i],
+	:is(span, b, strong)[style*="color:#f00" i]
+) {
+	color: var(--mf-danger-fg) !important;
+}
 
-:is(:is(body[data-page^="admin-services"] #maincontent .cbi-section) table:not(.table)) > :is(thead,tbody,tfoot) > tr > th,:is(:is(body[data-page^="admin-services"] #maincontent .cbi-section) table:not(.table)) > tr > th { background: var(--mf-card-subtle); color: var(--mf-muted); font-size: 12px; font-weight: 600; }
+:is(body[data-page^="admin-services"], body[data-page^="admin-vpn"], body[data-page^="admin-nas"]) #maincontent .cbi-section :is(
+	font[color="blue" i],
+	:is(span, b, strong)[style*="color:blue" i],
+	:is(span, b, strong)[style*="color: blue" i]
+) {
+	color: var(--mf-accent) !important;
+}
 
-:is(:is(body[data-page^="admin-services"] #maincontent .cbi-section) table:not(.table)) > :is(thead,tbody,tfoot):last-child > tr:last-child > :is(td,th),:is(:is(body[data-page^="admin-services"] #maincontent .cbi-section) table:not(.table)) > tr:last-child > :is(td,th) { border-bottom: 0; }
+:is(body[data-page^="admin-services"], body[data-page^="admin-vpn"], body[data-page^="admin-nas"]) #maincontent .cbi-section :is(
+	font[color="orange" i],
+	:is(span, b, strong)[style*="color:orange" i],
+	:is(span, b, strong)[style*="color: orange" i]
+) {
+	color: var(--mf-warn-fg) !important;
+}
+
+html[data-darkmode="true"] :is(body[data-page^="admin-services"], body[data-page^="admin-vpn"], body[data-page^="admin-nas"]) #maincontent .cbi-section :is(div, p, pre, textarea, table, td, th):not(iframe):not(.zonebadge):is(
+	[style*="background:#fff" i],
+	[style*="background: #fff" i],
+	[style*="background-color:#fff" i],
+	[style*="background-color: #fff" i],
+	[style*="background-color:white" i],
+	[style*="background-color: white" i],
+	[style*="background:#f9f9f9" i],
+	[style*="background-color:#f9f9f9" i]
+) {
+	background: var(--mf-card-subtle) !important;
+	color: var(--mf-ink) !important;
+	border-color: var(--mf-border) !important;
+}
+
+body[data-page^="admin-services"] #maincontent .cbi-section table:not(.table) > :is(thead, tbody, tfoot) > tr > :is(td, th),
+body[data-page^="admin-services"] #maincontent .cbi-section table:not(.table) > tr > :is(td, th) {
+	padding: 9px 11px;
+	border-bottom: 1px solid var(--mf-border);
+}
+
+body[data-page^="admin-services"] #maincontent .cbi-section table:not(.table) > :is(thead, tbody, tfoot) > tr > th,
+body[data-page^="admin-services"] #maincontent .cbi-section table:not(.table) > tr > th {
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+body[data-page^="admin-services"] #maincontent .cbi-section table:not(.table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :is(td, th),
+body[data-page^="admin-services"] #maincontent .cbi-section table:not(.table) > tr:last-child > :is(td, th) {
+	border-bottom: 0;
+}
+
+body[data-page^="admin-services"] #maincontent .cbi-section .table.cbi-section-table .td.cbi-section-actions :is(button, .btn, .cbi-button) {
+	min-height: 29px;
+	padding: 4px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+}
+
+body[data-page^="admin-services"] #maincontent .cbi-section :is(textarea, pre) {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 12px 14px;
+	border-radius: 12px;
+	line-height: 1.65;
+	font-size: 12px;
+	background: var(--mf-card-subtle);
+	border: 1px solid var(--mf-border);
+}
+
+body[data-page^="admin-services"] #maincontent .cbi-section iframe {
+	border: 1px solid var(--mf-border);
+	border-radius: 14px;
+	background: var(--mf-card);
+	box-shadow: var(--mf-shadow);
+}
 
 @media (max-width: 800px) {
+	body[data-page^="admin-services"] #maincontent .cbi-section table:not(.table) {
+		display: block;
+		max-width: 100%;
+		box-sizing: border-box;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
 
-:is(body[data-page^="admin-services"] #maincontent .cbi-section) table:not(.table) { display: block; max-width: 100%; box-sizing: border-box; overflow-x: auto; -webkit-overflow-scrolling: touch;
-	} }
-
-:is(body[data-page^="admin-services"] #maincontent .cbi-section) .table.cbi-section-table .td.cbi-section-actions :is(button,.btn,.cbi-button) { min-height: 29px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
-
-:is(body[data-page^="admin-services"] #maincontent .cbi-section) :is(textarea,pre) { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; line-height: 1.65; font-size: 12px; background: var(--mf-card-subtle); border: 1px solid var(--mf-border); }
-
-:is(body[data-page^="admin-services"] #maincontent .cbi-section) iframe { border: 1px solid var(--mf-border); border-radius: 14px; background: var(--mf-card); box-shadow: var(--mf-shadow); }
+	body[data-page^="admin-services"] #maincontent .cbi-section :is(td, .td)[data-title]::before {
+		font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+	}
+}

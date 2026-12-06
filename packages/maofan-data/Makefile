@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=maofan-data
 PKG_VERSION:=1.4.1
-PKG_RELEASE:=6
+PKG_RELEASE:=3
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -29,7 +29,7 @@ define Package/maofan-data/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
 if command -v ubus >/dev/null 2>&1; then
-	if ! ubus -v list maofan 2>/dev/null | grep -q '"upstream_dns"'; then
+	if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"'; then
 		/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 	fi
 else

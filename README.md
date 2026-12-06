@@ -17,8 +17,6 @@
   - 针对 21.02 固件补充了 `df` 磁盘容量回退、21.02 版 TurboACC 参数识别、传统 `ifname` 网口识别、`/proc/net/arp` 邻居回退以及纯 Lua `nixio` UDP STUN 探测回退。
 - **仪表盘应用（`luci-app-maofan`）**
   - 原生兼容 OpenWrt / ImmortalWrt 21.02 的 LuCI Client-Side JS View（`menu.d`、`acl.d`、`view/maofan/overview.js`），软件管理快捷跳转优先适配 `admin/system/opkg`。
-  - 终端图标选择器提供 16 项（含自动），新增台式机、白电家电、摄像头、打印机与容器/虚拟机，并支持手动选择路由/AP。
-  - 可选使用固件自带的 `/www/luci-static/resources/oui/` 品牌 SVG/PNG，兼容 `/etc/config/oui` 的 UCI 映射与 JSON/文本索引；手动图标优先，未命中或加载失败时自动回退到内置品类图标。资源检测与映射缓存 5 分钟。
 - 登录页和管理界面的外观开关支持浅色、深色和跟随系统。管理界面页脚可查看已安装的主题版本和随安装包提供的更新日志。
 
 ---
@@ -77,16 +75,16 @@ python3 scripts/build-ipk.py
 开发时，在主题包的 `src/cascade/` 和仪表盘包的 `src/dashboard/` 中按职责维护样式。打包时按文件名前缀合并样式，以保持 CSS 覆盖顺序。主题的下拉选择、文件上传、旧图标和状态页脚本位于 `src/theme/`。`python3 tests/check_source_size.py` 检查源码大小，新文件上限为 1,200 行，已有超限文件以当前行数为上限。
 
 执行后会在 `dist/` 目录生成 3 个架构无关（`all`）安装包：
-- `dist/maofan-data_1.4.1-r6_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
-- `dist/luci-app-maofan_1.4.1-r6_all.ipk`（家庭网络仪表盘页面）
-- `dist/luci-theme-maofan_1.4.1-r6_all.ipk`（MaoFan 主题外壳与登录页）
+- `dist/maofan-data_1.4.1-r3_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
+- `dist/luci-app-maofan_1.4.1-r3_all.ipk`（家庭网络仪表盘页面）
+- `dist/luci-theme-maofan_1.4.1-r3_all.ipk`（MaoFan 主题外壳与登录页）
 
 #### 2. 上传到路由器 `/tmp/`
 
 将这三个 `.ipk` 与 `install.sh` 上传到路由器的 `/tmp/` 目录。下例中的 `-O` 适用于未提供 SFTP 服务的 SSH 设备。把地址换成路由器的实际管理地址。
 
 ```sh
-scp -O dist/maofan-data_1.4.1-r6_all.ipk dist/luci-app-maofan_1.4.1-r6_all.ipk dist/luci-theme-maofan_1.4.1-r6_all.ipk install.sh root@192.168.1.1:/tmp/
+scp -O dist/maofan-data_1.4.1-r3_all.ipk dist/luci-app-maofan_1.4.1-r3_all.ipk dist/luci-theme-maofan_1.4.1-r3_all.ipk install.sh root@192.168.1.1:/tmp/
 ```
 
 #### 3. 在路由器 SSH 中安装并启用
@@ -100,7 +98,7 @@ sh /tmp/install.sh --local-dir /tmp --no-enable
 也可以通过 `opkg` 安装完整套件：
 
 ```sh
-opkg install /tmp/maofan-data_1.4.1-r6_all.ipk /tmp/luci-app-maofan_1.4.1-r6_all.ipk /tmp/luci-theme-maofan_1.4.1-r6_all.ipk
+opkg install /tmp/maofan-data_1.4.1-r3_all.ipk /tmp/luci-app-maofan_1.4.1-r3_all.ipk /tmp/luci-theme-maofan_1.4.1-r3_all.ipk
 ```
 
 **仅安装纯主题（不需要仪表盘和后台采集器）：**
@@ -124,7 +122,7 @@ uci commit luci
 sh /tmp/install.sh --uninstall
 ```
 
-已安装同一 21.02 版时，按同样步骤安装 `1.4.1-r6` 即可直接升级。
+已安装同一 21.02 版时，按同样步骤安装 `1.4.1-r3` 即可直接升级。
 
 ---
 
@@ -168,15 +166,12 @@ make package/maofan/luci-app-maofan/compile V=s
 ### 本地测试与校验
 
 ```sh
-python3 scripts/check-js.py
 python3 tests/validate_lua.py
-python3 tests/check_source_size.py
-node --test tests/*.test.mjs
 python3 scripts/build-ipk.py
 python3 tests/check_packages.py
+python3 scripts/check-js.py
+node --test tests/core.test.mjs
 ```
-
-后端单元测试会执行真实 Lua 5.1。请将 `lua5.1` / LuaJIT 加入 PATH，或通过 `LUA51` 指定解释器；也可安装包含 `lupa.lua51` 的 Python 包（`python3 -m pip install lupa`）。
 
 ---
 
@@ -196,7 +191,6 @@ config main 'main'
 	option history_minutes '15'                                 # 实时曲线缓存时长（分钟）
 	option wallpaper_mode 'bing'                                # 登录页壁纸：bing / local / gradient / custom
 	option wallpaper_url ''                                     # wallpaper_mode='custom' 时的图片 API 地址
-	option oui_icons '1'                                        # 自动模式优先显示系统 OUI 品牌图标（无资源时自动回退）
 	option update_check '1'                                     # 浏览器端 24h 更新检查（设为 0 关闭）
 	option update_url 'https://mao.fan/openwrt/theme/latest.json'
 ```

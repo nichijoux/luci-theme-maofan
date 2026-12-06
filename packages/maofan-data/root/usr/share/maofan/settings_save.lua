@@ -3,7 +3,6 @@ local _dir = (arg and arg[0] and arg[0]:match("^(.*)[/\\]")) or "/usr/share/maof
 package.path = _dir .. "/?.lua;/usr/share/maofan/?.lua;" .. package.path
 
 local common = require "common"
-local upstream_names = require "upstream_names"
 
 local function reply(obj)
 	io.write(common.json_encode(obj), "\n")
@@ -63,18 +62,7 @@ if not valid_wp[wp_mode] then
 	wp_mode = "bing"
 end
 
--- Validate boolean preferences (enabled by default for older configurations).
-local oui_val = (req.oui_icons == false or req.oui_icons == 0 or req.oui_icons == "0") and "0" or "1"
-local upstream_names_val = (req.upstream_names == false or req.upstream_names == 0 or req.upstream_names == "0") and "0" or "1"
-local raw_up_dns = common.trim(tostring(req.upstream_dns ~= nil and req.upstream_dns or ""))
-local up_dns_val = ""
-if #raw_up_dns > 0 then
-	local parsed_ip, parsed_port = upstream_names.parse_server_addr(raw_up_dns)
-	if not parsed_ip then
-		reply(common.obj({ ok = false, error = "上游解析服务器地址格式不正确（示例：192.168.1.1 或 192.168.1.1:53）" }))
-	end
-	up_dns_val = parsed_port == 53 and parsed_ip or (parsed_ip .. ":" .. tostring(parsed_port))
-end
+-- Validate update_check
 local upd_val = (req.update_check == false or req.update_check == 0 or req.update_check == "0") and "0" or "1"
 
 local cfg = common.uci_cursor()
@@ -84,8 +72,6 @@ end
 
 local prev_wan = common.trim(tostring(cfg:get("maofan", "main", "wan") or "auto"))
 local prev_wp = common.trim(tostring(cfg:get("maofan", "main", "wallpaper_mode") or "bing")):lower()
-local prev_up_names = ((cfg:get("maofan", "main", "upstream_names")) or "1") ~= "0" and "1" or "0"
-local prev_up_dns = common.trim(tostring(cfg:get("maofan", "main", "upstream_dns") or ""))
 
 if not cfg:get("maofan", "main") then
 	cfg:set("maofan", "main", "main")
@@ -96,20 +82,13 @@ cfg:set("maofan", "main", "nav_layout", nav_layout)
 cfg:set("maofan", "main", "temp_layout", temp_layout)
 cfg:set("maofan", "main", "brand_title", raw_brand)
 cfg:set("maofan", "main", "wallpaper_mode", wp_mode)
-cfg:set("maofan", "main", "oui_icons", oui_val)
-cfg:set("maofan", "main", "upstream_names", upstream_names_val)
-cfg:set("maofan", "main", "upstream_dns", up_dns_val)
 cfg:set("maofan", "main", "update_check", upd_val)
 
 if not cfg:commit("maofan") then
 	reply(common.obj({ ok = false, error = "保存配置失败，请检查只读文件系统或权限" }))
 end
 
-local upstream_changed = (prev_up_names ~= upstream_names_val or prev_up_dns ~= up_dns_val)
-if upstream_changed then
-	common.fs_unlink(upstream_names.CACHE_PATH)
-end
-local need_restart = (prev_wan ~= wan_val or prev_wp ~= wp_mode or upstream_changed)
+local need_restart = (prev_wan ~= wan_val or prev_wp ~= wp_mode)
 if prev_wan ~= wan_val then
 	common.fs_unlink("/tmp/maofan-nat.json")
 end
@@ -126,9 +105,6 @@ reply(common.obj({
 		temp_layout = temp_layout,
 		brand_title = raw_brand,
 		wallpaper_mode = wp_mode,
-		oui_icons = (oui_val == "1"),
-		upstream_names = (upstream_names_val == "1"),
-		upstream_dns = up_dns_val,
 		update_check = (upd_val == "1")
 	})
 }))

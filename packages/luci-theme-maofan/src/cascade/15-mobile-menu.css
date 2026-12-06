@@ -1,8 +1,11 @@
-/* Mobile Menu Drawer */
-#mf-mobile-menu { display: none; }
+/* The same menu list is moved into the dialog while the drawer is open. */
+#mf-mobile-menu {
+	display: none;
+}
 
 @media (max-width: 800px) {
-	header #mf-menu-toggle, #mf-mobile-menu-close {
+	header #mf-menu-toggle,
+	#mf-mobile-menu-close {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -18,58 +21,94 @@
 		font-weight: 600;
 		white-space: nowrap;
 	}
-	header #mf-menu-toggle { order: 0; position: static; }
+
+	header #mf-menu-toggle {
+		order: 0;
+		position: static;
+	}
+
 	header > #topmenu.nav {
 		display: none !important;
-		/* Inline fallback on browsers without modal dialogs */
 	}
-		.mf-mobile-open:is(header > #topmenu.nav) {
-			display: block !important;
-			order: 5;
-			flex: 0 0 100%;
-			margin-top: 10px;
-			padding-top: 8px;
-			border-top: 1px solid var(--mf-border);
-			max-height: 65vh;
-			overflow-y: auto;
-		}
-	html.mf-mobile-menu-open { overflow: hidden; }
-		#mf-mobile-menu[open] {
-			position: fixed;
-			inset: 0 auto 0 0;
-			display: flex;
-			flex-direction: column;
-			width: min(320px, calc(100% - 48px));
-			max-width: none;
-			height: 100%;
-			height: 100dvh;
-			max-height: none;
-			box-sizing: border-box;
-			margin: 0;
-			padding: 0;
-			border: 0;
-			border-right: 1px solid var(--mf-border);
-			background: var(--mf-card);
-			color: var(--mf-ink);
-			overflow: hidden;
-		}
-		#mf-mobile-menu::backdrop { background: var(--mf-menu-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-		#mf-mobile-menu #topmenu.nav { box-sizing: border-box; min-height: 0; padding: 8px 12px max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); overflow-y: auto; overscroll-behavior: contain; }
-		#mf-mobile-menu #topmenu a { min-height: 44px; overflow-wrap: anywhere; }
+
+	/* Retain the inline menu on browsers without modal dialogs. */
+	header > #topmenu.nav.mf-mobile-open {
+		display: block !important;
+		order: 5;
+		flex: 0 0 100%;
+		margin-top: 10px;
+		padding-top: 8px;
+		border-top: 1px solid var(--mf-border);
+		max-height: 65vh;
+		overflow-y: auto;
+	}
+
+	html.mf-mobile-menu-open {
+		overflow: hidden;
+	}
+
+	#mf-mobile-menu[open] {
+		position: fixed;
+		inset: 0 auto 0 0;
+		display: flex;
+		flex-direction: column;
+		width: min(320px, calc(100% - 48px));
+		max-width: none;
+		height: 100%;
+		height: 100dvh;
+		max-height: none;
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-right: 1px solid var(--mf-border);
+		background: var(--mf-card);
+		color: var(--mf-ink);
+		overflow: hidden;
+	}
+
+	#mf-mobile-menu::backdrop {
+		background: var(--mf-menu-backdrop);
+		backdrop-filter: blur(4px);
+		-webkit-backdrop-filter: blur(4px);
+	}
+
 	.mf-mobile-menu-head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		padding: max(10px, env(safe-area-inset-top)) 14px 10px max(14px, env(safe-area-inset-left));
+		padding: max(10px, env(safe-area-inset-top)) 14px 10px;
+		padding-left: max(14px, env(safe-area-inset-left));
 		border-bottom: 1px solid var(--mf-border);
 		font-size: 16px;
+	}
+
+	#mf-mobile-menu #topmenu.nav {
+		box-sizing: border-box;
+		min-height: 0;
+		padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+		padding-left: max(12px, env(safe-area-inset-left));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	#mf-mobile-menu #topmenu a {
+		min-height: 44px;
+		overflow-wrap: anywhere;
 	}
 }
 
 @media (max-width: 800px) and (prefers-reduced-motion: no-preference) {
-	#mf-mobile-menu[open] { animation: mf-mobile-menu-slide 0.22s var(--mf-ease); }
-	header > #topmenu.nav.mf-mobile-open { animation: mf-menu-reveal 0.2s var(--mf-ease); }
+	#mf-mobile-menu[open] {
+		animation: mf-mobile-menu-slide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	header > #topmenu.nav.mf-mobile-open {
+		animation: mf-menu-reveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
 }
 
-@keyframes mf-mobile-menu-slide { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes mf-mobile-menu-slide {
+	from { transform: translateX(-100%); }
+	to { transform: translateX(0); }
+}

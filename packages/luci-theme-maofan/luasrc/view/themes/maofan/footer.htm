@@ -3,10 +3,14 @@
  Licensed under Apache-2.0.
 -%>
 <%
-	local disp, ver, fs = require "luci.dispatcher", require "luci.version", require "nixio.fs"
+	local disp = require "luci.dispatcher"
+	local ver  = require "luci.version"
+	local fs = require "nixio.fs"
 	local media = luci.config.main.mediaurlbase or "/luci-static/maofan"
 	local theme_version = (fs.readfile("/usr/share/maofan/theme-version") or ""):match("^%s*([%w%.%-]+)%s*$")
-	if (duser ~= nil) and (not disp.context.authsession) then
+	local is_sysauth = (duser ~= nil) and (not disp.context.authsession)
+
+	if is_sysauth then
 -%>
 		</div>
 	</body>
@@ -14,92 +18,6 @@
 <%
 		return
 	end
-	local releases = {
-		{ "1.4.1-r6", {
-			"修复流量曲线跨过缺失采样点连线、丢失另一方向有效采样和低于 1 B/s 时设备迷你图缩放变化的问题。",
-			"主题样式展开为普通 CSS 规则，移除对浏览器原生 CSS 嵌套的依赖。",
-			"撤销新增的板级信息、主机提示、DHCP 租约、网络功能状态和本机网卡地址快照缓存，恢复每次轮询读取。"
-		}},
-		{ "1.4.1-r5", {
-			"仪表盘默认仅选取活跃度最高的 6 个终端展示，展开时才进行完整排序；趋势图增量合并避免每次轮询全量重建时间索引。",
-			"优化曲线数据扫描与签名计算，减少周期刷新中的临时数组和排序开销。"
-		}},
-		{ "1.4.1-r4", {
-			"降低仪表盘轮询的重复工作：短时缓存主机提示、DHCP 租约和网络功能状态，并复用板级信息与本机网卡地址。",
-			"仪表盘挂载后将 DOM 观察范围收缩到所属容器，减少全页面刷新时无关的 MutationObserver 回调。"
-		}},
-		{ "1.4.1-r3", { "为侧边栏与顶部导航增加方向键、Home/End、Escape 和 Space 键盘操作，并补充键盘焦点提示。" }},
-		{ "1.4.1-r2", {
-			"修复使用引导在非对应页面时缺少高亮目标的问题，改为定位可见的导航或当前操作项。",
-			"菜单文字禁用鼠标选择，避免浏览导航时误选中标签。"
-		}},
-		{ "1.4.1-r1", {
-			"新增页面使用引导，覆盖菜单导航、仪表盘、接口与 Wi-Fi、防火墙规则、配置应用和常用系统管理入口。",
-			"优化顶部与移动导航的菜单排序一致性，并改进防火墙、路由表、进程页和移动端表格交互。"
-		}},
-		{ "1.4.0-r1", {
-			"架构与前端性能大幅升级：主 `theme.js` 将计划任务、防火墙状态、路由/进程与软件包上传拆分为按页面懒加载模块，普通页面下载体积降低约 48%；将每页 10+ 个独立 `MutationObserver` 收敛为容器级统一调度器，并补齐实时图表实例销毁与可见性守卫。",
-			"仪表盘模块拆分与刷新优化：`dashboard.js`、`drawer.js` 拆分为 7 个职责清晰的小模块，为设备迷你图、端口、无线和主流量图增加签名缓存、静态图层复用与 rAF 二分悬停查找。",
-			"全面清理无用样式与登录模板去重：删除仪表盘 24 个及主题 5 组历史死样式与废弃 `logo.svg`，清理 `bootstrap.css` 与 `cascade` 冗余规则，抽取共享登录控制器 `login.js`。",
-			"路由器后端与稳定性加固：`nf_conntrack` 全量改流式解析，连接监控改用有界 Top-K 最小堆，新增 `clients.lua` 统一分层缓存大幅减少每 3 秒重复子进程派生并裁剪冗余快照字段；修复实时图表 `kB/s` 单位识别、文件上传重复 drop、计划任务搜索边界与保存基线、窄屏实时图表样式覆盖顺序、`install.sh` 选包排序及 STUN/进程组超时边界问题。"
-		}},
-		{ "1.3.4-r11", { "将防火墙通信规则/端口转发/NAT 的「匹配规则」、无线已连接站点速率、接口/无线状态详情及概况网络卡片的流式横排能力同步启用至 PC 端，宽屏下自动单行流式展示并在超长时自然折行，消除宽列右侧大片留白并补齐 `#cbi-network-interface` 的 `_ifacestat` 支持。" }},
-		{ "1.3.4-r10", {
-			"修复所有带行名称列的表格（防火墙通信规则、端口转发、NAT、静态路由、挂载点等 `.named` 表）PC 端表头首列与「名称」列之间圆角权重覆盖导致出现断层缺口的问题，并修正描述行左侧残留灰块及行名垂直居中对齐。",
-			"同步消除防火墙状态、路由表与系统进程 16px 卡片内嵌表头的左右内凹圆角，使表头与卡片边缘齐平衔接。"
-		}},
-		{ "1.3.4-r9", {
-			"修复 PC 端接口/设备/无线/主机名/VPN 等表格右侧操作列按钮因 `width: 1%` 与 `flex-wrap: wrap` 冲突导致竖向堆叠的问题，统一保持水平单行排布。",
-			"优化设备配置操作按钮文案，将「配置... / 配置…」规范化为「配置」。"
-		}},
-		{ "1.3.4-r8", { "为「系统 → 计划任务」全新打造双模式工作台：支持「可视化管理」（任务列表启停开关、中文执行周期翻译、引导式任务构建器、最近 3 次执行时间预览与 OpenWrt 常用命令模板）与「源码直编」（实时语法校验、5 段语法速查与快捷片段插入）无缝双向同步。" }},
-		{ "1.3.4-r7", {
-			"为「状态 → 路由表」与「状态 → 系统进程」统一接入 MaoFan 16px 可折叠卡片与分段式搜索过滤栏。",
-			"路由表支持按分组（ARP / IPv4 路由 / IPv6 邻居 / IPv6 路由）、接口与多关键词实时筛选及一键展开/收起；系统进程支持按用户、命令搜索、隐藏内核线程及按 PID / CPU / 内存实时排序。"
-		}},
-		{ "1.3.4-r6", { "重构「状态 → 防火墙」控制栏与折叠表/链视觉样式：采用 MaoFan 统一 16px 卡片体系、分段式过滤控件、带搜索图标的输入框与高优先级表头留白，彻底修复表头被全局 h3 样式压扁的问题。" }},
-		{ "1.3.4-r5", {
-			"为「状态 → 防火墙」新增表级（Filter / NAT / Mangle / Raw）与链级（INPUT / FORWARD 等）点击展开/收起及「全部收起/全部展开」控制。",
-			"新增防火墙规则多关键词实时搜索与表名、目标动作（ACCEPT / DROP / REJECT / NAT/跳转）及「仅看有流量」组合过滤，命中时自动展开对应分组并在清除后还原折叠状态。"
-		}},
-		{ "1.3.4-r4", { "全面推广移动端流式卡片与横向键值排版：所有卡片表格与网络/无线状态卡片的换行内容自动流式排列，无线客户端收发速率改用双列对称卡片（↓/↑），短值整行字段与双列概况表改为左右对齐，修复无线设备徽章行、DHCP 租约类选择器及网口网格右侧留白。" }},
-		{ "1.3.4-r3", { "优化移动端防火墙「匹配规则」卡片排版，将强制换行拆分为自适应横向流式排列，消除右侧大块留白并去除尾部空行。" }},
-		{ "1.3.4-r2", { "修复移动端带行标题的卡片表格（如防火墙流量规则、端口转发、NAT）名称列与匹配规则重叠，以及卡片网格列宽优先级被覆盖的问题。" }},
-		{ "1.3.4-r1", {
-			"隐藏所有弹窗、抽屉与更新日志的可见滚动条，同时保留平滑滚动体验。",
-			"修复暗色模式主按钮悬停色、未定义焦点变量、提示框/Tooltip 渐变穿透与复选框对比度问题。",
-			"统一表单和按钮禁用态、优化顶栏中屏换行与页脚按钮样式，并补充减弱动态偏好支持与清理冗余样式。"
-		}},
-		{ "1.3.3-r2", { "重制软件包上传弹窗，移除原生文件选择框，支持多文件拖拽、分批追加、单项移除及可视化上传进度条。" }},
-		{ "1.3.3-r1", {
-			"优化移动端表格卡片与标签栏布局，消除孤立半行、空白格及启动项和无线关联列表的冗余留白。",
-			"修复防火墙状态页及通用按钮组在窄屏下的溢出与重叠问题。",
-			"整合软件包页「上传软件包」按钮，直接支持单选或多选本地 IPK 安装。"
-		}},
-		{ "1.3.2-r1", {
-			"页脚更新日志改为可滚动弹窗。",
-			"点击 LuCI 和仪表盘弹窗外的遮罩可关闭界面，拖选弹窗内容时保留窗口。",
-			"批量安装期间可关闭进度窗口，任务完成后可从通知查看安装日志。"
-		}},
-		{ "1.3.1-r2", {
-			"软件包页支持多选本地 IPK、批量上传并一起安装。",
-			"移动端采用左侧抽屉菜单，并改善无线、接口、网络诊断、软件包和仪表盘布局。"
-		}},
-		{ "1.3.1-r1", {
-			"按职责拆分主题和仪表盘源码，独立维护端口采集、路由器状态、设置和版本提示。",
-			"保存其他设置时保留自定义壁纸，保存失败时显示错误。",
-			"后端拒绝无法解析的设置请求，避免原设置被默认值覆盖。"
-		}},
-		{ "1.3.0-r2", {
-			"登录页和管理界面都可选择浅色、深色或跟随系统。跟随系统时实时切换。",
-			"页脚显示已安装版本，支持离线查看更新日志。",
-			"主页可直接修改流量加速、TCP 拥塞控制和 FullCone NAT。"
-		}},
-		{ "1.3.0-r1", {
-			"改进 Lua LuCI 的侧栏菜单、页面样式和实时图表。",
-			"更新主题与仪表盘的本地安装包和升级脚本。"
-		}}
-	}
 -%>
 		<% if not blank_page then %>
 		</div>
@@ -108,22 +26,135 @@
 				Powered by
 				<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer" title="<%=pcdata(ver.luciname or "LuCI")%> (<%=pcdata(ver.luciversion or "")%>)">LuCI</a>
 				/
-				<a href="<%=pcdata(ver.disturl or "#")%>" target="_blank" rel="noreferrer"><%=pcdata(ver.distname or "ImmortalWrt")%> <%=pcdata(ver.distversion or "")%><% if ver.distrevision and ver.distrevision ~= "" then %> (<%=pcdata(ver.distrevision)%>)<% end %></a>
+				<a href="<%=pcdata(ver.disturl or "#")%>" target="_blank" rel="noreferrer">
+					<%=pcdata(ver.distname or "ImmortalWrt")%> <%=pcdata(ver.distversion or "")%><% if ver.distrevision and ver.distrevision ~= "" then %> (<%=pcdata(ver.distrevision)%>)<% end %></a>
 			</span>
-			<button type="button" id="mf-changelog-trigger" class="mf-changelog-trigger" aria-haspopup="dialog" aria-controls="mf-changelog">猫点饭<% if theme_version then %> <%=pcdata(theme_version)%><% end %> · 更新日志</button>
+			<button type="button" id="mf-changelog-trigger" class="mf-changelog-trigger" aria-haspopup="dialog" aria-controls="mf-changelog">
+				猫点饭<% if theme_version then %> <%=pcdata(theme_version)%><% end %> · 更新日志
+			</button>
 			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
 		</footer>
 		<dialog id="mf-changelog" class="mf-changelog" aria-labelledby="mf-changelog-title">
 			<div class="mf-changelog-head">
 				<h2 id="mf-changelog-title">更新日志</h2>
-				<form method="dialog"><button type="submit" class="btn" autofocus>关闭</button></form>
+				<form method="dialog">
+					<button type="submit" class="btn" autofocus>关闭</button>
+				</form>
 			</div>
 			<div class="mf-changelog-content" tabindex="0">
-				<% for _, rel in ipairs(releases) do %><h3><%=rel[1]%></h3><ul><% for _, item in ipairs(rel[2]) do %><li><%=item%></li><% end %></ul>
-				<% end %><a href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
+				<h3>1.4.1-r3</h3>
+				<ul>
+					<li>为侧边栏与顶部导航增加方向键、Home/End、Escape 和 Space 键盘操作，并补充键盘焦点提示。</li>
+				</ul>
+				<h3>1.4.1-r2</h3>
+				<ul>
+					<li>修复使用引导在非对应页面时缺少高亮目标的问题，改为定位可见的导航或当前操作项。</li>
+					<li>菜单文字禁用鼠标选择，避免浏览导航时误选中标签。</li>
+				</ul>
+				<h3>1.4.1-r1</h3>
+				<ul>
+					<li>新增页面使用引导，覆盖菜单导航、仪表盘、接口与 Wi-Fi、防火墙规则、配置应用和常用系统管理入口。</li>
+					<li>优化顶部与移动导航的菜单排序一致性，并改进防火墙、路由表、进程页和移动端表格交互。</li>
+				</ul>
+				<h3>1.4.0-r1</h3>
+				<ul>
+					<li>架构与前端性能大幅升级：主 `theme.js` 将计划任务、防火墙状态、路由/进程与软件包上传拆分为按页面懒加载模块，普通页面下载体积降低约 48%；将每页 10+ 个独立 `MutationObserver` 收敛为容器级统一调度器，并补齐实时图表实例销毁与可见性守卫。</li>
+					<li>仪表盘模块拆分与刷新优化：`dashboard.js`、`drawer.js` 拆分为 7 个职责清晰的小模块，为设备迷你图、端口、无线和主流量图增加签名缓存、静态图层复用与 rAF 二分悬停查找。</li>
+					<li>全面清理无用样式与登录模板去重：删除仪表盘 24 个及主题 5 组历史死样式与废弃 `logo.svg`，清理 `bootstrap.css` 与 `cascade` 冗余规则，抽取共享登录控制器 `login.js`。</li>
+					<li>路由器后端与稳定性加固：`nf_conntrack` 全量改流式解析，连接监控改用有界 Top-K 最小堆，新增 `clients.lua` 统一分层缓存大幅减少每 3 秒重复子进程派生并裁剪冗余快照字段；修复实时图表 `kB/s` 单位识别、文件上传重复 drop、计划任务搜索边界与保存基线、窄屏实时图表样式覆盖顺序、`install.sh` 选包排序及 STUN/进程组超时边界问题。</li>
+				</ul>
+				<h3>1.3.4-r11</h3>
+				<ul>
+					<li>将防火墙通信规则/端口转发/NAT 的「匹配规则」、无线已连接站点速率、接口/无线状态详情及概况网络卡片的流式横排能力同步启用至 PC 端，宽屏下自动单行流式展示并在超长时自然折行，消除宽列右侧大片留白并补齐 `#cbi-network-interface` 的 `_ifacestat` 支持。</li>
+				</ul>
+				<h3>1.3.4-r10</h3>
+				<ul>
+					<li>修复所有带行名称列的表格（防火墙通信规则、端口转发、NAT、静态路由、挂载点等 `.named` 表）PC 端表头首列与「名称」列之间圆角权重覆盖导致出现断层缺口的问题，并修正描述行左侧残留灰块及行名垂直居中对齐。</li>
+					<li>同步消除防火墙状态、路由表与系统进程 16px 卡片内嵌表头的左右内凹圆角，使表头与卡片边缘齐平衔接。</li>
+				</ul>
+				<h3>1.3.4-r9</h3>
+				<ul>
+					<li>修复 PC 端接口/设备/无线/主机名/VPN 等表格右侧操作列按钮因 `width: 1%` 与 `flex-wrap: wrap` 冲突导致竖向堆叠的问题，统一保持水平单行排布。</li>
+					<li>优化设备配置操作按钮文案，将「配置... / 配置…」规范化为「配置」。</li>
+				</ul>
+				<h3>1.3.4-r8</h3>
+				<ul>
+					<li>为「系统 → 计划任务」全新打造双模式工作台：支持「可视化管理」（任务列表启停开关、中文执行周期翻译、引导式任务构建器、最近 3 次执行时间预览与 OpenWrt 常用命令模板）与「源码直编」（实时语法校验、5 段语法速查与快捷片段插入）无缝双向同步。</li>
+				</ul>
+				<h3>1.3.4-r7</h3>
+				<ul>
+					<li>为「状态 → 路由表」与「状态 → 系统进程」统一接入 MaoFan 16px 可折叠卡片与分段式搜索过滤栏。</li>
+					<li>路由表支持按分组（ARP / IPv4 路由 / IPv6 邻居 / IPv6 路由）、接口与多关键词实时筛选及一键展开/收起；系统进程支持按用户、命令搜索、隐藏内核线程及按 PID / CPU / 内存实时排序。</li>
+				</ul>
+				<h3>1.3.4-r6</h3>
+				<ul>
+					<li>重构「状态 → 防火墙」控制栏与折叠表/链视觉样式：采用 MaoFan 统一 16px 卡片体系、分段式过滤控件、带搜索图标的输入框与高优先级表头留白，彻底修复表头被全局 h3 样式压扁的问题。</li>
+				</ul>
+				<h3>1.3.4-r5</h3>
+				<ul>
+					<li>为「状态 → 防火墙」新增表级（Filter / NAT / Mangle / Raw）与链级（INPUT / FORWARD 等）点击展开/收起及「全部收起/全部展开」控制。</li>
+					<li>新增防火墙规则多关键词实时搜索与表名、目标动作（ACCEPT / DROP / REJECT / NAT/跳转）及「仅看有流量」组合过滤，命中时自动展开对应分组并在清除后还原折叠状态。</li>
+				</ul>
+				<h3>1.3.4-r4</h3>
+				<ul>
+					<li>全面推广移动端流式卡片与横向键值排版：所有卡片表格与网络/无线状态卡片的换行内容自动流式排列，无线客户端收发速率改用双列对称卡片（↓/↑），短值整行字段与双列概况表改为左右对齐，修复无线设备徽章行、DHCP 租约类选择器及网口网格右侧留白。</li>
+				</ul>
+				<h3>1.3.4-r3</h3>
+				<ul>
+					<li>优化移动端防火墙「匹配规则」卡片排版，将强制换行拆分为自适应横向流式排列，消除右侧大块留白并去除尾部空行。</li>
+				</ul>
+				<h3>1.3.4-r2</h3>
+				<ul>
+					<li>修复移动端带行标题的卡片表格（如防火墙流量规则、端口转发、NAT）名称列与匹配规则重叠，以及卡片网格列宽优先级被覆盖的问题。</li>
+				</ul>
+				<h3>1.3.4-r1</h3>
+				<ul>
+					<li>隐藏所有弹窗、抽屉与更新日志的可见滚动条，同时保留平滑滚动体验。</li>
+					<li>修复暗色模式主按钮悬停色、未定义焦点变量、提示框/Tooltip 渐变穿透与复选框对比度问题。</li>
+					<li>统一表单和按钮禁用态、优化顶栏中屏换行与页脚按钮样式，并补充减弱动态偏好支持与清理冗余样式。</li>
+				</ul>
+				<h3>1.3.3-r2</h3>
+				<ul>
+					<li>重制软件包上传弹窗，移除原生文件选择框，支持多文件拖拽、分批追加、单项移除及可视化上传进度条。</li>
+				</ul>
+				<h3>1.3.3-r1</h3>
+				<ul>
+					<li>优化移动端表格卡片与标签栏布局，消除孤立半行、空白格及启动项和无线关联列表的冗余留白。</li>
+					<li>修复防火墙状态页及通用按钮组在窄屏下的溢出与重叠问题。</li>
+					<li>整合软件包页「上传软件包」按钮，直接支持单选或多选本地 IPK 安装。</li>
+				</ul>
+				<h3>1.3.2-r1</h3>
+				<ul>
+					<li>页脚更新日志改为可滚动弹窗。</li>
+					<li>点击 LuCI 和仪表盘弹窗外的遮罩可关闭界面，拖选弹窗内容时保留窗口。</li>
+					<li>批量安装期间可关闭进度窗口，任务完成后可从通知查看安装日志。</li>
+				</ul>
+				<h3>1.3.1-r2</h3>
+				<ul>
+					<li>软件包页支持多选本地 IPK、批量上传并一起安装。</li>
+					<li>移动端采用左侧抽屉菜单，并改善无线、接口、网络诊断、软件包和仪表盘布局。</li>
+				</ul>
+				<h3>1.3.1-r1</h3>
+				<ul>
+					<li>按职责拆分主题和仪表盘源码，独立维护端口采集、路由器状态、设置和版本提示。</li>
+					<li>保存其他设置时保留自定义壁纸，保存失败时显示错误。</li>
+					<li>后端拒绝无法解析的设置请求，避免原设置被默认值覆盖。</li>
+				</ul>
+				<h3>1.3.0-r2</h3>
+				<ul>
+					<li>登录页和管理界面都可选择浅色、深色或跟随系统。跟随系统时实时切换。</li>
+					<li>页脚显示已安装版本，支持离线查看更新日志。</li>
+					<li>主页可直接修改流量加速、TCP 拥塞控制和 FullCone NAT。</li>
+				</ul>
+				<h3>1.3.0-r1</h3>
+				<ul>
+					<li>改进 Lua LuCI 的侧栏菜单、页面样式和实时图表。</li>
+					<li>更新主题与仪表盘的本地安装包和升级脚本。</li>
+				</ul>
+				<a href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/theme.js?v=1.4.1-r6"></script>
+		<script src="<%=media%>/theme.js?v=1.4.1-r3"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

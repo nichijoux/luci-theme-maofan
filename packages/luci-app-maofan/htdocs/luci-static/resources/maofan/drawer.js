@@ -5,63 +5,141 @@
 'require maofan.format as format';
 'require maofan.drawer_charts as drawerCharts';
 'require maofan.drawer_static_ip as staticIp';
-'require maofan.icons as icons';
 
-const { el, btn, add, setText, show, svgNode, copyText } = dom;
-const ICON_CHOICES = [
-	{ key: 'auto', label: '自动' }, { key: 'phone', label: '手机' }, { key: 'laptop', label: '笔记本' }, { key: 'desktop', label: '台式机' },
-	{ key: 'tablet', label: '平板' }, { key: 'tv', label: '电视' }, { key: 'nas', label: 'NAS' }, { key: 'speaker', label: '音箱' },
-	{ key: 'game', label: '游戏机' }, { key: 'iot', label: '智能家居' }, { key: 'router', label: '路由/AP' }, { key: 'appliance', label: '白电家电' },
-	{ key: 'camera', label: '摄像头' }, { key: 'printer', label: '打印机' }, { key: 'docker', label: '容器/虚机' }, { key: 'devices', label: '其他设备' }
+var el = dom.el;
+var add = dom.add;
+var setText = dom.setText;
+var svgNode = dom.svgNode;
+var copyText = dom.copyText;
+var formatLastSeenText = format.formatLastSeen;
+var createMiniAreaChart = drawerCharts.createMiniAreaChart;
+var createDailyBarChart = drawerCharts.createDailyBarChart;
+
+var ICON_CHOICES = [
+	{ key: 'auto', label: '自动' },
+	{ key: 'phone', label: '手机' },
+	{ key: 'laptop', label: '电脑' },
+	{ key: 'tablet', label: '平板' },
+	{ key: 'tv', label: '电视' },
+	{ key: 'nas', label: 'NAS' },
+	{ key: 'speaker', label: '音箱' },
+	{ key: 'game', label: '游戏机' },
+	{ key: 'iot', label: '智能家居' },
+	{ key: 'devices', label: '其他设备' }
 ];
-const NAME_SOURCE_LABELS = { ptr: '上游 DHCP / DNS (PTR)', mdns: '局域网 mDNS', nbns: '局域网 NetBIOS' };
 
 function formatDuration(sec) {
-	if (sec == null || !Number.isFinite(sec) || sec < 0) return '—';
-	const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
-	return d > 0 ? `${d} 天 ${h} 小时` : (h > 0 ? `${h} 小时 ${m} 分钟` : `${Math.max(1, m)} 分钟`);
+	if (sec == null || !Number.isFinite(sec) || sec < 0)
+		return '—';
+	var d = Math.floor(sec / 86400);
+	var h = Math.floor((sec % 86400) / 3600);
+	var m = Math.floor((sec % 3600) / 60);
+	if (d > 0)
+		return d + ' 天 ' + h + ' 小时';
+	if (h > 0)
+		return h + ' 小时 ' + m + ' 分钟';
+	return Math.max(1, m) + ' 分钟';
 }
 
 function signalQuality(dbm) {
-	if (dbm == null) return { bars: 0, text: '未知', cls: 'muted' };
-	if (dbm >= -60) return { bars: 4, text: '极佳', cls: 'ok' };
-	if (dbm >= -70) return { bars: 3, text: '良好', cls: 'ok' };
-	return dbm >= -80 ? { bars: 2, text: '一般', cls: 'warn' } : { bars: 1, text: '较弱', cls: 'danger' };
+	if (dbm == null)
+		return { bars: 0, text: '未知', cls: 'muted' };
+	if (dbm >= -60)
+		return { bars: 4, text: '极佳', cls: 'ok' };
+	if (dbm >= -70)
+		return { bars: 3, text: '良好', cls: 'ok' };
+	if (dbm >= -80)
+		return { bars: 2, text: '一般', cls: 'warn' };
+	return { bars: 1, text: '较弱', cls: 'danger' };
 }
 
 function createSignalBarsSvg(bars, cls) {
-	const svg = svgNode('svg', { viewBox: '0 0 20 16', 'aria-hidden': 'true', class: `mf-sig-bars tone-${cls}` });
-	[4, 7, 10, 14].forEach((h, i) => svg.appendChild(svgNode('rect', { x: 1 + i * 5, y: 15 - h, width: 3.4, height: h, rx: 1, class: i < bars ? 'is-on' : 'is-off' })));
+	var svg = svgNode('svg', { viewBox: '0 0 20 16', 'aria-hidden': 'true', class: 'mf-sig-bars tone-' + cls });
+	var heights = [4, 7, 10, 14];
+	heights.forEach(function(h, idx) {
+		svg.appendChild(svgNode('rect', {
+			x: 1 + idx * 5,
+			y: 15 - h,
+			width: 3.4,
+			height: h,
+			rx: 1,
+			class: idx < bars ? 'is-on' : 'is-off'
+		}));
+	});
 	return svg;
 }
 
 function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
-	let currentMac = null, currentData = null, editOpen = false, selectedIcon = 'auto';
-	let saving = false, chartMode = 'realtime', lastDailySig = null, lastRealtimeSig = null;
+	var isOpen = false;
+	var currentMac = null;
+	var currentData = null;
+	var editOpen = false;
+	var selectedIcon = 'auto';
+	var saving = false;
+	var chartMode = 'realtime'; // 'realtime' | 'daily'
+	var lastDailySig = null;
+	var lastRealtimeSig = null;
 
-	const sheet = dom.overlay(hostRoot, 'mf-drawer-backdrop', 'aside', 'mf-drawer', '终端详情', helpers, () => {
-		currentMac = null;
-		staticPanel.reset();
-		toggleEdit(false);
-		if (callbacks && callbacks.onChange) callbacks.onChange(null);
-	}, 200);
+	var backdrop = el('div', 'mf-overlay-backdrop mf-drawer-backdrop');
+	backdrop.style.display = 'none';
+	var drawer = el('aside', 'mf-drawer');
+	drawer.setAttribute('role', 'dialog');
+	drawer.setAttribute('aria-modal', 'true');
+	drawer.setAttribute('aria-label', '终端详情');
 
-	const bigIconBox = el('div', 'mf-dr-big-ico'), nameEl = el('div', 'mf-dr-name', '—');
-	const editBtn = add(btn('mf-icon-btn mf-dr-edit-btn', null, () => toggleEdit(!editOpen), {
-		title: '重命名与更换图标', 'aria-label': '重命名与更换图标'
-	}), [helpers.icon('edit', 'mf-ico')]);
-	const statusBadge = el('span', 'mf-badge-sm ok', '活跃在线');
-	const accessBadge = el('span', 'mf-badge-sm info', ''), durationBadge = el('span', 'mf-pill-muted', '');
+	// Top bar
+	var closeBtn = el('button', 'mf-icon-btn');
+	closeBtn.type = 'button';
+	closeBtn.setAttribute('aria-label', '关闭');
+	closeBtn.appendChild(helpers.icon('close', 'mf-ico'));
+	var topBar = add(el('div', 'mf-drawer-top'), [
+		el('h3', '', '终端详情'),
+		closeBtn
+	]);
 
-	const makeCopyChip = (label, field) => {
-		const textEl = el('span', '', '—');
-		const chip = add(btn('mf-copy-chip', null, () => {
-			if (currentData && currentData.client[field]) copyText(currentData.client[field], chip);
-		}), [el('span', 'mf-copy-k', label), textEl, helpers.icon('copy', 'mf-copy-ico'), el('span', 'mf-copy-done', '已复制')]);
-		return { chip, textEl };
+	// Scrollable body
+	var body = el('div', 'mf-drawer-body');
+
+	// Identity block
+	var bigIconBox = el('div', 'mf-dr-big-ico');
+	var nameEl = el('div', 'mf-dr-name', '—');
+	var editBtn = el('button', 'mf-icon-btn mf-dr-edit-btn');
+	editBtn.type = 'button';
+	editBtn.title = '重命名与更换图标';
+	editBtn.setAttribute('aria-label', '重命名与更换图标');
+	editBtn.appendChild(helpers.icon('edit', 'mf-ico'));
+	var statusBadge = el('span', 'mf-badge-sm ok', '活跃在线');
+
+	var accessBadge = el('span', 'mf-badge-sm info', '');
+	var durationBadge = el('span', 'mf-pill-muted', '');
+
+	var ipChipText = el('span', '', '—');
+	var ipChip = add(el('button', 'mf-copy-chip'), [
+		el('span', 'mf-copy-k', 'IPv4'),
+		ipChipText,
+		helpers.icon('copy', 'mf-copy-ico'),
+		el('span', 'mf-copy-done', '已复制')
+	]);
+	ipChip.type = 'button';
+	ipChip.onclick = function() {
+		if (currentData && currentData.client.ip)
+			copyText(currentData.client.ip, ipChip);
 	};
-	const ipChip = makeCopyChip('IPv4', 'ip'), macChip = makeCopyChip('MAC', 'mac');
-	const identityBlock = add(el('div', 'mf-dr-identity'), [
+
+	var macChipText = el('span', '', '—');
+	var macChip = add(el('button', 'mf-copy-chip'), [
+		el('span', 'mf-copy-k', 'MAC'),
+		macChipText,
+		helpers.icon('copy', 'mf-copy-ico'),
+		el('span', 'mf-copy-done', '已复制')
+	]);
+	macChip.type = 'button';
+	macChip.onclick = function() {
+		if (currentData && currentData.client.mac)
+			copyText(currentData.client.mac, macChip);
+	};
+
+	var identityBlock = add(el('div', 'mf-dr-identity'), [
 		add(el('div', 'mf-dr-id-row'), [
 			bigIconBox,
 			add(el('div', 'mf-dr-id-main'), [
@@ -69,237 +147,468 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 				add(el('div', 'mf-dr-sub-row'), [accessBadge, durationBadge])
 			])
 		]),
-		add(el('div', 'mf-dr-copy-row'), [ipChip.chip, macChip.chip])
+		add(el('div', 'mf-dr-copy-row'), [ipChip, macChip])
 	]);
 
-	const editNameInput = el('input', 'mf-dr-input', null, { type: 'text', maxLength: 48, placeholder: '输入自定义名称（留空恢复默认）' });
-	const iconPickerBtns = {};
-	const iconGrid = add(el('div', 'mf-icon-picker'), ICON_CHOICES.map(choice => {
-		const b = add(btn('mf-icon-opt', null, () => { selectedIcon = choice.key; updateIconPicker(); }), [
-			helpers.icon(choice.key === 'auto' ? 'sparkles' : choice.key, 'mf-icon-opt-svg'),
+	// Inline Edit Name & Icon Panel
+	var editNameInput = el('input', 'mf-dr-input');
+	editNameInput.type = 'text';
+	editNameInput.maxLength = 48;
+	editNameInput.placeholder = '输入自定义名称（留空恢复默认）';
+
+	var iconGrid = el('div', 'mf-icon-picker');
+	var iconPickerBtns = {};
+	ICON_CHOICES.forEach(function(choice) {
+		var b = el('button', 'mf-icon-opt');
+		b.type = 'button';
+		var icKey = choice.key === 'auto' ? 'sparkles' : choice.key;
+		add(b, [
+			helpers.icon(icKey, 'mf-icon-opt-svg'),
 			el('span', '', choice.label)
 		]);
+		b.onclick = function() {
+			selectedIcon = choice.key;
+			updateIconPickerSelection();
+		};
 		iconPickerBtns[choice.key] = b;
-		return b;
-	}));
-	const editErrorEl = el('div', 'mf-dr-edit-err', '', { style: { display: 'none' } });
-	const saveEditBtn = btn('mf-btn mf-btn-sm mf-primary', '保存', saveDeviceCustomization);
-	const editPanel = add(el('div', 'mf-dr-edit-panel', null, { style: { display: 'none' } }), [
-		el('div', 'mf-dr-edit-label', '设备名称'), editNameInput,
-		el('div', 'mf-dr-edit-label', '设备图标'), iconGrid, editErrorEl,
-		add(el('div', 'mf-dr-edit-actions'), [btn('mf-btn mf-btn-sm', '取消', () => toggleEdit(false)), saveEditBtn])
-	]);
+		iconGrid.appendChild(b);
+	});
 
-	const drDownVal = el('strong', 'mf-down', '—'), drUpVal = el('strong', 'mf-up', '—');
-	const drRateBar = add(el('div', 'mf-dr-rate-bar'), [
+	var editErrorEl = el('div', 'mf-dr-edit-err', '');
+	editErrorEl.style.display = 'none';
+
+	var cancelEditBtn = el('button', 'mf-btn mf-btn-sm', '取消');
+	cancelEditBtn.type = 'button';
+	cancelEditBtn.onclick = function() {
+		toggleEdit(false);
+	};
+
+	var saveEditBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '保存');
+	saveEditBtn.type = 'button';
+	saveEditBtn.onclick = saveDeviceCustomization;
+
+	var editPanel = add(el('div', 'mf-dr-edit-panel'), [
+		el('div', 'mf-dr-edit-label', '设备名称'),
+		editNameInput,
+		el('div', 'mf-dr-edit-label', '设备图标'),
+		iconGrid,
+		editErrorEl,
+		add(el('div', 'mf-dr-edit-actions'), [cancelEditBtn, saveEditBtn])
+	]);
+	editPanel.style.display = 'none';
+
+	editBtn.onclick = function() {
+		toggleEdit(!editOpen);
+	};
+
+	// Section 1: Real-time traffic & 7-day history toggle
+	var drDownVal = el('strong', 'mf-down', '—');
+	var drUpVal = el('strong', 'mf-up', '—');
+	var drRateBar = add(el('div', 'mf-dr-rate-bar'), [
 		add(el('div', 'mf-dr-rate-item'), [el('span', 'mf-note', '↓ 当前下载'), drDownVal]),
 		add(el('div', 'mf-dr-rate-item'), [el('span', 'mf-note', '↑ 当前上传'), drUpVal])
 	]);
-	const drChartWrap = el('div', 'mf-dr-chart-wrap');
-	const totCols = ['本月下载', '本月上传', '本月总计'].map(lbl => {
-		const l = el('span', 'mf-note', lbl), v = el('strong', '', '—');
-		return { el: add(el('div', 'mf-dr-tot-col'), [l, v]), l, v };
-	});
-	const switchMode = mode => () => { chartMode = mode; if (currentData) renderTrafficCard(currentData); };
-	const tabRtBtn = btn('mf-seg-btn is-active', '实时趋势', switchMode('realtime'));
-	const tab7dBtn = btn('mf-seg-btn', '近 7 天', switchMode('daily'));
-	const trafficSection = add(el('div', 'mf-dr-section'), [
-		add(el('div', 'mf-dr-sec-head'), [el('div', 'mf-dr-sec-title', '流量与统计'), add(el('div', 'mf-seg mf-seg-xs'), [tabRtBtn, tab7dBtn])]),
-		add(el('div', 'mf-dr-traffic-card'), [drRateBar, drChartWrap, add(el('div', 'mf-dr-totals'), totCols.map(c => c.el))])
+	var drChartWrap = el('div', 'mf-dr-chart-wrap');
+	var drTotLabel1 = el('span', 'mf-note', '本月下载');
+	var drTotLabel2 = el('span', 'mf-note', '本月上传');
+	var drTotLabel3 = el('span', 'mf-note', '本月总计');
+	var drTotDown = el('strong', '', '—');
+	var drTotUp = el('strong', '', '—');
+	var drTotAll = el('strong', '', '—');
+
+	var tabRtBtn = el('button', 'mf-seg-btn is-active', '实时趋势');
+	tabRtBtn.type = 'button';
+	tabRtBtn.onclick = function() {
+		chartMode = 'realtime';
+		if (currentData) renderTrafficCard(currentData);
+	};
+	var tab7dBtn = el('button', 'mf-seg-btn', '近 7 天');
+	tab7dBtn.type = 'button';
+	tab7dBtn.onclick = function() {
+		chartMode = 'daily';
+		if (currentData) renderTrafficCard(currentData);
+	};
+	var trafficHead = add(el('div', 'mf-dr-sec-head'), [
+		el('div', 'mf-dr-sec-title', '流量与统计'),
+		add(el('div', 'mf-seg mf-seg-xs'), [tabRtBtn, tab7dBtn])
 	]);
 
-	const qualityTitle = el('div', 'mf-dr-sec-title', '连接质量'), qualityGrid = el('div', 'mf-dr-qgrid');
-	const qualitySection = add(el('div', 'mf-dr-section'), [qualityTitle, qualityGrid]);
+	var trafficSection = add(el('div', 'mf-dr-section'), [
+		trafficHead,
+		add(el('div', 'mf-dr-traffic-card'), [
+			drRateBar,
+			drChartWrap,
+			add(el('div', 'mf-dr-totals'), [
+				add(el('div', 'mf-dr-tot-col'), [drTotLabel1, drTotDown]),
+				add(el('div', 'mf-dr-tot-col'), [drTotLabel2, drTotUp]),
+				add(el('div', 'mf-dr-tot-col'), [drTotLabel3, drTotAll])
+			])
+		])
+	]);
 
-	const makeKv = (label, onClick) => {
-		const val = el('strong', 'mf-dr-kv-val', '—');
-		return { row: add(el('div', 'mf-dr-kv', null, { onclick: onClick }), [el('span', 'mf-note', label), val]), val };
+	// Section 2: Wireless / Connection Quality Grid (2x2 for Wi-Fi, 2x1 for Wired)
+	var qualityTitle = el('div', 'mf-dr-sec-title', '连接质量');
+	var qualityGrid = el('div', 'mf-dr-qgrid');
+	var qualitySection = add(el('div', 'mf-dr-section'), [qualityTitle, qualityGrid]);
+
+	// Section 3: Network info
+	var ipv6Val = el('strong', 'mf-dr-kv-val', '—');
+	var ipv6Row = add(el('div', 'mf-dr-kv'), [el('span', 'mf-note', 'IPv6 地址'), ipv6Val]);
+	ipv6Row.onclick = function() {
+		if (currentData && currentData.client.ipv6)
+			copyText(currentData.client.ipv6, ipv6Row);
 	};
-	const ipv6Kv = makeKv('IPv6 地址', () => currentData && currentData.client.ipv6 && copyText(currentData.client.ipv6, ipv6Kv.row));
-	const allocKv = makeKv('分配方式'), origHostKv = makeKv('原始主机名'), nameSrcKv = makeKv('名称来源'), vendorKv = makeKv('设备厂商');
-	const netSection = add(el('div', 'mf-dr-section'), [
+
+	var allocVal = el('strong', 'mf-dr-kv-val', '—');
+	var allocRow = add(el('div', 'mf-dr-kv'), [el('span', 'mf-note', '分配方式'), allocVal]);
+
+	var origHostVal = el('strong', 'mf-dr-kv-val', '—');
+	var origHostRow = add(el('div', 'mf-dr-kv'), [el('span', 'mf-note', '原始主机名'), origHostVal]);
+
+	var netSection = add(el('div', 'mf-dr-section'), [
 		el('div', 'mf-dr-sec-title', '网络信息'),
-		add(el('div', 'mf-dr-kv-list'), [ipv6Kv, allocKv, origHostKv, nameSrcKv, vendorKv].map(k => k.row))
+		add(el('div', 'mf-dr-kv-list'), [ipv6Row, allocRow, origHostRow])
 	]);
 
-	const staticPanel = staticIp.create(api, helpers, callbacks, () => currentData,
-		() => toggleEdit(false), open => staticIpBtn.classList.toggle('is-active', open));
+	var staticPanel = staticIp.create(api, helpers, callbacks, function() { return currentData; },
+		function() { toggleEdit(false); },
+		function(open) { staticIpBtn.classList.toggle('is-active', open); });
 
-	const openConnsForCurrent = () => {
-		if (!currentData) return;
-		const target = currentData.client.mac || currentData.client.ip;
-		sheet.close();
-		if (callbacks && callbacks.onViewConnections) callbacks.onViewConnections(target);
+	add(body, [identityBlock, editPanel, trafficSection, qualitySection, netSection, staticPanel.el]);
+
+	// Sticky Footer
+	var viewConnsText = el('span', '', '查看该设备连接');
+	var viewConnsBtn = add(el('button', 'mf-btn mf-primary mf-dr-foot-btn'), [
+		helpers.icon('link', 'mf-btn-ico'),
+		viewConnsText
+	]);
+	viewConnsBtn.type = 'button';
+	viewConnsBtn.onclick = function() {
+		if (!currentData)
+			return;
+		var target = currentData.client.mac || currentData.client.ip;
+		close();
+		if (callbacks && callbacks.onViewConnections)
+			callbacks.onViewConnections(target);
 	};
-	const viewConnsText = el('span', '', '查看该设备连接');
-	const viewConnsBtn = add(btn('mf-btn mf-primary mf-dr-foot-btn', null, openConnsForCurrent), [helpers.icon('link', 'mf-btn-ico'), viewConnsText]);
-	const staticIpBtn = add(btn('mf-btn mf-dr-foot-btn', null, () => {
-		if (api.staticIpGet && api.staticIpSave) staticPanel.toggle(!staticPanel.isOpen());
-		else location.href = api.dhcpUrl || '/cgi-bin/luci/admin/network/dhcp';
-	}), [helpers.icon('settings', 'mf-btn-ico'), el('span', '', '静态 IP 分配')]);
 
-	add(sheet.panel, [
-		add(el('div', 'mf-drawer-top'), [el('h3', '', '终端详情'), sheet.closeBtn]),
-		add(el('div', 'mf-drawer-body'), [identityBlock, editPanel, trafficSection, qualitySection, netSection, staticPanel.el]),
-		add(el('div', 'mf-drawer-foot'), [viewConnsBtn, staticIpBtn])
+	var staticIpBtn = add(el('button', 'mf-btn mf-dr-foot-btn'), [
+		helpers.icon('settings', 'mf-btn-ico'),
+		el('span', '', '静态 IP 分配')
 	]);
+	staticIpBtn.type = 'button';
+	staticIpBtn.onclick = function() {
+		if (api.staticIpGet && api.staticIpSave) {
+			staticPanel.toggle(!staticPanel.isOpen());
+		} else {
+			location.href = api.dhcpUrl || '/cgi-bin/luci/admin/network/dhcp';
+		}
+	};
 
-	function updateIconPicker() {
-		Object.keys(iconPickerBtns).forEach(k => {
-			const active = selectedIcon === k;
-			iconPickerBtns[k].classList.toggle('is-active', active);
-			iconPickerBtns[k].setAttribute('aria-pressed', active ? 'true' : 'false');
+	var footer = add(el('div', 'mf-drawer-foot'), [viewConnsBtn, staticIpBtn]);
+
+	add(drawer, [topBar, body, footer]);
+	backdrop.appendChild(drawer);
+	hostRoot.appendChild(backdrop);
+
+	closeBtn.onclick = close;
+	dom.dismissOnBackdrop(backdrop, drawer, close);
+
+	function updateIconPickerSelection() {
+		Object.keys(iconPickerBtns).forEach(function(k) {
+			iconPickerBtns[k].classList.toggle('is-active', selectedIcon === k);
 		});
 	}
 
-	function toggleEdit(visible) {
-		editOpen = !!visible;
-		if (editOpen && staticPanel.isOpen()) staticPanel.toggle(false);
-		show(editPanel, editOpen);
+	function toggleEdit(show) {
+		editOpen = !!show;
+		if (editOpen && staticPanel.isOpen())
+			staticPanel.toggle(false);
+		editPanel.style.display = editOpen ? '' : 'none';
 		editBtn.classList.toggle('is-active', editOpen);
-		show(editErrorEl, false);
+		editErrorEl.style.display = 'none';
 		if (editOpen && currentData) {
-			const c = currentData.client;
+			var c = currentData.client;
 			editNameInput.value = c.custom_name || '';
-			editNameInput.placeholder = `输入名称（留空恢复：${c.hostname || c.mac}）`;
+			editNameInput.placeholder = '输入名称（留空恢复：' + (c.hostname || c.mac) + '）';
 			selectedIcon = c.icon || 'auto';
-			updateIconPicker();
-			setTimeout(() => editNameInput.focus(), 50);
+			updateIconPickerSelection();
+			setTimeout(function() { editNameInput.focus(); }, 50);
 		}
 	}
 
 	async function saveDeviceCustomization() {
-		if (!currentData || saving) return;
-		saving = true; saveEditBtn.disabled = true; saveEditBtn.textContent = '保存中…';
-		show(editErrorEl, false);
+		if (!currentData || saving)
+			return;
+		saving = true;
+		saveEditBtn.disabled = true;
+		saveEditBtn.textContent = '保存中…';
+		editErrorEl.style.display = 'none';
 		try {
-			const res = await api.deviceSave(currentData.client.mac, editNameInput.value.trim(), selectedIcon);
-			if (!res || !res.ok) throw Error((res && res.error) || '保存失败');
+			var res = await api.deviceSave(
+				currentData.client.mac,
+				editNameInput.value.trim(),
+				selectedIcon
+			);
+			if (!res || !res.ok)
+				throw Error((res && res.error) || '保存失败');
 			toggleEdit(false);
-			if (callbacks && callbacks.onSaved) callbacks.onSaved();
+			if (callbacks && callbacks.onSaved)
+				callbacks.onSaved();
 		} catch (e) {
-			setText(editErrorEl, `保存失败：${e.message || e}`);
-			show(editErrorEl, true);
+			setText(editErrorEl, '保存失败：' + (e.message || e));
+			editErrorEl.style.display = '';
 		} finally {
-			saving = false; saveEditBtn.disabled = false; saveEditBtn.textContent = '保存';
+			saving = false;
+			saveEditBtn.disabled = false;
+			saveEditBtn.textContent = '保存';
 		}
 	}
 
-	editNameInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveDeviceCustomization(); } });
+	editNameInput.addEventListener('keydown', function(ev) {
+		if (ev.key === 'Enter') {
+			ev.preventDefault();
+			saveDeviceCustomization();
+		}
+	});
 
-	const makeTile = (label, mainNodes, subText, fn) => add(
-		el('div', `mf-dr-qtile${fn ? ' is-clickable' : ''}`, null, { onclick: fn }),
-		[el('div', 'mf-dr-qlabel', label), add(el('div', 'mf-dr-qmain'), mainNodes), el('div', 'mf-dr-qsub', subText || '')]
-	);
+	function makeQualityTile(label, mainNodes, subText, clickableFn) {
+		var tile = el('div', 'mf-dr-qtile' + (clickableFn ? ' is-clickable' : ''));
+		var mainWrap = add(el('div', 'mf-dr-qmain'), mainNodes);
+		add(tile, [
+			el('div', 'mf-dr-qlabel', label),
+			mainWrap,
+			el('div', 'mf-dr-qsub', subText || '')
+		]);
+		if (clickableFn)
+			tile.onclick = clickableFn;
+		return tile;
+	}
 
 	function renderTrafficCard(item) {
-		const isDaily = chartMode === 'daily';
-		tabRtBtn.classList.toggle('is-active', !isDaily);
-		tab7dBtn.classList.toggle('is-active', isDaily);
+		tabRtBtn.classList.toggle('is-active', chartMode === 'realtime');
+		tab7dBtn.classList.toggle('is-active', chartMode === 'daily');
+
 		setText(drDownVal, core.rate(item.rx));
 		setText(drUpVal, core.rate(item.tx));
-		show(drRateBar, !isDaily);
 
-		let footer;
-		if (isDaily) {
+		if (chartMode === 'daily') {
 			lastRealtimeSig = null;
-			const dates = item.dailyDates || [], series = item.dailySeries || [];
-			const sig = `${(item.client && item.client.mac) || ''}|${JSON.stringify(dates)}|${JSON.stringify(series)}`;
-			if (lastDailySig !== sig) { lastDailySig = sig; drChartWrap.replaceChildren(drawerCharts.createDailyBarChart(dates, series)); }
-			const [sumRx, sumTx] = series.reduce(([r, t], p) => [r + (p[0] || 0), t + (p[1] || 0)], [0, 0]);
-			footer = [['7 天下载', core.bytes(sumRx)], ['7 天上传', core.bytes(sumTx)], ['7 天总计', core.bytes(sumRx + sumTx)]];
+			drRateBar.style.display = 'none';
+			var dates = item.dailyDates || [];
+			var series = item.dailySeries || [];
+			var sig = (item.client && item.client.mac ? item.client.mac : '') + '|' + JSON.stringify(dates) + '|' + JSON.stringify(series);
+			if (lastDailySig !== sig) {
+				lastDailySig = sig;
+				drChartWrap.replaceChildren(createDailyBarChart(dates, series));
+			}
+			var sumRx = 0, sumTx = 0;
+			series.forEach(function(p) {
+				sumRx += (p[0] || 0);
+				sumTx += (p[1] || 0);
+			});
+			setText(drTotLabel1, '7 天下载');
+			setText(drTotLabel2, '7 天上传');
+			setText(drTotLabel3, '7 天总计');
+			setText(drTotDown, core.bytes(sumRx));
+			setText(drTotUp, core.bytes(sumTx));
+			setText(drTotAll, core.bytes(sumRx + sumTx));
 		} else {
 			lastDailySig = null;
-			const sig = `${item.client.mac}|${JSON.stringify(item.history || [])}`;
-			if (lastRealtimeSig !== sig) { lastRealtimeSig = sig; drChartWrap.replaceChildren(drawerCharts.createMiniAreaChart(item.history)); }
-			const p = item.periodLabel || '本月', t = item.t;
-			footer = [[`${p}下载`, t ? core.bytes(t.rx) : '—'], [`${p}上传`, t ? core.bytes(t.tx) : '—'], [`${p}总计`, t ? core.bytes(t.rx + t.tx) : '—']];
+			drRateBar.style.display = '';
+			var realtimeSig = item.client.mac + '|' + JSON.stringify(item.history || []);
+			if (lastRealtimeSig !== realtimeSig) {
+				drChartWrap.replaceChildren(createMiniAreaChart(item.history));
+				lastRealtimeSig = realtimeSig;
+			}
+			var pLabel = item.periodLabel || '本月';
+			setText(drTotLabel1, pLabel + '下载');
+			setText(drTotLabel2, pLabel + '上传');
+			setText(drTotLabel3, pLabel + '总计');
+			setText(drTotDown, item.t ? core.bytes(item.t.rx) : '—');
+			setText(drTotUp, item.t ? core.bytes(item.t.tx) : '—');
+			setText(drTotAll, item.t ? core.bytes(item.t.rx + item.t.tx) : '—');
 		}
-		footer.forEach(([l, v], i) => { setText(totCols[i].l, l); setText(totCols[i].v, v); });
 	}
 
 	function render(item) {
 		currentData = item;
-		const c = item.client, w = c.wireless;
-		icons.renderDeviceIcon(bigIconBox, c, item.ouiIcons, 'mf-dr-big-svg');
-		setText(nameEl, c.name);
+		var c = item.client;
+		var icKey = c.icon || helpers.guessIcon(c.name);
+		bigIconBox.replaceChildren(helpers.icon(icKey, 'mf-dr-big-svg'));
 
-		const isOffline = c.online === false || c.state === 'OFFLINE';
-		const isReachable = !isOffline && ['REACHABLE', 'DELAY', 'PROBE'].includes(c.state);
-		statusBadge.className = `mf-badge-sm ${isReachable ? 'ok' : 'muted'}`;
+		setText(nameEl, c.name);
+		var isOffline = c.online === false || c.state === 'OFFLINE';
+		var isReachable = !isOffline && (c.state === 'REACHABLE' || c.state === 'DELAY' || c.state === 'PROBE');
+		statusBadge.className = 'mf-badge-sm ' + (isOffline ? 'muted' : (isReachable ? 'ok' : 'muted'));
 		setText(statusBadge, isOffline ? '● 已离线' : (isReachable ? '● 活跃在线' : '● 休眠待机'));
 
+		var w = c.wireless;
 		if (isOffline) {
 			accessBadge.className = 'mf-badge-sm muted';
-			setText(accessBadge, c.access && c.access !== '历史记录' ? c.access.replace(/^Wi-Fi\s*·\s*/i, 'Wi-Fi ') : '离线终端');
-			show(durationBadge, true);
-			setText(durationBadge, `最后在线：${format.formatLastSeen(c.last_seen, item.nowSec)}`);
+			var lastAcc = (c.access && c.access !== '历史记录') ? c.access.replace(/^Wi-Fi\s*·\s*/i, 'Wi-Fi ') : '离线终端';
+			setText(accessBadge, lastAcc);
+			durationBadge.style.display = '';
+			setText(durationBadge, '最后在线：' + formatLastSeenText(c.last_seen, item.nowSec));
 		} else if (w) {
 			accessBadge.className = 'mf-badge-sm info';
-			setText(accessBadge, `${w.wifi_gen ? `${w.wifi_gen} · ` : 'Wi-Fi · '}${w.band}`);
-			show(durationBadge, w.connected_time != null);
-			if (w.connected_time != null) setText(durationBadge, `已连接 ${formatDuration(w.connected_time)}`);
+			var genLabel = w.wifi_gen ? (w.wifi_gen + ' · ') : 'Wi-Fi · ';
+			setText(accessBadge, genLabel + w.band);
+			if (w.connected_time != null) {
+				durationBadge.style.display = '';
+				setText(durationBadge, '已连接 ' + formatDuration(w.connected_time));
+			} else {
+				durationBadge.style.display = 'none';
+			}
 		} else {
 			accessBadge.className = 'mf-badge-sm muted';
 			setText(accessBadge, '有线接入');
-			show(durationBadge, false);
+			durationBadge.style.display = 'none';
 		}
 
-		setText(ipChip.textEl, c.ip || '—');
-		setText(macChip.textEl, c.mac || '—');
+		setText(ipChipText, c.ip || '—');
+		setText(macChipText, c.mac || '—');
+
+		// Traffic & 7-day history
 		renderTrafficCard(item);
 
-		const connsCount = c.conns != null ? c.conns : 0;
-		const dhcpSub = c.dhcp_expires != null ? `DHCP 剩余 ${formatDuration(c.dhcp_expires)}` : (c.dhcp_static ? '已配置静态绑定' : '无 DHCP 租约');
-		const connsTile = makeTile('活跃连接', [el('strong', 'mf-dr-qval', `${connsCount} 条`), el('span', 'mf-dr-qlink', '查看明细 ›')], dhcpSub, openConnsForCurrent);
+		// Quality 2x2 grid
+		var connsCount = c.conns != null ? c.conns : 0;
+		var dhcpSub = c.dhcp_expires != null
+			? ('DHCP 剩余 ' + formatDuration(c.dhcp_expires))
+			: (c.dhcp_static ? '已配置静态绑定' : '无 DHCP 租约');
+		var openConnsFn = function() {
+			var target = c.mac || c.ip;
+			close();
+			if (callbacks && callbacks.onViewConnections)
+				callbacks.onViewConnections(target);
+		};
 
-		let tiles;
+		var tiles = [];
 		if (isOffline) {
 			setText(qualityTitle, '离线状态');
-			tiles = [
-				makeTile('最后在线', [el('strong', 'mf-dr-qval', format.formatLastSeen(c.last_seen, item.nowSec))], `上次接入：${c.access || '历史记录'}`),
-				makeTile('DHCP 状态', [el('strong', 'mf-dr-qval', c.dhcp_static ? '静态绑定' : (c.dhcp_expires != null ? '租约有效' : '无活跃租约'))], dhcpSub)
-			];
+			tiles.push(makeQualityTile('最后在线', [
+				el('strong', 'mf-dr-qval', formatLastSeenText(c.last_seen, item.nowSec))
+			], '上次接入：' + (c.access || '历史记录')));
+			tiles.push(makeQualityTile('DHCP 状态', [
+				el('strong', 'mf-dr-qval', c.dhcp_static ? '静态绑定' : (c.dhcp_expires != null ? '租约有效' : '无活跃租约'))
+			], dhcpSub));
 		} else if (w) {
 			setText(qualityTitle, '无线连接质量');
-			const sq = signalQuality(w.signal);
-			const specSub = [w.mhz && `${w.mhz} MHz`, w.nss && `${w.nss}×${w.nss} MIMO`].filter(Boolean).join(' · ') || w.band;
-			tiles = [
-				makeTile('信号强度', [createSignalBarsSvg(sq.bars, sq.cls), el('strong', 'mf-dr-qval', w.signal != null ? `${w.signal} dBm` : '—'), el('span', `mf-badge-sm ${sq.cls}`, sq.text)], w.noise != null ? `底噪 ${w.noise} dBm` : '无线信号强度'),
-				makeTile('无线规格', [el('strong', 'mf-dr-qval', w.wifi_gen || `Wi-Fi ${w.band}`)], specSub),
-				makeTile('物理协商速率', [el('strong', 'mf-dr-qval', w.rx_rate != null ? `↓ ${Math.round(w.rx_rate)} Mbps` : '—')], w.tx_rate != null ? `↑ ${Math.round(w.tx_rate)} Mbps · 物理协商` : '物理协商速率'),
-				connsTile
-			];
+			var sq = signalQuality(w.signal);
+			tiles.push(makeQualityTile('信号强度', [
+				createSignalBarsSvg(sq.bars, sq.cls),
+				el('strong', 'mf-dr-qval', w.signal != null ? (w.signal + ' dBm') : '—'),
+				el('span', 'mf-badge-sm ' + sq.cls, sq.text)
+			], w.noise != null ? ('底噪 ' + w.noise + ' dBm') : '无线信号强度'));
+
+			var specMain = w.wifi_gen || ('Wi-Fi ' + w.band);
+			var specSubParts = [];
+			if (w.mhz) specSubParts.push(w.mhz + ' MHz');
+			if (w.nss) specSubParts.push(w.nss + '×' + w.nss + ' MIMO');
+			if (!specSubParts.length) specSubParts.push(w.band);
+			tiles.push(makeQualityTile('无线规格', [
+				el('strong', 'mf-dr-qval', specMain)
+			], specSubParts.join(' · ')));
+
+			var rxStr = w.rx_rate != null ? ('↓ ' + Math.round(w.rx_rate) + ' Mbps') : '—';
+			var txStr = w.tx_rate != null ? ('↑ ' + Math.round(w.tx_rate) + ' Mbps · 物理协商') : '物理协商速率';
+			tiles.push(makeQualityTile('物理协商速率', [
+				el('strong', 'mf-dr-qval', rxStr)
+			], txStr));
+
+			tiles.push(makeQualityTile('活跃连接', [
+				el('strong', 'mf-dr-qval', connsCount + ' 条'),
+				el('span', 'mf-dr-qlink', '查看明细 ›')
+			], dhcpSub, openConnsFn));
 		} else {
 			setText(qualityTitle, '连接状态');
-			tiles = [makeTile('接入方式', [helpers.icon('wired', 'mf-ico'), el('strong', 'mf-dr-qval', '有线接入')], `接口 ${c.device || 'br-lan'}`), connsTile];
-		}
-		qualityGrid.replaceChildren(...tiles);
+			tiles.push(makeQualityTile('接入方式', [
+				helpers.icon('wired', 'mf-ico'),
+				el('strong', 'mf-dr-qval', '有线接入')
+			], '接口 ' + (c.device || 'br-lan')));
 
-		const setKv = (kv, val, title) => { show(kv.row, !!val); setText(kv.val, val || '—'); if (val && title) kv.row.title = title; };
-		setKv(ipv6Kv, c.ipv6, '点击复制 IPv6 地址');
-		setText(allocKv.val, c.dhcp_static ? 'DHCP 静态绑定' : (c.dhcp_expires != null ? 'DHCP 动态分配' : '静态地址 / 未知'));
-		setKv(origHostKv, c.custom_name && c.hostname && c.hostname !== c.custom_name ? c.hostname : '');
-		setKv(nameSrcKv, c.name_source ? (NAME_SOURCE_LABELS[c.name_source] || c.name_source) : '');
-		setKv(vendorKv, c.oui_vendor || '');
-		setText(viewConnsText, `查看该设备连接 (${connsCount})`);
+			tiles.push(makeQualityTile('活跃连接', [
+				el('strong', 'mf-dr-qval', connsCount + ' 条'),
+				el('span', 'mf-dr-qlink', '查看明细 ›')
+			], dhcpSub, openConnsFn));
+		}
+		qualityGrid.replaceChildren.apply(qualityGrid, tiles);
+
+		// Network info
+		if (c.ipv6) {
+			ipv6Row.style.display = '';
+			setText(ipv6Val, c.ipv6);
+			ipv6Row.title = '点击复制 IPv6 地址';
+		} else {
+			ipv6Row.style.display = 'none';
+		}
+		setText(allocVal, c.dhcp_static ? 'DHCP 静态绑定' : (c.dhcp_expires != null ? 'DHCP 动态分配' : '静态地址 / 未知'));
+		if (c.custom_name && c.hostname && c.hostname !== c.custom_name) {
+			origHostRow.style.display = '';
+			setText(origHostVal, c.hostname);
+		} else {
+			origHostRow.style.display = 'none';
+		}
+
+		setText(viewConnsText, '查看该设备连接 (' + connsCount + ')');
+	}
+
+	function open(item) {
+		currentMac = item.client.mac;
+		lastRealtimeSig = null;
+		lastDailySig = null;
+		staticPanel.reset();
+		toggleEdit(false);
+		render(item);
+		if (!isOpen) {
+			isOpen = true;
+			if (helpers && helpers.lockScroll)
+				helpers.lockScroll();
+		}
+		backdrop.style.display = 'flex';
+		requestAnimationFrame(function() {
+			backdrop.classList.add('is-open');
+		});
+		if (callbacks && callbacks.onChange)
+			callbacks.onChange(currentMac);
+	}
+
+	function sync(list) {
+		if (!isOpen || !currentMac)
+			return;
+		var found = (list || []).find(function(d) { return d.client.mac === currentMac; });
+		if (found)
+			render(found);
+	}
+
+	function close() {
+		if (!isOpen)
+			return;
+		isOpen = false;
+		if (helpers && helpers.closeSelects)
+			helpers.closeSelects();
+		if (helpers && helpers.unlockScroll)
+			helpers.unlockScroll();
+		currentMac = null;
+		staticPanel.reset();
+		toggleEdit(false);
+		backdrop.classList.remove('is-open');
+		setTimeout(function() {
+			if (!isOpen)
+				backdrop.style.display = 'none';
+		}, 200);
+		if (callbacks && callbacks.onChange)
+			callbacks.onChange(null);
 	}
 
 	return {
-		open(item) {
-			currentMac = item.client.mac; lastRealtimeSig = lastDailySig = null;
-			staticPanel.reset(); toggleEdit(false); render(item); sheet.open();
-			if (callbacks && callbacks.onChange) callbacks.onChange(currentMac);
-		},
-		sync(list) {
-			if (!sheet.isOpen() || !currentMac) return;
-			const found = (list || []).find(d => d.client.mac === currentMac);
-			if (found) render(found);
-		},
-		close: sheet.close,
-		isOpen: sheet.isOpen,
-		currentMac: () => currentMac
+		open: open,
+		sync: sync,
+		close: close,
+		isOpen: function() { return isOpen; },
+		currentMac: function() { return currentMac; }
 	};
 }
 
-return baseclass.extend({ createDeviceDrawer });
+return baseclass.extend({ createDeviceDrawer: createDeviceDrawer });

@@ -162,7 +162,7 @@ def build(out):
 		else:
 			post += (
 				'if command -v ubus >/dev/null 2>&1; then\n'
-				'  if ! ubus -v list maofan 2>/dev/null | grep -q \'"upstream_dns"\'; then\n'
+				'  if ! ubus -v list maofan 2>/dev/null | grep -q \'"network_save"\'; then\n'
 				'    /etc/init.d/rpcd reload >/dev/null 2>&1 || true\n  fi\nelse\n'
 				'  /etc/init.d/rpcd reload >/dev/null 2>&1 || true\nfi\n'
 				'/etc/init.d/maofan-collector enable >/dev/null 2>&1 || true\n'

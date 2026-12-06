@@ -3,157 +3,186 @@
 'require maofan.core as core';
 'require maofan.dom as dom';
 
-const { el, add, setText, show, svgNode } = dom;
-const BYTE_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1024, 2048, 5120, 10240, 20480, 51200, 102400];
-const pad2 = n => String(n).padStart(2, '0');
-const svgText = (x, y, text, attrs) => svgNode('text', Object.assign({ x, y, 'font-size': 11, 'text-anchor': 'middle', fill: 'var(--mf-muted)' }, attrs), text);
-const formatClock = (sec, withSec) => {
-	const d = new Date(sec * 1000), hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-	return withSec ? `${hm}:${pad2(d.getSeconds())}` : hm;
-};
+var el = dom.el;
+var add = dom.add;
+var svgNode = dom.svgNode;
 
-function makeGradients(downId, upId, downOp, upOp) {
-	return add(svgNode('defs'), [[downId, 'var(--mf-down)', downOp], [upId, 'var(--mf-up)', upOp]].map(([id, c, op]) =>
-		add(svgNode('linearGradient', { id, x1: '0', y1: '0', x2: '0', y2: '1' }), [
-			svgNode('stop', { offset: '0%', 'stop-color': c, 'stop-opacity': op }),
-			svgNode('stop', { offset: '100%', 'stop-color': c, 'stop-opacity': '0.01' })
-		])
-	));
-}
-
-function addGrid(target, x0, x1, y0, y1, count, onLine) {
-	for (let i = 0; i < count; i++) {
-		const y = y0 + (i / (count - 1)) * (y1 - y0), ys = y.toFixed(1);
-		target.appendChild(svgNode('line', {
-			x1: x0, x2: x1, y1: ys, y2: ys, stroke: 'var(--mf-border)',
-			'stroke-dasharray': i === count - 1 ? '' : '3,3', 'stroke-width': 1
-		}));
-		if (onLine) onLine(i, y);
-	}
-}
-
-function createTooltip(cls, totalLabel) {
-	const box = el('div', cls || 'mf-chart-tip', null, { style: { display: 'none' } });
-	const tipTime = el('div', 'mf-tip-time'), tipDown = el('strong'), tipUp = el('strong'), tipTotal = el('strong');
-	const tipTotalRow = add(el('div', 'mf-tip-row mf-tip-total'), [el('span', '', totalLabel || '全家合计'), tipTotal]);
-	add(box, [
-		tipTime,
-		add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), tipDown]),
-		add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), tipUp]),
-		tipTotalRow
-	]);
-	return {
-		el: box,
-		set(title, rx, tx, total) {
-			setText(tipTime, title); setText(tipDown, rx); setText(tipUp, tx);
-			show(tipTotalRow, total != null);
-			if (total != null) setText(tipTotal, total);
-		},
-		position(pct, flipAt, pad) {
-			const right = pct > flipAt, p = pad || 0;
-			box.style.display = '';
-			box.style.left = right ? '' : `${pct + p}%`;
-			box.style.right = right ? `${100 - pct + p}%` : '';
-			box.classList.toggle('is-right', right);
-		}
-	};
-}
-
-function addBarPair(g, cx, y1, h, rx, tx, max, barW, gapW, radius) {
-	const half = gapW / 2;
-	[[rx, cx - barW - half, 'var(--mf-down)', '0.92'], [tx, cx + half, 'var(--mf-up)', '0.88']].forEach(([v, x, color, op]) => {
-		const bh = v > 0 ? Math.max(3, (v / max) * h) : 2;
-		g.appendChild(svgNode('rect', {
-			x: x.toFixed(1), y: (y1 - bh).toFixed(1), width: barW.toFixed(1), height: bh.toFixed(1),
-			rx: radius, fill: v > 0 ? color : 'var(--mf-border)', opacity: v > 0 ? op : '0.45'
-		}));
-	});
+function formatClock(unixSec, withSeconds) {
+	var d = new Date(unixSec * 1000);
+	var hh = String(d.getHours()).padStart(2, '0');
+	var mm = String(d.getMinutes()).padStart(2, '0');
+	if (!withSeconds)
+		return hh + ':' + mm;
+	var ss = String(d.getSeconds()).padStart(2, '0');
+	return hh + ':' + mm + ':' + ss;
 }
 
 function createSparkline(values, colorVar) {
-	const w = 60, h = 17;
-	const svg = svgNode('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true', class: 'mf-spark' });
-	const pts = (values || []).filter(v => v != null && Number.isFinite(v));
+	var w = 60, h = 17;
+	var svg = svgNode('svg', { viewBox: '0 0 ' + w + ' ' + h, 'aria-hidden': 'true', class: 'mf-spark' });
+	var pts = (values || []).filter(function(v) { return v != null && Number.isFinite(v); });
 	if (pts.length < 2) {
-		svg.appendChild(svgNode('line', { x1: 2, x2: w - 2, y1: h - 3, y2: h - 3, stroke: 'var(--mf-border)', 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
+		svg.appendChild(svgNode('line', {
+			x1: 2,
+			x2: w - 2,
+			y1: h - 3,
+			y2: h - 3,
+			stroke: 'var(--mf-border)',
+			'stroke-width': 1.4,
+			'stroke-linecap': 'round'
+		}));
 		return svg;
 	}
-	const peak = Math.max(...pts), max = peak > 0 ? peak : 1;
-	const d = pts.map((v, i) => `${i ? 'L' : 'M'}${(2 + (i / (pts.length - 1)) * (w - 4)).toFixed(1)},${((h - 2.5) - (v / max) * (h - 5)).toFixed(1)}`).join('');
-	svg.appendChild(svgNode('path', { d, fill: 'none', stroke: colorVar, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+	var max = Math.max.apply(null, pts);
+	if (max <= 0)
+		max = 1;
+	var d = '';
+	pts.forEach(function(v, idx) {
+		var x = 2 + (idx / (pts.length - 1)) * (w - 4);
+		var y = (h - 2.5) - (v / max) * (h - 5);
+		d += (idx === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
+	});
+	svg.appendChild(svgNode('path', {
+		d: d,
+		fill: 'none',
+		stroke: colorVar,
+		'stroke-width': 1.6,
+		'stroke-linecap': 'round',
+		'stroke-linejoin': 'round'
+	}));
 	return svg;
 }
 
-const niceByteCeiling = peak => {
-	if (peak <= 0) return 10 * 1048576;
-	const mb = peak / 1048576;
-	return (BYTE_STEPS.find(s => mb <= s) || Math.ceil(mb / 102400) * 102400) * 1048576;
-};
-
-const formatAxisBytes = b => {
-	if (b <= 0) return '0 MB';
-	const [unit, div] = b >= 1073741824 ? ['GB', 1073741824] : ['MB', 1048576];
-	const v = b / div;
-	return `${v >= 10 ? Math.round(v) : v.toFixed(1)} ${unit}`;
-};
-
 function createTrafficChart(container) {
-	const state = { mode: 'line', samples: [], seconds: 300, start: 0, max: 10, hoverX: null, barSig: null, lineSig: null };
-	let hoverFrame = null, lineAxisSig = null, clockLabels = [], destroyed = false;
-	const svg = svgNode('svg', { viewBox: '0 0 720 218', role: 'img', class: 'mf-chart-svg' });
-	const tip = createTooltip('mf-chart-tip', '全家合计');
-	add(container, [svg, tip.el]);
+	var state = { mode: 'line', samples: [], seconds: 300, start: 0, max: 10, hoverX: null, barSig: null, lineSig: null };
+	var hoverFrame = null;
+	var lineAxisSig = null;
+	var clockLabels = [];
+	var destroyed = false;
+	var svg = svgNode('svg', { viewBox: '0 0 720 218', role: 'img', class: 'mf-chart-svg' });
+	var tooltip = el('div', 'mf-chart-tip');
+	tooltip.style.display = 'none';
+	var tipTime = el('div', 'mf-tip-time');
+	var tipDown = el('strong');
+	var tipUp = el('strong');
+	var tipTotal = el('strong');
+	var tipTotalRow = add(el('div', 'mf-tip-row mf-tip-total'), [el('span', '', '全家合计'), tipTotal]);
+	add(tooltip, [tipTime,
+		add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), tipDown]),
+		add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), tipUp]), tipTotalRow]);
+	function setTooltip(title, rx, tx, total) {
+		dom.setText(tipTime, title);
+		dom.setText(tipDown, rx);
+		dom.setText(tipUp, tx);
+		tipTotalRow.style.display = total == null ? 'none' : '';
+		if (total != null) dom.setText(tipTotal, total);
+	}
+	add(container, [svg, tooltip]);
 
-	let X0 = 58, W = 706 - X0;
-	const X1 = 706, Y0 = 18, Y1 = 178, H = Y1 - Y0;
-	const setAxisLeft = val => { X0 = val; W = X1 - X0; };
-	const calcY = bps => Y1 - (Math.min(state.max, Math.max(0, (bps || 0) * 8 / 1e6)) / state.max) * H;
+	var X0 = 58, X1 = 706, W = X1 - X0, Y0 = 18, Y1 = 178, H = Y1 - Y0;
+	function setAxisLeft(val) {
+		X0 = val;
+		W = X1 - X0;
+	}
 
-	const gridLayer = svgNode('g'), areaLayer = svgNode('g'), lineLayer = svgNode('g'), axisLayer = svgNode('g'), hoverLayer = svgNode('g');
-	const hoverLine = svgNode('line', { y1: Y0, y2: Y1, stroke: 'var(--mf-muted)', 'stroke-width': 1, 'stroke-dasharray': '3,3', opacity: '0.65' });
-	const dotDown = svgNode('circle', { r: 4, fill: 'var(--mf-down)', stroke: 'var(--mf-card)', 'stroke-width': 2 });
-	const dotUp = svgNode('circle', { r: 4, fill: 'var(--mf-up)', stroke: 'var(--mf-card)', 'stroke-width': 2 });
+	// Build reusable defs & layers
+	var defs = svgNode('defs');
+	var gDown = svgNode('linearGradient', { id: 'mf-grad-down', x1: '0', y1: '0', x2: '0', y2: '1' });
+	gDown.appendChild(svgNode('stop', { offset: '0%', 'stop-color': 'var(--mf-down)', 'stop-opacity': '0.26' }));
+	gDown.appendChild(svgNode('stop', { offset: '100%', 'stop-color': 'var(--mf-down)', 'stop-opacity': '0.01' }));
+	var gUp = svgNode('linearGradient', { id: 'mf-grad-up', x1: '0', y1: '0', x2: '0', y2: '1' });
+	gUp.appendChild(svgNode('stop', { offset: '0%', 'stop-color': 'var(--mf-up)', 'stop-opacity': '0.16' }));
+	gUp.appendChild(svgNode('stop', { offset: '100%', 'stop-color': 'var(--mf-up)', 'stop-opacity': '0.01' }));
+	defs.appendChild(gDown);
+	defs.appendChild(gUp);
+
+	var gridLayer = svgNode('g');
+	var areaLayer = svgNode('g');
+	var lineLayer = svgNode('g');
+	var axisLayer = svgNode('g');
+	var hoverLayer = svgNode('g');
+
+	var hoverLine = svgNode('line', { y1: Y0, y2: Y1, stroke: 'var(--mf-muted)', 'stroke-width': 1, 'stroke-dasharray': '3,3', opacity: '0.65' });
+	var dotDown = svgNode('circle', { r: 4, fill: 'var(--mf-down)', stroke: 'var(--mf-card)', 'stroke-width': 2 });
+	var dotUp = svgNode('circle', { r: 4, fill: 'var(--mf-up)', stroke: 'var(--mf-card)', 'stroke-width': 2 });
 	hoverLayer.style.display = 'none';
-	add(hoverLayer, [hoverLine, dotDown, dotUp]);
-	add(svg, [makeGradients('mf-grad-down', 'mf-grad-up', '0.26', '0.16'), gridLayer, areaLayer, lineLayer, axisLayer, hoverLayer]);
+	hoverLayer.appendChild(hoverLine);
+	hoverLayer.appendChild(dotDown);
+	hoverLayer.appendChild(dotUp);
 
-	const drawYAxis = labelFor => addGrid(gridLayer, X0, X1, Y0, Y1, 5, (i, y) => {
-		axisLayer.appendChild(svgText(X0 - 8, (y + 4).toFixed(1), labelFor(1 - i / 4), { 'text-anchor': 'end' }));
-	});
+	svg.appendChild(defs);
+	svg.appendChild(gridLayer);
+	svg.appendChild(areaLayer);
+	svg.appendChild(lineLayer);
+	svg.appendChild(axisLayer);
+	svg.appendChild(hoverLayer);
+
+	function calcY(bytesPerSec) {
+		var mbps = Math.min(state.max, Math.max(0, (bytesPerSec || 0) * 8 / 1e6));
+		return Y1 - (mbps / state.max) * H;
+	}
+
+	function updateHover(clientX) {
+		if (state.mode !== 'line')
+			return;
+		var rect = svg.getBoundingClientRect();
+		if (!rect.width)
+			return;
+		var svgX = ((clientX - rect.left) / rect.width) * 720;
+		if (svgX < X0 || svgX > X1 || !state.samples.length) {
+			hideHover();
+			return;
+		}
+		var targetTime = state.start + ((svgX - X0) / W) * state.seconds;
+		// Samples are sorted once per data update; locate the two surrounding times.
+		var lo = 0, hi = state.samples.length;
+		while (lo < hi) {
+			var mid = (lo + hi) >>> 1;
+			if (state.samples[mid].time < targetTime) lo = mid + 1;
+			else hi = mid;
+		}
+		var before = state.samples[lo - 1];
+		var after = state.samples[lo];
+		var best = !before ? after : (!after || targetTime - before.time <= after.time - targetTime ? before : after);
+		var bestDist = best ? Math.abs(best.time - targetTime) : Infinity;
+		if (!best || bestDist > Math.max(15, state.seconds / 25)) {
+			hideHover();
+			return;
+		}
+		var px = X0 + ((best.time - state.start) / state.seconds) * W;
+		var yDown = calcY(best.rx);
+		var yUp = calcY(best.tx);
+
+		hoverLine.setAttribute('x1', px.toFixed(1));
+		hoverLine.setAttribute('x2', px.toFixed(1));
+		dotDown.setAttribute('cx', px.toFixed(1));
+		dotDown.setAttribute('cy', yDown.toFixed(1));
+		dotUp.setAttribute('cx', px.toFixed(1));
+		dotUp.setAttribute('cy', yUp.toFixed(1));
+		hoverLayer.style.display = '';
+
+		setTooltip(formatClock(best.time, true), core.rate(best.rx), core.rate(best.tx));
+		tooltip.style.display = '';
+		var leftPct = (px / 720) * 100;
+		tooltip.style.left = leftPct > 72 ? '' : (leftPct + '%');
+		tooltip.style.right = leftPct > 72 ? ((100 - leftPct) + '%') : '';
+		tooltip.classList.toggle('is-right', leftPct > 72);
+	}
 
 	function hideHover() {
 		state.hoverX = null;
 		if (hoverFrame != null) cancelAnimationFrame(hoverFrame);
 		hoverFrame = null;
-		hoverLayer.style.display = tip.el.style.display = 'none';
+		hoverLayer.style.display = 'none';
+		tooltip.style.display = 'none';
 	}
 
-	function updateHover(clientX) {
-		if (state.mode !== 'line') return;
-		const rect = svg.getBoundingClientRect();
-		if (!rect.width) return;
-		const svgX = ((clientX - rect.left) / rect.width) * 720;
-		if (svgX < X0 || svgX > X1 || !state.samples.length) return hideHover();
-		const targetTime = state.start + ((svgX - X0) / W) * state.seconds;
-		let lo = 0, hi = state.samples.length;
-		while (lo < hi) { const mid = (lo + hi) >>> 1; if (state.samples[mid].time < targetTime) lo = mid + 1; else hi = mid; }
-		const before = state.samples[lo - 1], after = state.samples[lo];
-		const best = !before ? after : (!after || targetTime - before.time <= after.time - targetTime ? before : after);
-		if (!best || Math.abs(best.time - targetTime) > Math.max(15, state.seconds / 25)) return hideHover();
-		const px = X0 + ((best.time - state.start) / state.seconds) * W, pxStr = px.toFixed(1);
-		hoverLine.setAttribute('x1', pxStr); hoverLine.setAttribute('x2', pxStr);
-		dotDown.setAttribute('cx', pxStr); dotDown.setAttribute('cy', calcY(best.rx).toFixed(1));
-		dotUp.setAttribute('cx', pxStr); dotUp.setAttribute('cy', calcY(best.tx).toFixed(1));
-		hoverLayer.style.display = '';
-		tip.set(formatClock(best.time, true), core.rate(best.rx), core.rate(best.tx));
-		tip.position((px / 720) * 100, 72);
-	}
-
-	svg.addEventListener('mousemove', e => {
-		if (state.mode !== 'line') return;
+	svg.addEventListener('mousemove', function(e) {
+		if (state.mode !== 'line')
+			return;
 		state.hoverX = e.clientX;
 		if (hoverFrame == null) {
-			hoverFrame = requestAnimationFrame(() => {
+			hoverFrame = requestAnimationFrame(function() {
 				hoverFrame = null;
 				if (!destroyed && state.hoverX != null) updateHover(state.hoverX);
 			});
@@ -161,155 +190,348 @@ function createTrafficChart(container) {
 	});
 	svg.addEventListener('mouseleave', hideHover);
 
+	function niceByteCeiling(peakBytes) {
+		if (peakBytes <= 0)
+			return 10 * 1048576;
+		var mb = peakBytes / 1048576;
+		var steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1024, 2048, 5120, 10240, 20480, 51200, 102400];
+		for (var i = 0; i < steps.length; i++) {
+			if (mb <= steps[i])
+				return steps[i] * 1048576;
+		}
+		return Math.ceil(mb / 102400) * 102400 * 1048576;
+	}
+
+	function formatAxisBytes(b) {
+		if (b <= 0)
+			return '0 MB';
+		if (b >= 1073741824) {
+			var g = b / 1073741824;
+			return (g >= 10 ? Math.round(g) : g.toFixed(1)) + ' GB';
+		}
+		var m = b / 1048576;
+		return (m >= 10 ? Math.round(m) : m.toFixed(1)) + ' MB';
+	}
+
 	function updateBars(mode, stats) {
 		if (destroyed) return;
-		const isToday = mode === 'today', count = isToday ? 24 : 7;
-		const src = isToday
-			? (stats && Array.isArray(stats.hourly) && stats.hourly.length === 24 ? stats.hourly : [])
-			: ((stats && Array.isArray(stats.daily)) ? stats.daily : []);
-		const dates = (stats && Array.isArray(stats.dates)) ? stats.dates : [];
-		const curIdx = isToday ? (stats && stats.current_hour != null ? stats.current_hour : -1) : 6;
-		const rows = [], labels = [], tipTitles = [];
-		for (let i = 0; i < count; i++) {
-			const [rx = 0, tx = 0] = src[i] || [];
-			rows.push([rx, tx]);
-			if (isToday) {
-				const hh = pad2(i);
-				labels.push(i % 3 === 0 || i === 23 ? `${hh}:00` : '');
-				tipTitles.push(`今日 ${hh}:00 - ${pad2((i + 1) % 24)}:00`);
-			} else {
-				const ds = dates[i] || '';
-				labels.push(i === 6 ? '今日' : (ds.length >= 10 ? ds.slice(5) : ds));
-				tipTitles.push(i === 6 && ds ? `今日 · ${ds.slice(5)}` : (ds || `第 ${i + 1} 天`));
+		var rows = [];
+		var labels = [];
+		var tipTitles = [];
+		var curIdx = -1;
+		if (mode === 'today') {
+			var hourly = (stats && Array.isArray(stats.hourly) && stats.hourly.length === 24) ? stats.hourly : [];
+			curIdx = stats && stats.current_hour != null ? stats.current_hour : -1;
+			for (var h = 0; h < 24; h++) {
+				var pair = hourly[h] || [0, 0];
+				var hh = String(h).padStart(2, '0');
+				var hhNext = String((h + 1) % 24).padStart(2, '0');
+				rows.push([pair[0] || 0, pair[1] || 0]);
+				labels.push(h % 3 === 0 || h === 23 ? (hh + ':00') : '');
+				tipTitles.push('今日 ' + hh + ':00 - ' + hhNext + ':00');
+			}
+		} else {
+			var dates = (stats && Array.isArray(stats.dates)) ? stats.dates : [];
+			var daily = (stats && Array.isArray(stats.daily)) ? stats.daily : [];
+			curIdx = 6;
+			for (var d = 0; d < 7; d++) {
+				var dp = daily[d] || [0, 0];
+				var ds = dates[d] || '';
+				rows.push([dp[0] || 0, dp[1] || 0]);
+				labels.push(d === 6 ? '今日' : (ds.length >= 10 ? ds.slice(5) : ds));
+				tipTitles.push(d === 6 && ds ? ('今日 · ' + ds.slice(5)) : (ds || ('第 ' + (d + 1) + ' 天')));
 			}
 		}
-		const sig = `${mode}|${curIdx}|${JSON.stringify(rows)}|${JSON.stringify(labels)}`;
-		if (state.mode === mode && state.barSig === sig) return;
-		state.mode = mode; lineAxisSig = null; clockLabels = []; state.barSig = sig;
+
+		var sig = mode + '|' + curIdx + '|' + JSON.stringify(rows) + '|' + JSON.stringify(labels);
+		if (state.mode === mode && state.barSig === sig)
+			return;
+		state.mode = mode;
+		lineAxisSig = null;
+		clockLabels = [];
+		state.barSig = sig;
 		hideHover();
 
-		svg.setAttribute('aria-label', isToday ? '今日全家庭每小时上下行流量' : '最近 7 天全家庭每日上下行流量');
-		[gridLayer, areaLayer, lineLayer, axisLayer].forEach(l => l.replaceChildren());
-		const peak = rows.reduce((m, [rx, tx]) => Math.max(m, rx, tx), 0);
-		const maxBytes = niceByteCeiling(peak);
-		setAxisLeft(formatAxisBytes(maxBytes).length >= 7 ? 62 : 58);
-		drawYAxis(ratio => formatAxisBytes(maxBytes * ratio));
+		svg.setAttribute('aria-label', mode === 'today' ? '今日全家庭每小时上下行流量' : '最近 7 天全家庭每日上下行流量');
+		gridLayer.replaceChildren();
+		areaLayer.replaceChildren();
+		lineLayer.replaceChildren();
+		axisLayer.replaceChildren();
 
-		const slotW = W / count, barW = isToday ? Math.max(5, Math.min(9, slotW * 0.34)) : 18, gapW = isToday ? 1.5 : 4;
-		const hoverBg = svgNode('rect', { y: Y0 - 2, width: Math.max(10, slotW - 4).toFixed(1), height: (H + 4).toFixed(1), rx: 6, class: 'mf-bar-hover-bg' });
+		var peak = 0;
+		rows.forEach(function(r) {
+			if (r[0] > peak) peak = r[0];
+			if (r[1] > peak) peak = r[1];
+		});
+		var maxBytes = niceByteCeiling(peak);
+		setAxisLeft(formatAxisBytes(maxBytes).length >= 7 ? 62 : 58);
+
+		for (var i = 0; i < 5; i++) {
+			var y = Y0 + (i / 4) * H;
+			gridLayer.appendChild(svgNode('line', {
+				x1: X0, x2: X1, y1: y.toFixed(1), y2: y.toFixed(1),
+				stroke: 'var(--mf-border)', 'stroke-dasharray': i === 4 ? '' : '3,3', 'stroke-width': 1
+			}));
+			var val = maxBytes * (1 - i / 4);
+			var yt = svgNode('text', { x: X0 - 8, y: (y + 4).toFixed(1), 'font-size': 11, 'text-anchor': 'end', fill: 'var(--mf-muted)' });
+			yt.textContent = formatAxisBytes(val);
+			axisLayer.appendChild(yt);
+		}
+
+		var n = rows.length;
+		var slotW = W / n;
+		var barW = mode === 'today' ? Math.max(5, Math.min(9, slotW * 0.34)) : 18;
+		var gapW = mode === 'today' ? 1.5 : 4;
+
+		var hoverBg = svgNode('rect', {
+			y: Y0 - 2,
+			width: Math.max(10, slotW - 4).toFixed(1),
+			height: (H + 4).toFixed(1),
+			rx: 6,
+			class: 'mf-bar-hover-bg'
+		});
 		hoverBg.style.display = 'none';
 		areaLayer.appendChild(hoverBg);
 
-		rows.forEach(([rx, tx], idx) => {
-			const cx = X0 + slotW * (idx + 0.5);
-			const g = svgNode('g', { class: 'mf-bar-hover-slot' });
-			addBarPair(g, cx, Y1, H, rx, tx, maxBytes, barW, gapW, isToday ? 2 : 4);
+		function showSlot(idx, cx, rx, tx) {
+			hoverBg.setAttribute('x', (X0 + slotW * idx + 2).toFixed(1));
+			hoverBg.style.display = '';
+			setTooltip(tipTitles[idx], core.bytes(rx), core.bytes(tx), core.bytes(rx + tx));
+			tooltip.style.display = '';
+			var leftPct = (cx / 720) * 100;
+			tooltip.style.left = leftPct > 68 ? '' : (leftPct + '%');
+			tooltip.style.right = leftPct > 68 ? ((100 - leftPct) + '%') : '';
+			tooltip.classList.toggle('is-right', leftPct > 68);
+		}
+
+		rows.forEach(function(pair, idx) {
+			var rx = pair[0], tx = pair[1];
+			var cx = X0 + slotW * (idx + 0.5);
+			var rxH = rx > 0 ? Math.max(3, (rx / maxBytes) * H) : 2;
+			var txH = tx > 0 ? Math.max(3, (tx / maxBytes) * H) : 2;
+			var g = svgNode('g', { class: 'mf-bar-hover-slot' });
+
+			g.appendChild(svgNode('rect', {
+				x: (cx - barW - gapW / 2).toFixed(1),
+				y: (Y1 - rxH).toFixed(1),
+				width: barW.toFixed(1),
+				height: rxH.toFixed(1),
+				rx: mode === 'today' ? 2 : 4,
+				fill: rx > 0 ? 'var(--mf-down)' : 'var(--mf-border)',
+				opacity: rx > 0 ? '0.92' : '0.45'
+			}));
+			g.appendChild(svgNode('rect', {
+				x: (cx + gapW / 2).toFixed(1),
+				y: (Y1 - txH).toFixed(1),
+				width: barW.toFixed(1),
+				height: txH.toFixed(1),
+				rx: mode === 'today' ? 2 : 4,
+				fill: tx > 0 ? 'var(--mf-up)' : 'var(--mf-border)',
+				opacity: tx > 0 ? '0.88' : '0.45'
+			}));
+
 			if (labels[idx]) {
-				axisLayer.appendChild(svgText(cx.toFixed(1), 204, labels[idx], {
-					fill: idx === curIdx ? 'var(--mf-ink)' : 'var(--mf-muted)', 'font-weight': idx === curIdx ? '650' : '400'
-				}));
+				var xl = svgNode('text', {
+					x: cx.toFixed(1),
+					y: 204,
+					'font-size': 11,
+					'text-anchor': 'middle',
+					fill: idx === curIdx ? 'var(--mf-ink)' : 'var(--mf-muted)',
+					'font-weight': idx === curIdx ? '650' : '400'
+				});
+				xl.textContent = labels[idx];
+				axisLayer.appendChild(xl);
 			}
-			const hit = svgNode('rect', { x: (X0 + slotW * idx).toFixed(1), y: Y0 - 4, width: slotW.toFixed(1), height: H + 30, fill: 'transparent' });
-			const onSlot = () => {
-				hoverBg.setAttribute('x', (X0 + slotW * idx + 2).toFixed(1));
-				hoverBg.style.display = '';
-				tip.set(tipTitles[idx], core.bytes(rx), core.bytes(tx), core.bytes(rx + tx));
-				tip.position((cx / 720) * 100, 68);
-			};
-			hit.addEventListener('mouseenter', onSlot);
-			hit.addEventListener('click', onSlot);
+
+			var hit = svgNode('rect', {
+				x: (X0 + slotW * idx).toFixed(1),
+				y: Y0 - 4,
+				width: slotW.toFixed(1),
+				height: H + 30,
+				fill: 'transparent'
+			});
+			hit.addEventListener('mouseenter', function() { showSlot(idx, cx, rx, tx); });
+			hit.addEventListener('click', function() { showSlot(idx, cx, rx, tx); });
 			g.appendChild(hit);
 			lineLayer.appendChild(g);
 		});
 
 		if (peak <= 0) {
-			axisLayer.appendChild(svgText(380, 102, isToday ? '今日按小时统计已启动，随家庭流量自动累积' : '近 7 天统计已启动，随家庭流量自动累积', { 'font-size': 12 }));
+			var emptyNote = svgNode('text', { x: 380, y: 102, 'font-size': 12, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
+			emptyNote.textContent = mode === 'today' ? '今日按小时统计已启动，随家庭流量自动累积' : '近 7 天统计已启动，随家庭流量自动累积';
+			axisLayer.appendChild(emptyNote);
 		}
-		svg.onmouseleave = () => { hoverBg.style.display = tip.el.style.display = 'none'; };
+
+		svg.onmouseleave = function() {
+			hoverBg.style.display = 'none';
+			tooltip.style.display = 'none';
+		};
 	}
 
 	function update(samples, seconds) {
 		if (destroyed) return;
-		const sig = `${seconds}:${(samples || []).length}|` + (samples || []).map(s => s ? `${s.time},${s.rx == null ? '' : s.rx},${s.tx == null ? '' : s.tx}` : ',,').join('|');
+		var sig = seconds + '|' + JSON.stringify(samples.map(function(s) { return [s.time, s.rx, s.tx]; }));
 		if (state.mode === 'line' && state.lineSig === sig) return;
-		state.lineSig = sig; state.mode = 'line'; state.barSig = null; svg.onmouseleave = null;
-		state.samples = samples; state.seconds = seconds;
-		svg.setAttribute('aria-label', `最近 ${seconds / 60} 分钟上下行流量曲线`);
-		areaLayer.replaceChildren(); lineLayer.replaceChildren();
+		state.lineSig = sig;
+		state.mode = 'line';
+		state.barSig = null;
+		svg.onmouseleave = null;
+		state.samples = samples;
+		state.seconds = seconds;
+		svg.setAttribute('aria-label', '最近 ' + (seconds / 60) + ' 分钟上下行流量曲线');
 
-		const end = samples.length ? samples[samples.length - 1].time : 0, start = end - seconds;
-		const valid = [], inWindow = [];
-		let peakBytes = 0, sorted = true, prevT = -Infinity;
-		for (const s of samples) {
-			if (!s || s.time < prevT) sorted = false;
-			if (s && s.time >= prevT) prevT = s.time;
-			if (!s || s.rx == null) continue;
-			valid.push(s);
-			if (s.time >= start) { inWindow.push(s); peakBytes = Math.max(peakBytes, s.rx || 0, s.tx || 0); }
-		}
+		areaLayer.replaceChildren();
+		lineLayer.replaceChildren();
+
+		var valid = samples.filter(function(s) { return s.rx != null; });
 		if (!valid.length) {
-			gridLayer.replaceChildren(); axisLayer.replaceChildren(); lineAxisSig = null; clockLabels = [];
-			axisLayer.appendChild(svgText(360, 108, '正在采集真实流量…', { 'font-size': 13 }));
-			return hideHover();
+			gridLayer.replaceChildren();
+			axisLayer.replaceChildren();
+			lineAxisSig = null;
+			clockLabels = [];
+			var emptyText = svgNode('text', { x: 360, y: 108, 'font-size': 13, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
+			emptyText.textContent = '正在采集真实流量…';
+			axisLayer.appendChild(emptyText);
+			hideHover();
+			return;
 		}
 
-		const mbps = peakBytes * 8 / 1e6;
-		const max = mbps <= 0.5 ? 1 : mbps <= 2 ? 2 : mbps <= 5 ? 5 : mbps <= 10 ? 10
-			: mbps <= 100 ? Math.ceil(mbps / 10) * 10 : mbps <= 400 ? Math.ceil(mbps / 40) * 40 : Math.ceil(mbps / 100) * 100;
-		state.start = start; state.max = max;
-		state.samples = sorted ? inWindow : inWindow.slice().sort((a, b) => a.time - b.time);
+		var end = samples[samples.length - 1].time;
+		var start = end - seconds;
+		var inWindow = valid.filter(function(s) { return s.time >= start; });
+		var peakBytes = inWindow.length
+			? Math.max.apply(null, inWindow.map(function(s) { return Math.max(s.rx || 0, s.tx || 0); }))
+			: 0;
+		var peakMbps = peakBytes * 8 / 1e6;
+		var max = peakMbps <= 0.5 ? 1
+			: peakMbps <= 2 ? 2
+			: peakMbps <= 5 ? 5
+			: peakMbps <= 10 ? 10
+			: peakMbps <= 100 ? Math.ceil(peakMbps / 10) * 10
+			: peakMbps <= 400 ? Math.ceil(peakMbps / 40) * 40
+			: Math.ceil(peakMbps / 100) * 100;
+
+		state.start = start;
+		state.samples = inWindow.slice().sort(function(a, b) { return a.time - b.time; });
+		state.max = max;
 		setAxisLeft(max >= 1000 ? 62 : (max >= 100 ? 65 : 58));
 
-		const axisSig = `${max}|${X0}`;
+		// Rebuild the static grid and Y labels only when the scale changes.
+		var axisSig = max + '|' + X0;
 		if (lineAxisSig !== axisSig) {
 			lineAxisSig = axisSig;
-			gridLayer.replaceChildren(); axisLayer.replaceChildren(); clockLabels = [];
-			drawYAxis(ratio => {
-				const v = max * ratio;
-				return v >= 1000
-					? `${v / 1000 >= 10 ? Math.round(v / 1000) : (v / 1000).toFixed(1).replace(/\.0$/, '')} Gbps`
-					: `${max <= 2 ? v.toFixed(1) : Math.round(v)} Mbps`;
-			});
+			gridLayer.replaceChildren();
+			axisLayer.replaceChildren();
+			clockLabels = [];
+			for (var i = 0; i < 5; i++) {
+				var y = Y0 + (i / 4) * H;
+				gridLayer.appendChild(svgNode('line', {
+					x1: X0,
+					x2: X1,
+					y1: y.toFixed(1),
+					y2: y.toFixed(1),
+					stroke: 'var(--mf-border)',
+					'stroke-dasharray': i === 4 ? '' : '3,3',
+					'stroke-width': 1
+				}));
+				var labelVal = max * (1 - i / 4);
+				var labelText;
+				if (labelVal >= 1000) {
+					var gbps = labelVal / 1000;
+					labelText = (gbps >= 10 ? Math.round(gbps) : gbps.toFixed(1).replace(/\.0$/, '')) + ' Gbps';
+				} else {
+					labelText = (max <= 2 ? labelVal.toFixed(1) : Math.round(labelVal)) + ' Mbps';
+				}
+				var t = svgNode('text', { x: X0 - 8, y: (y + 4).toFixed(1), 'font-size': 11, 'text-anchor': 'end', fill: 'var(--mf-muted)' });
+				t.textContent = labelText;
+				axisLayer.appendChild(t);
+			}
 		}
 
-		const gapLimit = Math.max(15, seconds / 20);
-		[['rx', 'mf-grad-down', 'var(--mf-down)'], ['tx', 'mf-grad-up', 'var(--mf-up)']].forEach(([key, grad, stroke]) => {
-			const segments = [];
-			let seg = [];
-			// Missing values split each direction independently; keep the full sample stream.
-			for (const s of samples) {
-				if (!s || s.time < start || s[key] == null || (seg.length && s.time - seg[seg.length - 1].time > gapLimit)) {
-					if (seg.length) { segments.push(seg); seg = []; }
-					if (!s || s.time < start || s[key] == null) continue;
+		// Split into continuous segments and render area + stroke
+		var gapLimit = Math.max(15, seconds / 20);
+		['rx', 'tx'].forEach(function(key) {
+			var segments = [];
+			var seg = [];
+			samples.forEach(function(s) {
+				if (s.time < start || s[key] == null) {
+					if (seg.length) {
+						segments.push(seg);
+						seg = [];
+					}
+					return;
+				}
+				if (seg.length && (s.time - seg[seg.length - 1].time) > gapLimit) {
+					segments.push(seg);
+					seg = [];
 				}
 				seg.push(s);
-			}
-			if (seg.length) segments.push(seg);
-			segments.forEach(pts => {
-				let firstX = 0, lastX = 0;
-				const lineD = pts.map((s, idx) => {
-					const x = X0 + ((s.time - start) / seconds) * W;
-					if (!idx) firstX = x; lastX = x;
-					return `${idx ? 'L' : 'M'}${x.toFixed(1)},${calcY(s[key]).toFixed(1)}`;
-				}).join('');
+			});
+			if (seg.length)
+				segments.push(seg);
+
+			segments.forEach(function(pts) {
+				var lineD = '';
+				var firstX = 0, lastX = 0;
+				pts.forEach(function(s, idx) {
+					var x = X0 + ((s.time - start) / seconds) * W;
+					var y = calcY(s[key]);
+					if (idx === 0)
+						firstX = x;
+					lastX = x;
+					lineD += (idx === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
+				});
 				if (pts.length >= 2) {
-					areaLayer.appendChild(svgNode('path', { d: `${lineD}L${lastX.toFixed(1)},${Y1}L${firstX.toFixed(1)},${Y1}Z`, fill: `url(#${grad})` }));
+					var areaD = lineD + 'L' + lastX.toFixed(1) + ',' + Y1 + 'L' + firstX.toFixed(1) + ',' + Y1 + 'Z';
+					areaLayer.appendChild(svgNode('path', {
+						d: areaD,
+						fill: key === 'rx' ? 'url(#mf-grad-down)' : 'url(#mf-grad-up)'
+					}));
 				}
-				lineLayer.appendChild(svgNode('path', { d: lineD, fill: 'none', stroke, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+				lineLayer.appendChild(svgNode('path', {
+					d: lineD,
+					fill: 'none',
+					stroke: key === 'rx' ? 'var(--mf-down)' : 'var(--mf-up)',
+					'stroke-width': 2.2,
+					'stroke-linejoin': 'round',
+					'stroke-linecap': 'round'
+				}));
 			});
 		});
 
-		for (let k = 0; k <= 5; k++) {
-			if (!clockLabels[k]) {
-				clockLabels[k] = svgText((X0 + (k / 5) * W).toFixed(1), 204, '', { 'text-anchor': k === 0 ? 'start' : (k === 5 ? 'end' : 'middle') });
-				axisLayer.appendChild(clockLabels[k]);
+		// X-axis clock labels
+		var ticks = 5;
+		for (var k = 0; k <= ticks; k++) {
+			var txPos = X0 + (k / ticks) * W;
+			var ts = Math.round(start + (k / ticks) * seconds);
+			var anchor = k === 0 ? 'start' : (k === ticks ? 'end' : 'middle');
+			var xLabel = clockLabels[k];
+			if (!xLabel) {
+				xLabel = svgNode('text', {
+					x: txPos.toFixed(1), y: 204, 'font-size': 11,
+					'text-anchor': anchor, fill: 'var(--mf-muted)'
+				});
+				clockLabels[k] = xLabel;
+				axisLayer.appendChild(xLabel);
 			}
-			setText(clockLabels[k], formatClock(Math.round(start + (k / 5) * seconds), false));
+			dom.setText(xLabel, formatClock(ts, false));
 		}
-		if (state.hoverX != null) updateHover(state.hoverX);
+
+		if (state.hoverX != null)
+			updateHover(state.hoverX);
 	}
 
-	return { update, updateBars, destroy() { destroyed = true; hideHover(); state.samples = []; } };
+	return {
+		update: update, updateBars: updateBars,
+		destroy: function() {
+			destroyed = true;
+			hideHover();
+			state.samples = [];
+		}
+	};
 }
 
-return baseclass.extend({ createTrafficChart, createSparkline, makeGradients, addGrid, createTooltip, addBarPair, svgText });
+return baseclass.extend({
+	createTrafficChart: createTrafficChart,
+	createSparkline: createSparkline
+});

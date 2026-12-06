@@ -1,6 +1,22 @@
-/* Realtime Charts (Chart.js Canvas Card + Harmonized Stats) */
-.mf-rt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin: 0 0 12px; }
-.mf-rt-legend { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+/* ============================================================================
+ * Modernized LuCI Realtime Charts (Chart.js Canvas Card + Harmonized Stats)
+ * ============================================================================ */
+.mf-rt-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 14px;
+	flex-wrap: wrap;
+	margin: 0 0 12px;
+}
+
+.mf-rt-legend {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	flex-wrap: wrap;
+}
 
 .mf-rt-leg-btn {
 	display: inline-flex;
@@ -21,12 +37,39 @@
 	transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
-.mf-rt-leg-btn:hover { border-color: var(--border-color-high); background: var(--mf-card); }
+.mf-rt-leg-btn:hover {
+	border-color: var(--border-color-high);
+	background: var(--mf-card);
+}
 
-.mf-rt-leg-btn.is-off { opacity: 0.42; text-decoration: line-through; }
-.mf-rt-leg-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.mf-rt-meta { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--mf-muted); }
-.mf-rt-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #25b865; box-shadow: 0 0 0 3px rgba(37, 184, 101, 0.22); flex: none; }
+.mf-rt-leg-btn.is-off {
+	opacity: 0.42;
+	text-decoration: line-through;
+}
+
+.mf-rt-leg-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: none;
+}
+
+.mf-rt-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 11.5px;
+	color: var(--mf-muted);
+}
+
+.mf-rt-live-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #25b865;
+	box-shadow: 0 0 0 3px rgba(37, 184, 101, 0.22);
+	flex: none;
+}
 
 .mf-rt-stage-box {
 	position: relative !important;
@@ -42,32 +85,59 @@
 	overflow: hidden !important;
 }
 
-.mf-rt-stage-box > svg.mf-rt-svg-live { position: relative !important; display: block !important; width: 100% !important; height: 100% !important; opacity: 0 !important; pointer-events: none !important; z-index: 0 !important; }
+.mf-rt-stage-box > svg.mf-rt-svg-live {
+	position: relative !important;
+	display: block !important;
+	width: 100% !important;
+	height: 100% !important;
+	opacity: 0 !important;
+	pointer-events: none !important;
+	z-index: 0 !important;
+}
 
 .mf-rt-stage-box > .mf-rt-overlay {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		display: flex;
-		flex-direction: column;
-		padding: 16px 18px 14px;
-		box-sizing: border-box;
-	}
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	padding: 16px 18px 14px;
+	box-sizing: border-box;
+}
 
-:is(.mf-rt-stage-box > .mf-rt-overlay) > .mf-rt-canvas-wrap { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; height: auto; }
+.mf-rt-stage-box > .mf-rt-overlay > .mf-rt-canvas-wrap {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
+	width: 100%;
+	height: auto;
+}
 
+/* Keep narrow-screen overrides after the desktop stage defaults. */
 @media (max-width: 640px) {
-
-.mf-rt-stage-box {
+	.mf-rt-stage-box {
 		height: 296px !important;
 		border-radius: 14px !important;
-}
-		.mf-rt-stage-box > .mf-rt-overlay { padding: 12px 12px 10px; }
 	}
-.mf-rt-canvas-wrap { position: relative; z-index: 1; width: 100%; height: 100%; }
-.mf-rt-scale-hidden { display: none !important; }
 
-.table.mf-rt-stats, table.mf-rt-stats {
+	.mf-rt-stage-box > .mf-rt-overlay {
+		padding: 12px 12px 10px;
+	}
+}
+
+.mf-rt-canvas-wrap {
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+}
+
+.mf-rt-scale-hidden {
+	display: none !important;
+}
+
+.table.mf-rt-stats,
+table.mf-rt-stats {
 	background: var(--mf-card);
 	border: 1px solid var(--mf-border);
 	border-radius: 16px;
@@ -76,8 +146,14 @@
 	margin: 0 0 18px;
 	width: 100%;
 	box-sizing: border-box;
+	font-variant-numeric: tabular-nums;
 }
-.mf-rt-stats :is(.tr, tr):last-child > :is(.td, td) { border-bottom: 0 !important; }
+
+.mf-rt-stats .tr:last-child > .td,
+.mf-rt-stats tr:last-child > td {
+	border-bottom: 0 !important;
+}
+
 .mf-rt-stat-label {
 	border-bottom: 0 !important;
 	display: inline-flex;
@@ -86,22 +162,77 @@
 	font-weight: 600;
 	color: var(--mf-ink);
 }
-.mf-rt-stat-label::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--mf-rt-dot, var(--mf-accent)); flex: none; }
 
-@keyframes mf-menu-reveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+.mf-rt-stat-label::before {
+	content: "";
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--mf-rt-dot, var(--mf-accent));
+	flex: none;
+}
+
+@keyframes mf-menu-reveal {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
 
 /* Smooth Page Navigation Transitions */
-::view-transition-group(mf-header) { animation: none; z-index: 2; }
-::view-transition-old(mf-header) { display: none; }
-::view-transition-new(mf-header) { animation: none; mix-blend-mode: normal; }
-::view-transition-old(root) { animation: mf-vt-out 0.14s ease both; }
-::view-transition-new(root) { animation: mf-vt-in 0.24s var(--mf-ease) both; }
-@keyframes mf-vt-out { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-4px); } }
-@keyframes mf-vt-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+::view-transition-group(mf-header) {
+	animation: none;
+	z-index: 2;
+}
+
+::view-transition-old(mf-header) {
+	display: none;
+}
+
+::view-transition-new(mf-header) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+	animation: mf-vt-out 0.14s ease both;
+}
+
+::view-transition-new(root) {
+	animation: mf-vt-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mf-vt-out {
+	from {
+		opacity: 1;
+		transform: translateY(0);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+
+@keyframes mf-vt-in {
+	from {
+		opacity: 0;
+		transform: translateY(7px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
 
 .mf-page-progress {
 	position: fixed;
-	inset: 0 0 auto 0;
+	top: 0;
+	left: 0;
+	right: 0;
 	height: 2.5px;
 	z-index: 2000;
 	pointer-events: none;
@@ -109,11 +240,6 @@
 	transition: opacity 0.2s ease;
 }
 
-.mf-page-progress.is-active { opacity: 1; }
-
-.mf-page-progress.is-active .mf-page-progress-bar { transform: scaleX(0.78); }
-
-.mf-page-progress.is-done .mf-page-progress-bar { transform: scaleX(1); transition: transform 0.16s ease-out; }
 .mf-page-progress-bar {
 	width: 100%;
 	height: 100%;
@@ -124,15 +250,54 @@
 	transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.mf-page-progress.is-active {
+	opacity: 1;
+}
+
+.mf-page-progress.is-active .mf-page-progress-bar {
+	transform: scaleX(0.78);
+}
+
+.mf-page-progress.is-done .mf-page-progress-bar {
+	transform: scaleX(1);
+	transition: transform 0.16s ease-out;
+}
+
 html.mf-page-leaving #maincontent,
-html.mf-page-leaving body > footer { opacity: 0; transform: translateY(-4px); transition: opacity 0.13s ease, transform 0.13s ease; pointer-events: none; }
-html.mf-page-entering #maincontent, .mf-view-enter { animation: mf-page-enter 0.24s var(--mf-ease) backwards; }
-@keyframes mf-page-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+html.mf-page-leaving body > footer {
+	opacity: 0;
+	transform: translateY(-4px);
+	transition: opacity 0.13s ease, transform 0.13s ease;
+	pointer-events: none;
+}
+
+html.mf-page-entering #maincontent,
+.mf-view-enter {
+	animation: mf-page-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes mf-page-enter {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
 
 @media (prefers-reduced-motion: reduce) {
-	header #topmenu .dropdown-menu, header #topmenu li.mf-open > .dropdown-menu, .mf-nav-chevron,
-	header #topmenu.nav.mf-mobile-open, html.mf-page-leaving #maincontent, html.mf-page-leaving body > footer,
-	html.mf-page-entering #maincontent, .mf-view-enter, ::view-transition-old(root), ::view-transition-new(root) {
+	header #topmenu .dropdown-menu,
+	header #topmenu li.mf-open > .dropdown-menu,
+	.mf-nav-chevron,
+	header #topmenu.nav.mf-mobile-open,
+	html.mf-page-leaving #maincontent,
+	html.mf-page-leaving body > footer,
+	html.mf-page-entering #maincontent,
+	.mf-view-enter,
+	::view-transition-old(root),
+	::view-transition-new(root) {
 		transition: none !important;
 		animation: none !important;
 	}
