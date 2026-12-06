@@ -1,109 +1,52 @@
-
 /* Network Interfaces & Wireless Boxes */
 .network-status-table {
 	gap: 12px;
 }
+.network-status-table .ifacebox { margin: 0; max-width: none; border-radius: 14px; }
+.network-status-table .ifacebox .ifacebox-head { padding: 8px 14px; font-size: 13px; text-align: left; }
+.network-status-table .ifacebox-body {
+		padding: 12px 14px;
+		gap: 8px;
+	}
+:is(.network-status-table .ifacebox-body) > * { margin: 0; }
+:is(.network-status-table .ifacebox-body) > div { margin: 0; gap: 8px; }
 
 .ifacebox {
 	border: 1px solid var(--mf-border);
 	border-radius: 12px;
 	margin: 4px 8px 4px 0;
 	background: var(--mf-card-subtle);
-	background-image: none;
 	box-shadow: none;
 	overflow: hidden;
 	min-width: 128px;
 	max-width: 240px;
 }
 
-.network-status-table .ifacebox {
-	margin: 0;
-	max-width: none;
-	border-radius: 14px;
-}
-
 .ifacebox .ifacebox-head {
-	padding: 6px 12px;
-	font-size: 12px;
-	font-weight: 650;
-	background: var(--mf-card);
-	color: var(--mf-ink);
-	border-bottom: 1px solid var(--mf-border);
-	border-radius: 0;
-	text-shadow: none;
-}
+		padding: 6px 12px;
+		font-size: 12px;
+		font-weight: 650;
+		background: var(--mf-card);
+		color: var(--mf-ink);
+		border-bottom: 1px solid var(--mf-border);
+		border-radius: 0;
+		text-shadow: none;
+	}
 
-.network-status-table .ifacebox .ifacebox-head {
-	padding: 8px 14px;
-	font-size: 13px;
-	text-align: left;
-}
+.active:is(.ifacebox .ifacebox-head) { background: var(--mf-primary); color: var(--mf-primary-fg); }
 
-.ifacebox .ifacebox-head.active {
-	background: var(--mf-primary);
-	color: var(--mf-primary-fg);
-}
+[style]:is(.ifacebox .ifacebox-head) { text-shadow: none; filter: none; }
 
-.ifacebox .ifacebox-head[style] {
-	text-shadow: none;
-	filter: none;
-}
+[data-mf-zone="ok"]:is(.ifacebox .ifacebox-head) { background: var(--mf-ok-bg) !important; color: var(--mf-ok-fg) !important; border-bottom-color: rgba(37, 184, 101, 0.22); }
 
-.ifacebox .ifacebox-head[data-mf-zone="ok"] {
-	background: var(--mf-ok-bg) !important;
-	color: var(--mf-ok-fg) !important;
-	border-bottom-color: rgba(37, 184, 101, 0.22);
-}
+[data-mf-zone="danger"]:is(.ifacebox .ifacebox-head) { background: var(--mf-danger-bg) !important; color: var(--mf-danger-fg) !important; border-bottom-color: rgba(217, 48, 54, 0.22); }
 
-.ifacebox .ifacebox-head[data-mf-zone="danger"] {
-	background: var(--mf-danger-bg) !important;
-	color: var(--mf-danger-fg) !important;
-	border-bottom-color: rgba(217, 48, 54, 0.22);
-}
+[data-mf-zone="muted"]:is(.ifacebox .ifacebox-head) { background: var(--mf-card-subtle) !important; color: var(--mf-muted) !important; }
 
-.ifacebox .ifacebox-head[data-mf-zone="muted"] {
-	background: var(--mf-card-subtle) !important;
-	color: var(--mf-muted) !important;
-}
+[data-mf-zone="custom"]:is(.ifacebox .ifacebox-head) { background: rgba(var(--mf-zone-rgb), var(--mf-zone-alpha)) !important; color: var(--mf-ink) !important; border-bottom-color: rgba(var(--mf-zone-rgb), 0.32); }
 
-.ifacebox .ifacebox-head[data-mf-zone="custom"] {
-	background: rgba(var(--mf-zone-rgb), 0.16) !important;
-	color: var(--mf-ink) !important;
-	border-bottom-color: rgba(var(--mf-zone-rgb), 0.32);
-}
-
-html[data-darkmode="true"] .ifacebox .ifacebox-head[data-mf-zone="custom"] {
-	background: rgba(var(--mf-zone-rgb), 0.22) !important;
-}
-
-.ifacebox .ifacebox-body {
-	padding: 8px 10px;
-	font-size: 12px;
-	color: var(--mf-muted);
-	white-space: normal;
-}
-
-.network-status-table .ifacebox-body {
-	padding: 12px 14px;
-	gap: 8px;
-}
-
-.network-status-table .ifacebox-body > * {
-	margin: 0;
-}
-
-.network-status-table .ifacebox-body > div {
-	margin: 0;
-	gap: 8px;
-}
-
-#cbi-network-interface .ifacebox-body {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 6px;
-	padding: 10px;
-}
+.ifacebox .ifacebox-body { padding: 8px 10px; font-size: 12px; color: var(--mf-muted); white-space: normal; }
+#cbi-network-interface .ifacebox-body { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; }
 
 .ifacebadge {
 	display: inline-flex;
@@ -114,7 +57,6 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[data-mf-zone="custom"] {
 	border-radius: 9px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
-	background-image: none;
 	color: var(--mf-ink);
 	text-shadow: none;
 	box-shadow: none;
@@ -126,55 +68,26 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[data-mf-zone="custom"] {
 	transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.ifacebadge > *,
-.ifacebadge.large > * {
-	margin: 0;
-}
+.ifacebadge > *,.ifacebadge.large > * { margin: 0; }
 
-.ifacebadge-active {
-	border-color: rgba(24, 163, 186, 0.36);
-	background: var(--mf-info-bg);
-	color: var(--mf-info-fg);
-	font-weight: 600;
-}
-
-.ifacebadge[data-mf-disabled="true"]:not(.large) {
-	opacity: 0.72;
-	color: var(--mf-muted);
-}
+.ifacebadge[data-mf-disabled="true"]:not(.large) { opacity: 0.72; color: var(--mf-muted); }
 
 .ifacebadge[data-mf-badge="signal"]:not(.large) {
-	border-radius: 999px;
-	padding: 3px 10px;
-	font-weight: 600;
-	font-variant-numeric: tabular-nums;
-}
+		border-radius: 999px;
+		padding: 3px 10px;
+		font-weight: 600;
+	}
 
-.ifacebadge[data-mf-badge="signal"][data-mf-tone="ok"]:not(.large) {
-	background: var(--mf-ok-bg);
-	border-color: rgba(37, 184, 101, 0.22);
-	color: var(--mf-ok-fg);
-}
+.ifacebadge[data-mf-badge="signal"][data-mf-tone="ok"]:not(.large) { background: var(--mf-ok-bg); border-color: rgba(37, 184, 101, 0.22); color: var(--mf-ok-fg); }
 
-.ifacebadge[data-mf-badge="signal"][data-mf-tone="warn"]:not(.large) {
-	background: var(--mf-warn-bg);
-	border-color: rgba(212, 136, 6, 0.22);
-	color: var(--mf-warn-fg);
-}
+.ifacebadge[data-mf-badge="signal"][data-mf-tone="warn"]:not(.large) { background: var(--mf-warn-bg); border-color: rgba(212, 136, 6, 0.22); color: var(--mf-warn-fg); }
 
-.ifacebadge[data-mf-badge="signal"][data-mf-tone="danger"]:not(.large) {
-	background: var(--mf-danger-bg);
-	border-color: rgba(217, 48, 54, 0.22);
-	color: var(--mf-danger-fg);
-}
+.ifacebadge[data-mf-badge="signal"][data-mf-tone="danger"]:not(.large) { background: var(--mf-danger-bg); border-color: rgba(217, 48, 54, 0.22); color: var(--mf-danger-fg); }
 
-.ifacebadge[data-mf-badge="signal"][data-mf-tone="muted"]:not(.large) {
-	background: var(--mf-muted-bg);
-	border-color: var(--mf-border);
-	color: var(--mf-muted);
-}
+.ifacebadge[data-mf-badge="signal"][data-mf-tone="muted"]:not(.large) { background: var(--mf-muted-bg); border-color: var(--mf-border); color: var(--mf-muted); }
+.ifacebadge-active { border-color: rgba(24, 163, 186, 0.36); background: var(--mf-info-bg); color: var(--mf-info-fg); font-weight: 600; }
 
-/* Associated Stations / Wireless inline chips (override Bootstrap vertical stacking) */
+/* Associated Stations inline chips */
 .assoclist .ifacebadge {
 	display: inline-flex;
 	flex-direction: row;
@@ -187,25 +100,12 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[data-mf-zone="custom"] {
 	text-align: left;
 	max-width: 100%;
 }
+[data-mf-badge="signal"]:is(.assoclist .ifacebadge) { border-radius: 999px; padding: 4px 11px; gap: 6px; }
+:is(.assoclist .ifacebadge) > :is(img,.mf-luci-ico) { margin: 0; }
+:is(.assoclist .ifacebadge) br { display: none; }
 
-.assoclist .ifacebadge[data-mf-badge="signal"] {
-	border-radius: 999px;
-	padding: 4px 11px;
-	gap: 6px;
-}
-
-.assoclist .ifacebadge > img,
-.assoclist .ifacebadge > .mf-luci-ico {
-	margin: 0;
-}
-
-.assoclist .ifacebadge br {
-	display: none;
-}
-
-/* Large status & wireless detail cards inside ifacebox / status overview */
-.ifacebadge.large,
-.network-status-table .ifacebox-body .ifacebadge {
+/* Large status & wireless detail cards */
+.ifacebadge.large, .network-status-table .ifacebox-body .ifacebadge {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -222,60 +122,22 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[data-mf-zone="custom"] {
 	text-align: left;
 	white-space: normal;
 }
+:is(.ifacebadge.large,.network-status-table .ifacebox-body .ifacebadge) > .mf-luci-ico {
+		width: 34px;
+		height: 34px;
+		border-radius: 9px;
+		background: var(--mf-card-subtle);
+		border: 1px solid var(--mf-border);
+	}
+:is(:is(.ifacebadge.large,.network-status-table .ifacebox-body .ifacebadge) > .mf-luci-ico) .mf-luci-svg { width: 18px; height: 18px; }
+.is-sig:is(:is(.ifacebadge.large,.network-status-table .ifacebox-body .ifacebadge) > .mf-luci-ico) .mf-luci-svg { width: 19px; height: 15px; }
+.tone-ok:is(:is(.ifacebadge.large,.network-status-table .ifacebox-body .ifacebadge) > .mf-luci-ico) { background: var(--mf-ok-bg); border-color: rgba(37, 184, 101, 0.22); }
+.tone-warn:is(:is(.ifacebadge.large,.network-status-table .ifacebox-body .ifacebadge) > .mf-luci-ico) { background: var(--mf-warn-bg); border-color: rgba(212, 136, 6, 0.22); }
+.tone-danger:is(:is(.ifacebadge.large,.network-status-table .ifacebox-body .ifacebadge) > .mf-luci-ico) { background: var(--mf-danger-bg); border-color: rgba(217, 48, 54, 0.22); }
+.tone-info:is(:is(.ifacebadge.large,.network-status-table .ifacebox-body .ifacebadge) > .mf-luci-ico) { background: var(--mf-info-bg); border-color: rgba(24, 163, 186, 0.22); }
+:is(.ifacebadge, .ifacebox-body) img { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; }
 
-.ifacebadge.large > .mf-luci-ico,
-.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico {
-	width: 34px;
-	height: 34px;
-	border-radius: 9px;
-	background: var(--mf-card-subtle);
-	border: 1px solid var(--mf-border);
-}
-
-.ifacebadge.large > .mf-luci-ico .mf-luci-svg,
-.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico .mf-luci-svg {
-	width: 18px;
-	height: 18px;
-}
-
-.ifacebadge.large > .mf-luci-ico.is-sig .mf-luci-svg,
-.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.is-sig .mf-luci-svg {
-	width: 19px;
-	height: 15px;
-}
-
-.ifacebadge.large > .mf-luci-ico.tone-ok,
-.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.tone-ok {
-	background: var(--mf-ok-bg);
-	border-color: rgba(37, 184, 101, 0.22);
-}
-
-.ifacebadge.large > .mf-luci-ico.tone-warn,
-.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.tone-warn {
-	background: var(--mf-warn-bg);
-	border-color: rgba(212, 136, 6, 0.22);
-}
-
-.ifacebadge.large > .mf-luci-ico.tone-danger,
-.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.tone-danger {
-	background: var(--mf-danger-bg);
-	border-color: rgba(217, 48, 54, 0.22);
-}
-
-.ifacebadge.large > .mf-luci-ico.tone-info,
-.network-status-table .ifacebox-body .ifacebadge > .mf-luci-ico.tone-info {
-	background: var(--mf-info-bg);
-	border-color: rgba(24, 163, 186, 0.22);
-}
-
-.ifacebadge img,
-.ifacebox-body img {
-	width: 20px;
-	height: 20px;
-	object-fit: contain;
-	vertical-align: middle;
-}
-
+/* Firewall Zone Badges & Forwards */
 .zonebadge {
 	display: inline-flex;
 	align-items: center;
@@ -292,68 +154,14 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[data-mf-zone="custom"] {
 	background: var(--mf-card-subtle);
 	vertical-align: middle;
 }
-
-.zonebadge > strong,
-.zonebadge > em {
-	margin: 0;
-	font-style: normal;
-	font-weight: 650;
-}
-
-.zonebadge[data-mf-zone="ok"] {
-	background: var(--mf-ok-bg) !important;
-	border-color: rgba(37, 184, 101, 0.28) !important;
-	color: var(--mf-ok-fg) !important;
-}
-
-.zonebadge[data-mf-zone="danger"] {
-	background: var(--mf-danger-bg) !important;
-	border-color: rgba(217, 48, 54, 0.28) !important;
-	color: var(--mf-danger-fg) !important;
-}
-
-.zonebadge[data-mf-zone="muted"] {
-	background: var(--mf-card-subtle) !important;
-	border-color: var(--mf-border) !important;
-	color: var(--mf-muted) !important;
-}
-
-.zonebadge[data-mf-zone="custom"] {
-	background: rgba(var(--mf-zone-rgb), 0.16) !important;
-	border-color: rgba(var(--mf-zone-rgb), 0.34) !important;
-	color: rgb(var(--mf-zone-fg-rgb, 31, 35, 40)) !important;
-}
-
-html[data-darkmode="true"] .zonebadge[data-mf-zone="custom"] {
-	background: rgba(var(--mf-zone-rgb), 0.22) !important;
-	border-color: rgba(var(--mf-zone-rgb), 0.4) !important;
-	color: var(--mf-ink) !important;
-}
-
-.zonebadge > .ifacebadge {
-	padding: 1px 7px;
-	font-size: 11px;
-	font-weight: 550;
-	border-radius: 6px;
-	margin: 0;
-	background: var(--mf-card);
-	border-color: var(--mf-border);
-	color: var(--mf-ink);
-}
-
-.cbi-dropdown .zonebadge {
-	padding: 2px 8px;
-	font-size: 12px;
-	border-radius: 7px;
-}
-
-.zonebadge-empty {
-	border: 1px dashed var(--border-color-high) !important;
-	color: var(--mf-muted) !important;
-	background: transparent !important;
-	font-style: normal;
-	font-weight: 500;
-}
+.zonebadge > :is(strong,em) { margin: 0; font-style: normal; font-weight: 650; }
+.zonebadge[data-mf-zone="ok"] { background: var(--mf-ok-bg) !important; border-color: rgba(37, 184, 101, 0.28) !important; color: var(--mf-ok-fg) !important; }
+.zonebadge[data-mf-zone="danger"] { background: var(--mf-danger-bg) !important; border-color: rgba(217, 48, 54, 0.28) !important; color: var(--mf-danger-fg) !important; }
+.zonebadge[data-mf-zone="muted"] { background: var(--mf-card-subtle) !important; border-color: var(--mf-border) !important; color: var(--mf-muted) !important; }
+.zonebadge[data-mf-zone="custom"] { background: rgba(var(--mf-zone-rgb), var(--mf-zone-alpha)) !important; border-color: rgba(var(--mf-zone-rgb), var(--mf-zone-bd-alpha)) !important; color: var(--mf-zone-custom-fg) !important; }
+.zonebadge > .ifacebadge { padding: 1px 7px; font-size: 11px; font-weight: 550; border-radius: 6px; margin: 0; background: var(--mf-card); border-color: var(--mf-border); color: var(--mf-ink); }
+.cbi-dropdown .zonebadge { padding: 2px 8px; font-size: 12px; border-radius: 7px; }
+.zonebadge-empty { border: 1px dashed var(--border-color-high) !important; color: var(--mf-muted) !important; background: transparent !important; font-style: normal; font-weight: 500; }
 
 .zone-forwards {
 	display: inline-flex;
@@ -362,118 +170,29 @@ html[data-darkmode="true"] .zonebadge[data-mf-zone="custom"] {
 	gap: 6px 8px;
 }
 
-.zone-forwards > * {
-	flex: 0 1 auto;
-	padding: 0;
-}
+.zone-forwards > * { flex: 0 1 auto; padding: 0; }
 
-.zone-forwards .zone-src,
-.zone-forwards .zone-dest {
-	display: inline-flex;
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px;
-}
+.zone-forwards :is(.zone-src,.zone-dest) { display: inline-flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; }
 
-.zone-forwards > span,
-.zone-forwards > .mf-zone-arrow {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex: none;
-	flex-basis: auto;
-	width: 22px;
-	height: 22px;
-	border-radius: 999px;
-	background: var(--mf-card-subtle);
-	border: 1px solid var(--mf-border);
-	color: var(--mf-muted);
-	font-size: 12px;
-	line-height: 1;
-}
+.zone-forwards > :is(span,.mf-zone-arrow) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		flex-basis: auto;
+		width: 22px;
+		height: 22px;
+		border-radius: 999px;
+		background: var(--mf-card-subtle);
+		border: 1px solid var(--mf-border);
+		color: var(--mf-muted);
+		font-size: 12px;
+		line-height: 1;
+	}
+.mf-zone-arrow-svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.mf-zone-arrow-svg {
-	width: 13px;
-	height: 13px;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 2;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-/* ============================================================================
- * Network → Interfaces (admin-network-network)
- * Compact interface overview, tidy device table and soft status labels.
- * ============================================================================ */
-/* Left column: tightened iface box with centered icon and mono device text */
-body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacebox"] {
-	width: 1%;
-	white-space: nowrap;
-	padding-right: 6px;
-	vertical-align: middle;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacebox"] .ifacebox {
-	min-width: 112px;
-	max-width: 168px;
-	margin: 0;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox .ifacebox-head {
-	padding: 6px 8px;
-	font-size: 11.5px;
-	text-align: center;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body {
-	align-items: center;
-	justify-content: center;
-	line-height: 1.4;
-	text-align: center;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body,
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > div,
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > span:not(.mf-luci-ico),
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > strong,
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > em,
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > var {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 11.5px;
-}
-
-/* Middle column: muted labels + dark tabular values, mirroring the dashboard rows */
-body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacestat"],
-body[data-page="admin-network-network"] .network-status-table .ifacebadge.large {
-	line-height: 1.65;
-	font-size: 12.5px;
-	font-variant-numeric: tabular-nums;
-	color: var(--mf-ink);
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacestat"] .ifacebadge.large > span,
-body[data-page="admin-network-network"] .network-status-table .ifacebadge.large > span {
-	font-variant-numeric: tabular-nums;
-	line-height: 1.65;
-}
-
-body[data-page="admin-network-network"] .td[data-name="_ifacestat"] strong,
-body[data-page="admin-network-network"] .ifacebadge.large > span strong {
-	color: var(--mf-muted);
-	font-weight: 550;
-	margin-right: 4px;
-}
-
-.mf-interface-status {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: stretch;
-	gap: 6px;
-	white-space: normal;
-}
-
+/* Interface Status Group Cards */
+.mf-interface-status { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; white-space: normal; }
 .mf-interface-status-group {
 	flex: 1 1 9.25rem;
 	min-width: 0;
@@ -482,481 +201,147 @@ body[data-page="admin-network-network"] .ifacebadge.large > span strong {
 	border-radius: 8px;
 	background: var(--mf-card-subtle);
 }
-
-.mf-interface-status-group[data-group="traffic"] {
-	flex-basis: 10.25rem;
-}
-
-.mf-interface-status-group[data-group="address"] {
-	flex-basis: 14rem;
-}
-
-.mf-interface-status-group[data-group="notes"] {
-	flex-basis: 100%;
-	padding: 0;
-	border: 0;
-	background: none;
-}
-
-.mf-interface-status-label,
-.mf-interface-status-row {
-	display: block;
-}
-
-.mf-interface-status-label {
-	margin-bottom: 2px;
-	font-size: 11px;
-	font-weight: 650;
-	color: var(--mf-muted);
-}
-
-.mf-interface-status-row .nowrap {
-	white-space: normal;
-	overflow-wrap: anywhere;
-}
-
-/* Right column: compact vertical-safe action buttons (reboot / stop / edit / delete) */
-body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions {
-	white-space: nowrap;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions > div {
-	gap: 5px;
-	justify-content: flex-end;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions .cbi-button,
-body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions .btn {
-	min-height: 29px;
-	padding: 4px 10px;
-	font-size: 12px;
-	border-radius: 8px;
-}
-
-@media (min-width: 801px) and (max-width: 1050px) {
-	body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions > div {
-		display: grid;
-		grid-template-columns: repeat(2, auto);
-	}
-}
-
-/* Device tab & auxiliary network tables: bold mono name, soft mono details */
-body[data-page="admin-network-network"] #cbi-network-device .tr.cbi-section-table-row > .td:first-child,
-body[data-page="admin-network-network"] #cbi-network-device .td[data-name="name"] {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12.5px;
-	font-weight: 650;
-	color: var(--mf-ink);
-	word-break: break-word;
-}
-
-body[data-page="admin-network-network"] #cbi-network-device .tr.cbi-section-table-row > .td:not(:first-child):not(.cbi-section-actions),
-body[data-page="admin-network-network"] #cbi-network-device .td[data-name="type"],
-body[data-page="admin-network-network"] #cbi-network-device .td[data-name="bridge"] {
-	font-size: 12.5px;
-	color: var(--mf-muted);
-	font-variant-numeric: tabular-nums;
-}
-
-body[data-page="admin-network-network"] #cbi-network-device .td[data-name="macaddr"],
-body[data-page="admin-network-network"] #cbi-network-device .td[data-name="mtu"] {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12px;
-	color: var(--mf-muted);
-	font-variant-numeric: tabular-nums;
-}
-
-body[data-page="admin-network-network"] #cbi-network-device .td .ifacebadge {
-	font-size: 11.5px;
-}
-
-body[data-page="admin-network-network"] #cbi-network-device .td em {
-	font-style: normal;
-	font-size: 12px;
-	color: var(--mf-muted);
-}
-
-body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions {
-	white-space: nowrap;
-}
-
-body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions > div {
-	gap: 5px;
-	justify-content: flex-end;
-}
-
-body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions .cbi-button,
-body[data-page="admin-network-network"] #cbi-network-device .td.cbi-section-actions .btn {
-	min-height: 29px;
-	padding: 4px 10px;
-	font-size: 12px;
-	border-radius: 8px;
-}
-
-/* ============================================================================
- * Network → Switch (admin-network-switch / swconfig VLAN matrix)
- * Compact multi-port columns that stay inside the card, plus status chips.
- * ============================================================================ */
-body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th, td, .th, .td),
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, td, .th, .td) {
-	padding: 9px 7px;
-}
-
-body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th, td, .th, .td):first-child,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, td, .th, .td):first-child {
-	padding-left: 10px;
-}
-
-body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th, td, .th, .td):last-child,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, td, .th, .td):last-child {
-	padding-right: 10px;
-}
-
-/* Port columns centered, VLAN ID input and port selects kept narrow */
-body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th, td, .th, .td):nth-child(n+2):not(.cbi-section-actions),
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, td, .th, .td):nth-child(n+2):not(.cbi-section-actions) {
-	text-align: center;
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table input[type="text"],
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan input[type="text"] {
-	min-width: 54px;
-	max-width: 72px;
-	height: 30px;
-	min-height: 30px;
-	padding: 4px 8px;
-	text-align: center;
-	font-variant-numeric: tabular-nums;
-}
-
-body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .mf-select.mf-select-cbi,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan .mf-select.mf-select-cbi {
-	min-width: 72px;
-	max-width: 108px;
-}
-
-body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .mf-select.mf-select-cbi .mf-select-trigger,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan .mf-select.mf-select-cbi .mf-select-trigger {
-	min-height: 30px;
-	height: 30px;
-	padding: 0 7px 0 9px;
-	font-size: 12px;
-	border-radius: 8px;
-	gap: 4px;
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table .td.cbi-section-actions > div,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan .td.cbi-section-actions > div {
-	gap: 5px;
-	justify-content: flex-end;
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table .td.cbi-section-actions .cbi-button,
-body[data-page="admin-network-switch"] .table.cbi-section-table .td.cbi-section-actions .btn,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan .td.cbi-section-actions .cbi-button,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan .td.cbi-section-actions .btn {
-	min-height: 29px;
-	padding: 4px 9px;
-	font-size: 12px;
-	border-radius: 8px;
-}
-
-/* Port link status row (port_up / port_down) styled like dashboard physical ports */
-body[data-page="admin-network-switch"] .table.cbi-section-table .tr.cbi-section-table-descr > .th,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan .tr.cbi-section-table-descr > .th {
-	text-align: center;
-	vertical-align: middle;
-	line-height: 1.45;
-	padding: 8px 6px;
-	font-size: 11px;
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	color: var(--mf-muted);
-	white-space: normal;
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico {
-	width: 22px;
-	height: 22px;
-	border-radius: 7px;
-	border: 1px solid var(--mf-border);
-	background: var(--mf-muted-bg);
-	color: var(--mf-muted);
-	margin: 0 2px;
-	vertical-align: middle;
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico .mf-luci-svg,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico .mf-luci-svg {
-	width: 14px;
-	height: 14px;
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-ok,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-ok {
-	background: var(--mf-ok-bg);
-	border-color: rgba(37, 184, 101, 0.22);
-	color: var(--mf-ok-fg);
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-warn,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-warn {
-	background: var(--mf-warn-bg);
-	border-color: rgba(212, 136, 6, 0.22);
-	color: var(--mf-warn-fg);
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-danger,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-danger {
-	background: var(--mf-danger-bg);
-	border-color: rgba(217, 48, 54, 0.22);
-	color: var(--mf-danger-fg);
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-info,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-info {
-	background: var(--mf-info-bg);
-	border-color: rgba(24, 163, 186, 0.22);
-	color: var(--mf-info-fg);
-}
-
-body[data-page="admin-network-switch"] .table.cbi-section-table :is(th, .th) .mf-luci-ico.tone-muted,
-body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th, .th) .mf-luci-ico.tone-muted {
-	background: var(--mf-muted-bg);
-	border-color: var(--mf-border);
-	color: var(--mf-muted);
-}
-
-/* Desktop narrow screens: last-resort horizontal scroll instead of card blowout */
-@media (min-width: 801px) and (max-width: 1180px) {
-	body[data-page="admin-network-switch"] .cbi-section-node,
-	body[data-page="admin-network-switch"] #cbi-network-switch_vlan {
-		overflow-x: auto;
-	}
-}
-
-/* ============================================================================
- * Network → Wireless (N3)
- * Separate radio overview rows from SSID rows, with scan-result modal polish.
- * ============================================================================ */
-body[data-page="admin-network-wireless"] .table.cbi-section-table .tr.cbi-section-table-row:has(.cbi-button-find, .cbi-button-add, .mf-luci-ico.is-lg) {
-	background: var(--mf-card-subtle);
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .tr.cbi-section-table-row:not(:has(.cbi-button-find, .cbi-button-add, .mf-luci-ico.is-lg)) {
-	background: var(--mf-card);
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .tr.cbi-section-table-row:has(.cbi-button-find, .cbi-button-add, .mf-luci-ico.is-lg):hover,
-body[data-page="admin-network-wireless"] .table.cbi-section-table .tr.cbi-section-table-row:has(.cbi-button-find, .cbi-button-add, .mf-luci-ico.is-lg):hover > .td {
-	background: var(--mf-card-subtle);
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td[data-name="_badge"] {
-	width: 1%;
-	white-space: nowrap;
-	text-align: center;
-	vertical-align: middle;
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td[data-name="_stat"] {
-	line-height: 1.65;
-	font-size: 12.5px;
-	font-variant-numeric: tabular-nums;
-	color: var(--mf-ink);
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td[data-name="_stat"] :is(strong, b) {
-	color: var(--mf-muted);
-	font-weight: 550;
-	margin-right: 4px;
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions {
-	white-space: nowrap;
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions > div {
-	gap: 5px;
-	justify-content: flex-end;
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions :is(.cbi-button, .btn) {
-	min-height: 29px;
-	padding: 4px 10px;
-	font-size: 12px;
-	border-radius: 8px;
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions :is(.cbi-button-positive, .cbi-button[aria-pressed="true"], .cbi-button[data-state="enabled"], .cbi-button.is-enabled) {
-	background: var(--mf-ok-bg);
-	color: var(--mf-ok-fg);
-	border-color: rgba(37, 184, 101, 0.28) !important;
-	box-shadow: none;
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions :is(.cbi-button-positive, .cbi-button[aria-pressed="true"], .cbi-button[data-state="enabled"], .cbi-button.is-enabled):hover {
-	background: var(--mf-green);
-	color: #ffffff;
-	border-color: transparent !important;
-	box-shadow: 0 2px 8px rgba(37, 184, 101, 0.24);
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions .cbi-button-find {
-	background: var(--mf-card);
-	color: var(--mf-ink);
-	border-color: var(--mf-border) !important;
-}
-
-body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions .cbi-button-find:hover {
-	background: var(--mf-info-bg);
-	color: var(--mf-info-fg);
-	border-color: var(--mf-accent) !important;
-}
-
-/* Scan results: give the five-column table enough breathing room without losing density. */
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) {
-	max-width: 860px;
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table {
-	width: 100%;
-	min-width: 0;
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.th, .td, th, td) {
-	padding: 8px 10px;
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):has(.ifacebadge),
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.th, .td, th, td)[data-name="signal"] {
-	width: 1%;
-	padding-left: 6px;
-	padding-right: 6px;
-	text-align: center;
-	white-space: nowrap;
-	font-variant-numeric: tabular-nums;
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):not(:has(.ifacebadge)):not(:has(.cbi-button-action)) {
-	line-height: 1.55;
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):not(:has(.ifacebadge)):not(:has(.cbi-button-action)) strong {
-	font-weight: 600;
-	color: var(--mf-ink);
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):not(:has(.ifacebadge)):not(:has(.cbi-button-action)) :is(small, em, .cbi-value-description) {
-	color: var(--mf-muted);
-	font-size: 11.5px;
-	font-weight: 500;
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table :is(.td, td):has(.cbi-button-action) {
-	width: 1%;
-	text-align: right;
-	white-space: nowrap;
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table .cbi-button-action {
-	min-height: 29px;
-	padding: 4px 10px;
-	border-radius: 8px;
-	background: var(--mf-info-bg);
-	color: var(--mf-info-fg);
-	border-color: rgba(24, 163, 186, 0.28) !important;
-	font-size: 12px;
-	white-space: nowrap;
-}
-
-body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) .table .cbi-button-action:hover {
-	background: var(--mf-accent);
-	color: #ffffff;
-	border-color: transparent !important;
-	box-shadow: 0 2px 8px rgba(24, 163, 186, 0.24);
-}
-
-/* ============================================================================
- * Network → DHCP / DNS and Hostnames (N4)
- * Compact address-entry tables with monospace only for machine identifiers.
- * ============================================================================ */
-@media (min-width: 801px) {
-	body[data-page="admin-network-dhcp"] .table.cbi-section-table :is(.tr, tr) > :is(.th, .td, th, td) {
-		padding: 9px 8px;
-	}
-}
-
-body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) input[type="text"] {
-	height: 30px;
-	min-height: 30px;
-	padding: 4px 8px;
-	font-size: 12.5px;
-	border-radius: 8px;
-}
-
-body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) .mf-select.mf-select-cbi {
-	min-width: 92px;
-}
-
-body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) .mf-select.mf-select-cbi .mf-select-trigger {
-	height: 30px;
-	min-height: 30px;
-	padding: 0 8px 0 9px;
-	font-size: 12.5px;
-	border-radius: 8px;
-}
-
-body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) .cbi-dropdown:not(.btn):not(.cbi-button) {
-	min-height: 30px;
-	border-radius: 8px;
-	font-size: 12.5px;
-}
-
-body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) .td:is([data-name="mac"], [data-name="ip"], [data-name="duid"], [data-name="hostid"]) :is(input, .cbi-dropdown),
-body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table, table.table, #cbi-dhcp-host) td:is([data-name="mac"], [data-name="ip"], [data-name="duid"], [data-name="hostid"]) :is(input, .cbi-dropdown) {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12px;
-	font-variant-numeric: tabular-nums;
-}
-
-body[data-page="admin-network-dhcp"] #cbi-dhcp-host .td[data-name="leasetime"] input[type="text"],
-body[data-page="admin-network-dhcp"] #cbi-dhcp-host td[data-name="leasetime"] input[type="text"] {
-	max-width: 100px;
-	font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 801px) and (max-width: 1280px) {
-	body[data-page="admin-network-dhcp"] #cbi-dhcp-host,
-	body[data-page="admin-network-dhcp"] #cbi-dhcp-host .cbi-section-node {
-		overflow-x: auto;
-	}
-}
-
-body[data-page="admin-network-hosts"] .table.cbi-section-table input[type="text"],
-body[data-page="admin-network-hosts"] table.table input[type="text"] {
-	height: 30px;
-	min-height: 30px;
-	padding: 4px 9px;
-	font-size: 12.5px;
-	border-radius: 8px;
-}
-
-body[data-page="admin-network-hosts"] .table.cbi-section-table .td[data-name="ip"] input[type="text"],
-body[data-page="admin-network-hosts"] table.table td[data-name="ip"] input[type="text"] {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12px;
-	font-variant-numeric: tabular-nums;
-}
-
-body[data-page="admin-network-hosts"] :is(.td, td).cbi-section-actions > div {
-	gap: 5px;
-	justify-content: flex-end;
-}
-
+.mf-interface-status-group[data-group="traffic"] { flex-basis: 10.25rem; }
+.mf-interface-status-group[data-group="address"] { flex-basis: 14rem; }
+.mf-interface-status-group[data-group="notes"] { flex-basis: 100%; padding: 0; border: 0; background: none; }
+.mf-interface-status-label, .mf-interface-status-row { display: block; }
+.mf-interface-status-label { margin-bottom: 2px; font-size: 11px; font-weight: 650; color: var(--mf-muted); }
+.mf-interface-status-row .nowrap { white-space: normal; overflow-wrap: anywhere; }
+
+/* Shared compact action cells across Network subpages */
+body[data-page="admin-network-network"] :is(#cbi-network-interface, #cbi-network-device) .td.cbi-section-actions,
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions { white-space: nowrap; }
+
+body[data-page="admin-network-network"] :is(#cbi-network-interface, #cbi-network-device) .td.cbi-section-actions > div,
+body[data-page="admin-network-switch"] :is(.table.cbi-section-table, #cbi-network-switch_vlan) .td.cbi-section-actions > div,
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions > div,
+body[data-page="admin-network-hosts"] :is(.td, td).cbi-section-actions > div { gap: 5px; justify-content: flex-end; }
+
+body[data-page="admin-network-network"] :is(#cbi-network-interface, #cbi-network-device) .td.cbi-section-actions :is(.cbi-button, .btn),
+body[data-page="admin-network-wireless"] .table.cbi-section-table .td.cbi-section-actions :is(.cbi-button, .btn),
 body[data-page="admin-network-hosts"] :is(.td, td).cbi-section-actions :is(.cbi-button, .btn, button) {
 	min-height: 29px;
 	padding: 4px 10px;
 	font-size: 12px;
 	border-radius: 8px;
 }
+
+/* Network -> Interfaces */
+:is(body[data-page="admin-network-network"] #cbi-network-interface) .td[data-name="_ifacebox"] { width: 1%; white-space: nowrap; padding-right: 6px; vertical-align: middle; }
+:is(body[data-page="admin-network-network"] #cbi-network-interface) .td[data-name="_ifacebox"] .ifacebox { min-width: 112px; max-width: 168px; margin: 0; }
+:is(body[data-page="admin-network-network"] #cbi-network-interface) .ifacebox .ifacebox-head { padding: 6px 8px; font-size: 11.5px; text-align: center; }
+:is(body[data-page="admin-network-network"] #cbi-network-interface) .ifacebox-body { align-items: center; justify-content: center; line-height: 1.4; text-align: center; }
+:is(body[data-page="admin-network-network"] #cbi-network-interface) .ifacebox-body,:is(body[data-page="admin-network-network"] #cbi-network-interface) .ifacebox-body > :is(div,span:not(.mf-luci-ico),strong,em,var) { font-family: var(--mf-mono); font-size: 11.5px; }
+@media (min-width: 801px) and (max-width: 1050px) {
+			:is(body[data-page="admin-network-network"] #cbi-network-interface) .td.cbi-section-actions > div { display: grid; grid-template-columns: repeat(2, auto); }
+		}
+body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacestat"],body[data-page="admin-network-network"] .network-status-table .ifacebadge.large { line-height: 1.65; font-size: 12.5px; color: var(--mf-ink); }
+body[data-page="admin-network-network"] :is(#cbi-network-interface .td[data-name="_ifacestat"],.network-status-table) .ifacebadge.large > span { line-height: 1.65; }
+body[data-page="admin-network-network"] :is(.td[data-name="_ifacestat"],.ifacebadge.large > span) strong { color: var(--mf-muted); font-weight: 550; margin-right: 4px; }
+:is(body[data-page="admin-network-network"] #cbi-network-device) .tr.cbi-section-table-row > .td:first-child,:is(body[data-page="admin-network-network"] #cbi-network-device) .td[data-name="name"] { font-family: var(--mf-mono); font-size: 12.5px; font-weight: 650; color: var(--mf-ink); word-break: break-word; }
+:is(body[data-page="admin-network-network"] #cbi-network-device) .tr.cbi-section-table-row > .td:not(:first-child):not(.cbi-section-actions),:is(body[data-page="admin-network-network"] #cbi-network-device) .td:is([data-name="type"],[data-name="bridge"]) { font-size: 12.5px; color: var(--mf-muted); }
+:is(body[data-page="admin-network-network"] #cbi-network-device) .td:is([data-name="macaddr"],[data-name="mtu"]) { font-family: var(--mf-mono); font-size: 12px; color: var(--mf-muted); }
+:is(body[data-page="admin-network-network"] #cbi-network-device) .td .ifacebadge { font-size: 11.5px; }
+:is(body[data-page="admin-network-network"] #cbi-network-device) .td em { font-style: normal; font-size: 12px; color: var(--mf-muted); }
+
+/* Network -> Switch (swconfig VLAN matrix) */
+body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th,td,.th,.td),body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th,td,.th,.td) {
+		padding: 9px 7px;
+	}
+:is(body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th,td,.th,.td),body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th,td,.th,.td)):first-child { padding-left: 10px; }
+:is(body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th,td,.th,.td),body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th,td,.th,.td)):last-child { padding-right: 10px; }
+:is(body[data-page="admin-network-switch"] .cbi-section-node .table.cbi-section-table .tr > :is(th,td,.th,.td),body[data-page="admin-network-switch"] #cbi-network-switch_vlan :is(th,td,.th,.td)):nth-child(n + 2):not(.cbi-section-actions) { text-align: center; }
+:is(body[data-page="admin-network-switch"] :is(.cbi-section-node .table.cbi-section-table,#cbi-network-switch_vlan)) .mf-select.mf-select-cbi { min-width: 72px; max-width: 108px; }
+:is(body[data-page="admin-network-switch"] :is(.cbi-section-node .table.cbi-section-table,#cbi-network-switch_vlan)) .mf-select.mf-select-cbi .mf-select-trigger { min-height: 30px; height: 30px; padding: 0 7px 0 9px; font-size: 12px; border-radius: 8px; gap: 4px; }
+:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) input[type="text"] { min-width: 54px; max-width: 72px; height: 30px; min-height: 30px; padding: 4px 8px; text-align: center; }
+:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) .td.cbi-section-actions :is(.cbi-button,.btn) { min-height: 29px; padding: 4px 9px; font-size: 12px; border-radius: 8px; }
+:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) .tr.cbi-section-table-descr > .th { text-align: center; vertical-align: middle; line-height: 1.45; padding: 8px 6px; font-size: 11px; font-family: var(--mf-mono); color: var(--mf-muted); white-space: normal; }
+:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) :is(th,.th) .mf-luci-ico {
+			width: 22px;
+			height: 22px;
+			border-radius: 7px;
+			border: 1px solid var(--mf-border);
+			background: var(--mf-muted-bg);
+			color: var(--mf-muted);
+			margin: 0 2px;
+			vertical-align: middle;
+		}
+:is(:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) :is(th,.th) .mf-luci-ico) .mf-luci-svg { width: 14px; height: 14px; }
+.tone-ok:is(:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) :is(th,.th) .mf-luci-ico) { background: var(--mf-ok-bg); border-color: rgba(37, 184, 101, 0.22); color: var(--mf-ok-fg); }
+.tone-warn:is(:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) :is(th,.th) .mf-luci-ico) { background: var(--mf-warn-bg); border-color: rgba(212, 136, 6, 0.22); color: var(--mf-warn-fg); }
+.tone-danger:is(:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) :is(th,.th) .mf-luci-ico) { background: var(--mf-danger-bg); border-color: rgba(217, 48, 54, 0.22); color: var(--mf-danger-fg); }
+.tone-info:is(:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) :is(th,.th) .mf-luci-ico) { background: var(--mf-info-bg); border-color: rgba(24, 163, 186, 0.22); color: var(--mf-info-fg); }
+.tone-muted:is(:is(body[data-page="admin-network-switch"] :is(.table.cbi-section-table,#cbi-network-switch_vlan)) :is(th,.th) .mf-luci-ico) { background: var(--mf-muted-bg); border-color: var(--mf-border); color: var(--mf-muted); }
+@media (min-width: 801px) and (max-width: 1180px) {
+		body[data-page="admin-network-switch"] :is(.cbi-section-node,#cbi-network-switch_vlan) { overflow-x: auto; }
+	}
+
+/* Network -> Wireless */
+:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .tr.cbi-section-table-row:has(.cbi-button-find,.cbi-button-add,.mf-luci-ico.is-lg) {
+			background: var(--mf-card-subtle);
+		}
+:is(:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .tr.cbi-section-table-row:has(.cbi-button-find,.cbi-button-add,.mf-luci-ico.is-lg)):hover,:is(:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .tr.cbi-section-table-row:has(.cbi-button-find,.cbi-button-add,.mf-luci-ico.is-lg)):hover > .td { background: var(--mf-card-subtle); }
+:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .tr.cbi-section-table-row:not(:has(.cbi-button-find,.cbi-button-add,.mf-luci-ico.is-lg)) { background: var(--mf-card); }
+:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .td[data-name="_badge"] { width: 1%; white-space: nowrap; text-align: center; vertical-align: middle; }
+:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .td[data-name="_stat"] {
+			line-height: 1.65;
+			font-size: 12.5px;
+			color: var(--mf-ink);
+		}
+:is(:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .td[data-name="_stat"]) :is(strong,b) { color: var(--mf-muted); font-weight: 550; margin-right: 4px; }
+:is(:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .td.cbi-section-actions) :is(.cbi-button-positive,.cbi-button[aria-pressed="true"],.cbi-button[data-state="enabled"],.cbi-button.is-enabled) {
+				background: var(--mf-ok-bg);
+				color: var(--mf-ok-fg);
+				border-color: rgba(37, 184, 101, 0.28) !important;
+				box-shadow: none;
+			}
+:is(:is(:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .td.cbi-section-actions) :is(.cbi-button-positive,.cbi-button[aria-pressed="true"],.cbi-button[data-state="enabled"],.cbi-button.is-enabled)):hover { background: var(--mf-green); color: #fff; border-color: transparent !important; box-shadow: 0 2px 8px rgba(37, 184, 101, 0.24); }
+:is(:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .td.cbi-section-actions) .cbi-button-find {
+				background: var(--mf-card);
+				color: var(--mf-ink);
+				border-color: var(--mf-border) !important;
+			}
+:is(:is(:is(body[data-page="admin-network-wireless"] .table.cbi-section-table) .td.cbi-section-actions) .cbi-button-find):hover { background: var(--mf-info-bg); color: var(--mf-info-fg); border-color: var(--mf-accent) !important; }
+/* Scan results modal */
+body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) {
+		max-width: 860px;
+	}
+:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table {
+			width: 100%;
+			min-width: 0;
+		}
+:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) :is(.th,.td,th,td) { padding: 8px 10px; }
+:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) :is(.td,td):has(.ifacebadge),:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) [data-name="signal"]:is(.th,.td,th,td) { width: 1%; padding-inline: 6px; text-align: center; white-space: nowrap; }
+:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) :is(.td,td):not(:has(.ifacebadge)):not(:has(.cbi-button-action)) {
+				line-height: 1.55;
+			}
+:is(:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) :is(.td,td):not(:has(.ifacebadge)):not(:has(.cbi-button-action))) strong { font-weight: 600; color: var(--mf-ink); }
+:is(:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) :is(.td,td):not(:has(.ifacebadge)):not(:has(.cbi-button-action))) :is(small,em,.cbi-value-description) { color: var(--mf-muted); font-size: 11.5px; font-weight: 500; }
+:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) :is(.td,td):has(.cbi-button-action) { width: 1%; text-align: right; white-space: nowrap; }
+:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) .cbi-button-action {
+				min-height: 29px;
+				padding: 4px 10px;
+				border-radius: 8px;
+				background: var(--mf-info-bg);
+				color: var(--mf-info-fg);
+				border-color: rgba(24, 163, 186, 0.28) !important;
+				font-size: 12px;
+				white-space: nowrap;
+			}
+:is(:is(:is(body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table)) .table) .cbi-button-action):hover { background: var(--mf-accent); color: #fff; border-color: transparent !important; box-shadow: 0 2px 8px rgba(24, 163, 186, 0.24); }
+
+/* Network -> DHCP / DNS and Hostnames */
+@media (min-width: 801px) {
+		body[data-page="admin-network-dhcp"] .table.cbi-section-table :is(.tr,tr) > :is(.th,.td,th,td) { padding: 9px 8px; }
+	}
+:is(body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table,table.table,#cbi-dhcp-host)) input[type="text"] { height: 30px; min-height: 30px; padding: 4px 8px; font-size: 12.5px; border-radius: 8px; }
+:is(body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table,table.table,#cbi-dhcp-host)) .mf-select.mf-select-cbi { min-width: 92px; }
+:is(body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table,table.table,#cbi-dhcp-host)) .mf-select.mf-select-cbi .mf-select-trigger { height: 30px; min-height: 30px; padding: 0 8px 0 9px; font-size: 12.5px; border-radius: 8px; }
+:is(body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table,table.table,#cbi-dhcp-host)) .cbi-dropdown:not(.btn):not(.cbi-button) { min-height: 30px; border-radius: 8px; font-size: 12.5px; }
+:is(body[data-page="admin-network-dhcp"] :is(.table.cbi-section-table,table.table,#cbi-dhcp-host)) :is(.td,td):is([data-name="mac"],[data-name="ip"],[data-name="duid"],[data-name="hostid"]) :is(input,.cbi-dropdown) { font-family: var(--mf-mono); font-size: 12px; }
+body[data-page="admin-network-dhcp"] #cbi-dhcp-host [data-name="leasetime"]:is(.td,td) input[type="text"] { max-width: 100px; }
+@media (min-width: 801px) and (max-width: 1280px) {
+		body[data-page="admin-network-dhcp"] :is(#cbi-dhcp-host,#cbi-dhcp-host .cbi-section-node) { overflow-x: auto; }
+	}
+:is(body[data-page="admin-network-hosts"] :is(.table.cbi-section-table,table.table)) input[type="text"] { height: 30px; min-height: 30px; padding: 4px 9px; font-size: 12.5px; border-radius: 8px; }
+:is(body[data-page="admin-network-hosts"] :is(.table.cbi-section-table,table.table)) [data-name="ip"]:is(.td,td) input[type="text"] { font-family: var(--mf-mono); font-size: 12px; }

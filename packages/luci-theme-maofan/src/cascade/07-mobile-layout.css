@@ -1,4 +1,3 @@
-
 /* Mobile Responsive Shell */
 @media (max-width: 800px) {
 	body > header {
@@ -6,8 +5,7 @@
 		inset: auto;
 		width: 100%;
 		min-height: 56px;
-		padding: 10px 14px;
-		padding-top: max(10px, env(safe-area-inset-top));
+		padding: max(10px, env(safe-area-inset-top)) 14px 10px;
 		overflow: visible;
 		display: flex;
 		flex-direction: row;
@@ -18,157 +16,64 @@
 		border-bottom: 1px solid var(--mf-border);
 		view-transition-name: none;
 	}
-	header .brand,
-	header .brand:hover {
-		order: 1;
-		flex: 1 1 0;
-		min-width: 0;
-		width: auto;
-		margin: 0;
-		padding: 0;
-		justify-content: flex-start;
-		border-bottom: 0;
-	}
-	.mf-brand-wrap {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		max-width: 100%;
-		min-width: 0;
-		padding-right: 0;
-	}
-	.mf-brand-name {
-		font-size: 18px;
-		line-height: 1.25;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.mf-brand-pill {
-		position: static;
-		top: auto;
-		right: auto;
-		flex: none;
-		width: 24px;
-		height: 24px;
-	}
-	.mf-brand-cat {
-		width: 15px;
-		height: 16px;
-	}
-	.mf-sidebar-foot {
-		order: 2;
-		position: static;
-		top: auto;
-		right: auto;
-		flex: none;
-		height: auto;
-		display: inline-flex;
-		align-items: center;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		gap: 6px;
-	}
-	.mf-foot-icon-btn {
-		width: 34px;
-		height: 34px;
-		border-radius: 9px;
-	}
-	.mf-foot-icon-btn svg {
-		width: 16px;
-		height: 16px;
-	}
-	.mf-collapse-btn {
-		display: none;
-	}
-	.mf-mode-switch {
-		height: 34px;
-		padding: 3px;
-		box-sizing: border-box;
-	}
-	.mf-mode-btn {
-		width: 28px;
-		height: 26px;
-	}
-	.mf-mode-btn svg {
-		width: 13px;
-		height: 13px;
-	}
-	header #indicators {
-		order: 4;
-		flex: 0 0 100%;
-		width: 100%;
-		margin: 8px 0 0;
-		justify-content: flex-start;
-	}
-	header #indicators:empty {
-		display: none;
-		margin: 0;
-	}
-	#maincontent.container {
-		margin: 0;
-		padding: 14px 14px 16px;
-		width: 100%;
-		flex: 1 0 auto;
-		box-sizing: border-box;
-		overflow-x: clip;
-	}
-	#maincontent h2 {
-		font-size: 18px;
-	}
+	header .brand, header .brand:hover { order: 1; flex: 1 1 0; min-width: 0; width: auto; margin: 0; padding: 0; justify-content: flex-start; border-bottom: 0; }
+	.mf-brand-wrap { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding-right: 0; }
+	.mf-brand-name { font-size: 18px; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.mf-brand-pill { position: static; inset: auto; flex: none; width: 24px; height: 24px; }
+	.mf-brand-cat { width: 15px; height: 16px; }
+	.mf-sidebar-foot { order: 2; position: static; inset: auto; flex: none; height: auto; display: inline-flex; align-items: center; margin: 0; padding: 0; border: 0; gap: 6px; }
+	.mf-foot-icon-btn { width: 34px; height: 34px; border-radius: 9px; }
+	.mf-foot-icon-btn svg { width: 16px; height: 16px; }
+	.mf-collapse-btn { display: none; }
+	.mf-mode-switch { height: 34px; padding: 3px; box-sizing: border-box; }
+	.mf-mode-btn { width: 28px; height: 26px; }
+	.mf-mode-btn svg { width: 13px; height: 13px; }
+	header #indicators { order: 4; flex: 0 0 100%; width: 100%; margin: 8px 0 0; justify-content: flex-start; }
+	header #indicators:empty { display: none; margin: 0; }
+
+	#maincontent.container { margin: 0; padding: 14px 14px 16px; width: 100%; flex: 1 0 auto; box-sizing: border-box; overflow-x: clip; }
+	#maincontent h2 { font-size: 18px; }
 	body > footer {
 		margin: auto 14px 16px;
-		padding-top: 12px;
-		padding-bottom: env(safe-area-inset-bottom);
+		padding: 12px 0 env(safe-area-inset-bottom);
 		flex: 0 0 auto;
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
 		gap: 4px;
 	}
-	.cbi-section {
-		padding: 12px;
-		border-radius: 14px;
-		overflow-x: hidden;
-	}
-	.cbi-section .cbi-section {
-		padding: 10px 12px;
-	}
-	/* Global mobile button overflow guard (keep controls inside cards & viewport) */
-	#maincontent :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]):not(.mf-dashboard *):not(.mf-select-trigger):not(.mf-select-opt):not(.mf-dz-act-btn) {
-		max-width: 100%;
-		box-sizing: border-box;
-	}
+	.cbi-section { padding: 12px; border-radius: 14px; overflow-x: hidden; }
+	.cbi-section .cbi-section { padding: 10px 12px; }
+	.cbi-section :is(pre, #syslog) { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+
+	/* Global mobile button overflow guard */
+	#maincontent :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]):not(.mf-dashboard *):not(.mf-select-trigger):not(.mf-select-opt):not(.mf-dz-act-btn) { max-width: 100%; box-sizing: border-box; }
 	#maincontent .control-group:not(.mf-dashboard *) {
 		max-width: 100%;
 		min-width: 0;
 		box-sizing: border-box;
 	}
-	#maincontent .control-group:not(.mf-dashboard *):not(:has(> input, > select, > .cbi-select, > .mf-select, > .cbi-dropdown:not(.btn):not(.cbi-button))) {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: stretch;
-		width: 100%;
-		gap: 6px;
-	}
-	#maincontent .control-group:not(.mf-dashboard *):not(:has(> input, > select, > .cbi-select, > .mf-select, > .cbi-dropdown:not(.btn):not(.cbi-button))) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]) {
-		flex: 1 1 auto;
-		min-width: 0;
-		max-width: 100%;
-		margin-left: 0;
-		border-radius: 9px;
-		white-space: normal;
-		overflow-wrap: break-word;
-		text-align: center;
-		justify-content: center;
-	}
-	/* Firewall Status & floating/right-aligned page toolbars: prevent button collision with tabs */
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar-wrap,
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar,
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
-	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) {
+		:is(#maincontent .control-group:not(.mf-dashboard *)):not(:has( > input, > select, > .cbi-select, > .mf-select, > .cbi-dropdown:not(.btn):not(.cbi-button))) {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: stretch;
+			width: 100%;
+			gap: 6px;
+		}
+			:is(#maincontent .control-group:not(.mf-dashboard *)):not(:has( > input, > select, > .cbi-select, > .mf-select, > .cbi-dropdown:not(.btn):not(.cbi-button))) > :is(button,.btn,.cbi-button,input[type="button"],input[type="submit"],input[type="reset"]) {
+				flex: 1 1 auto;
+				min-width: 0;
+				max-width: 100%;
+				margin-left: 0;
+				border-radius: 9px;
+				white-space: normal;
+				overflow-wrap: break-word;
+				text-align: center;
+				justify-content: center;
+			}
+
+	/* Firewall Status & floating/right-aligned page toolbars */
+	body:is([data-page^="admin-status-iptables"], [data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar-wrap {
 		position: static !important;
 		float: none !important;
 		clear: both !important;
@@ -182,39 +87,40 @@
 		box-sizing: border-box !important;
 		text-align: left !important;
 	}
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar,
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
+	body:is([data-page^="admin-status-iptables"], [data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar,
+	body:is([data-page^="admin-status-iptables"], [data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
 	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) {
+		position: static !important;
+		float: none !important;
+		clear: both !important;
 		display: flex !important;
 		flex-wrap: wrap !important;
 		align-items: stretch !important;
 		justify-content: flex-start !important;
 		gap: 6px !important;
-	}
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]),
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]),
-	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]) {
-		flex: 1 1 calc(50% - 3px) !important;
-		min-width: 0 !important;
+		width: 100% !important;
 		max-width: 100% !important;
-		margin: 0 !important;
-		white-space: normal !important;
-		overflow-wrap: break-word !important;
-		text-align: center !important;
-		justify-content: center !important;
+		height: auto !important;
+		min-height: 0 !important;
+		max-height: none !important;
+		margin: 0 0 10px !important;
+		padding: 0 !important;
+		box-sizing: border-box !important;
+		text-align: left !important;
 	}
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent ul.cbi-tabmenu,
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent div:has(> ul.cbi-tabmenu) {
-		clear: both !important;
-		margin-top: 0 !important;
-	}
-	.cbi-section pre,
-	.cbi-section #syslog {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-		word-break: break-word;
-	}
-	/* Safety fallback: any un-annotated or plain HTML table scrolls horizontally instead of clipping */
+		:is(body:is([data-page^="admin-status-iptables"],[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar,body:is([data-page^="admin-status-iptables"],[data-page^="admin-status-nftables"]) #view :is(p,div):has( > button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),#maincontent > :is(#view,form,.cbi-map) :is(.pull-right,[style*="float:right"],[style*="float: right"],[style*="margin-bottom:-"],[style*="margin-bottom: -"]):has( > button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal)) > :is(button,.btn,.cbi-button,input[type="button"],input[type="submit"]) {
+			flex: 1 1 calc(50% - 3px) !important;
+			min-width: 0 !important;
+			max-width: 100% !important;
+			margin: 0 !important;
+			white-space: normal !important;
+			overflow-wrap: break-word !important;
+			text-align: center !important;
+			justify-content: center !important;
+		}
+	body:is([data-page^="admin-status-iptables"], [data-page^="admin-status-nftables"]) #maincontent :is(ul.cbi-tabmenu, div:has(> ul.cbi-tabmenu)) { clear: both !important; margin-top: 0 !important; }
+
+	/* Safety fallback for plain/un-annotated tables */
 	#maincontent .cbi-section table:not(.table):not(.mf-table),
 	#maincontent .table:not([data-mf-table="cards"]):not([data-mf-table="kv"]):not([data-mf-table="rt-stats"]):not(.mf-table) {
 		display: block;
@@ -223,115 +129,68 @@
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
 	}
-	/* Network & Wireless overview cards stack 100% full width with zero overflow */
-	.network-status-table {
-		flex-direction: column;
-		gap: 10px;
-	}
-	.network-status-table .ifacebox,
-	.ifacebox {
-		width: 100%;
-		min-width: 0;
-		max-width: 100%;
-		margin: 0;
-		box-sizing: border-box;
-	}
-	.ifacebadge.large,
-	.network-status-table .ifacebox-body .ifacebadge {
-		min-width: 0 !important;
-		width: 100%;
-		max-width: 100%;
-		box-sizing: border-box;
-		overflow-wrap: anywhere;
-	}
-	.ifacebadge {
-		max-width: 100%;
-		white-space: normal;
-		overflow-wrap: anywhere;
-	}
-	/* Network → Switch: inputs and port selects fill the card, no horizontal scroll */
-	body[data-page="admin-network-switch"] .table[data-mf-table="cards"].cbi-section-table input[type="text"],
-	body[data-page="admin-network-switch"] #cbi-network-switch_vlan input[type="text"] {
-		width: 100%;
-		min-width: 0;
-		max-width: none;
-		text-align: left;
-	}
-	body[data-page="admin-network-switch"] .table[data-mf-table="cards"].cbi-section-table .mf-select.mf-select-cbi,
-	body[data-page="admin-network-switch"] #cbi-network-switch_vlan .mf-select.mf-select-cbi {
-		width: 100%;
-		min-width: 0;
-		max-width: none;
-	}
-	/* Multi-column LuCI tables (DHCP leases, Assoclist, Routes, Firewall, Startup, Processes, etc.) -> Zero-scroll Card List */
-	.table[data-mf-table="cards"],
-	table.table[data-mf-table="cards"],
-	table.table[data-mf-table="cards"] > tbody {
+
+	/* Network & Wireless overview cards */
+	.network-status-table { flex-direction: column; gap: 10px; }
+	.network-status-table .ifacebox, .ifacebox { width: 100%; min-width: 0; max-width: 100%; margin: 0; box-sizing: border-box; }
+	.ifacebadge.large, .network-status-table .ifacebox-body .ifacebadge { min-width: 0 !important; width: 100%; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+	.ifacebadge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+		:is(body[data-page="admin-network-switch"] :is(.table[data-mf-table="cards"].cbi-section-table,#cbi-network-switch_vlan)) input[type="text"] { width: 100%; min-width: 0; max-width: none; text-align: left; }
+		:is(body[data-page="admin-network-switch"] :is(.table[data-mf-table="cards"].cbi-section-table,#cbi-network-switch_vlan)) .mf-select.mf-select-cbi { width: 100%; min-width: 0; max-width: none; }
+
+	/* Multi-column LuCI tables -> Zero-scroll Card List */
+		.table[data-mf-table="cards"] > thead { display: none !important; }
+		.table[data-mf-table="cards"] .tr.cbi-section-table-row:hover > .td { background: transparent; }
+		.table[data-mf-table="cards"] > .tr.placeholder > .td { grid-column: 1 / -1; }
+			:is(.table[data-mf-table="cards"] :is(.td,td)):is(.cbi-section-actions,[data-mf-action-cell="multi"]) :is(button,.btn,.cbi-button,input[type="button"],input[type="submit"],input[type="reset"]):not(.drag-handle):not(.mf-drag-handle) {
+				flex: 1 1 auto;
+				min-width: 0;
+				max-width: 100%;
+				margin: 0 !important;
+				white-space: normal !important;
+				overflow-wrap: break-word;
+				text-align: center;
+				justify-content: center;
+			}
+			.cbi-section-actions:is(.table[data-mf-table="cards"] :is(.td,td)) :is(.drag-handle,.mf-drag-handle) { flex: 0 0 auto; }
+			[data-mf-btn-tile]:is(.table[data-mf-table="cards"] :is(.td,td)) {
+				align-items: stretch;
+			}
+				[data-mf-btn-tile]:is(.table[data-mf-table="cards"] :is(.td,td)) :is(button,.btn,.cbi-button,input[type="button"],input[type="submit"],input[type="reset"]) {
+					width: 100%;
+					min-width: 0;
+					max-width: 100%;
+					margin: 0 !important;
+					white-space: normal !important;
+					overflow-wrap: break-word;
+					text-align: center;
+					justify-content: center;
+				}
+			[data-mf-btn-tile="single"]:is(.table[data-mf-table="cards"] :is(.td,td)) { padding-top: 8px !important; margin-top: 2px; border-top: 1px solid var(--mf-border) !important; }
+			.mf-rule-flow:is(.table[data-mf-table="cards"] :is(.td,td))::before { flex: 0 0 100%; }
+			:is(.table[data-mf-table="cards"] :is(.td,td)) > :is(input[type="text"],input[type="password"],input[type="number"],.cbi-select,.mf-select,.mf-select.mf-select-cbi,.cbi-dropdown:not(.btn):not(.cbi-button)) { width: 100%; min-width: 0; max-width: 100%; }
+		.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 6px 8px;
+			align-items: stretch;
+			width: 100%;
+		}
+			:is(.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair) > .mf-rule-part { display: block; min-width: 0; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; background: var(--mf-card); border: 1px solid var(--mf-border); font-size: 12px; line-height: 1.4; }
+	table.table[data-mf-table="cards"] tr:hover > td { background: transparent; }
+
+	/* Zero-specificity defaults so span/action/inline-kv/placeholder modifiers win cleanly */
+	:where(.table[data-mf-table="cards"], table.table[data-mf-table="cards"] > tbody, table.table[data-mf-table="cards"]) > :where(.tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]), tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"])) > :where(.td, td) {
+		grid-column: span 6;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		width: 100%;
-		max-width: 100%;
-		margin-bottom: 4px;
-		box-sizing: border-box;
+		align-items: flex-start;
+		gap: 3px;
+		text-align: left !important;
 	}
-	.table[data-mf-table="cards"] > .tr.table-titles,
-	.table[data-mf-table="cards"] > .tr.cbi-section-table-titles,
-	.table[data-mf-table="cards"] > .tr.cbi-section-table-descr,
-	.table[data-mf-table="cards"] > .tr[data-mf-table-head="1"],
-	table.table[data-mf-table="cards"] > thead,
-	table.table[data-mf-table="cards"] tr.table-titles,
-	table.table[data-mf-table="cards"] tr.cbi-section-table-titles,
-	table.table[data-mf-table="cards"] tr.cbi-section-table-descr,
-	table.table[data-mf-table="cards"] tr[data-mf-table-head="1"] {
-		display: none !important;
-	}
-	.table[data-mf-table="cards"] > .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]),
-	table.table[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]),
-	table.table[data-mf-table="cards"] > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) {
-		display: grid;
-		grid-template-columns: repeat(12, minmax(0, 1fr));
-		gap: 10px;
-		width: 100%;
-		box-sizing: border-box;
-		padding: 11px 12px;
-		margin: 0;
-		border-radius: 12px;
-		border: 1px solid var(--mf-border);
-		background: var(--mf-card-subtle);
-	}
-	:is(#wifi_assoclist_table, .assoclist)[data-mf-table="cards"] > .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]),
-	:is(#wifi_assoclist_table, .assoclist)[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]),
-	:is(#wifi_assoclist_table, .assoclist)[data-mf-table="cards"] > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) {
-		grid-auto-flow: dense;
-	}
-	.table[data-mf-table="cards"] > .tr.placeholder,
-	table.table[data-mf-table="cards"] > tbody > tr.placeholder,
-	table.table[data-mf-table="cards"] > tr.placeholder {
-		display: block;
-		height: auto;
-		background: transparent;
-		border-style: dashed;
-		text-align: center;
-	}
-	.table[data-mf-table="cards"] > .tr.placeholder > .td,
-	table.table[data-mf-table="cards"] > tbody > tr.placeholder > td,
-	table.table[data-mf-table="cards"] > tr.placeholder > td {
-		position: static !important;
-		display: block;
-		align-items: center;
-		text-align: center !important;
-		line-height: 1.5 !important;
-		padding: 10px 6px !important;
-	}
-	.table[data-mf-table="cards"] .tr.cbi-section-table-row:hover > .td,
-	table.table[data-mf-table="cards"] tr:hover > td {
-		background: transparent;
-	}
+
 	.table[data-mf-table="cards"] > .tr.cbi-section-table-row[data-title]::before,
-	.table[data-mf-table="cards"] > .tr[data-title]::before,
-	table.table[data-mf-table="cards"] > tbody > tr[data-title]::before,
-	table.table[data-mf-table="cards"] > tr[data-title]::before {
+	:is(.table[data-mf-table="cards"], table.table[data-mf-table="cards"] > tbody) > :is(.tr, tr)[data-title]::before {
 		grid-column: 1 / -1;
 		display: block;
 		width: 100%;
@@ -350,182 +209,86 @@
 		overflow-wrap: anywhere;
 		word-break: break-word;
 	}
-	.table[data-mf-table="cards"] > .tr[data-title=""]::before,
-	table.table[data-mf-table="cards"] > tbody > tr[data-title=""]::before,
-	table.table[data-mf-table="cards"] > tr[data-title=""]::before {
-		display: none;
-	}
-	/* Zero-specificity defaults so span/action/inline-kv/placeholder modifiers always win cleanly */
-	:where(.table[data-mf-table="cards"], table.table[data-mf-table="cards"] > tbody, table.table[data-mf-table="cards"]) > :where(.tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]), tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"])) > :where(.td, td) {
-		grid-column: span 6;
+
+	:is(.table[data-mf-table="cards"], table.table[data-mf-table="cards"] > tbody) {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
-		gap: 3px;
-		text-align: left !important;
-	}
-	.table[data-mf-table="cards"] > .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > .td,
-	table.table[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td,
-	table.table[data-mf-table="cards"] > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) > td {
-		width: auto !important;
-		min-width: 0 !important;
-		max-width: 100%;
-		padding: 0;
-		border: 0;
-		background: transparent !important;
-		font-size: 13px;
-		line-height: 1.45;
-		color: var(--mf-ink);
-		white-space: normal !important;
-		overflow-wrap: anywhere;
-		word-break: break-word;
-	}
-	.table[data-mf-table="cards"] > .tr > .td:empty,
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-empty="1"],
-	table.table[data-mf-table="cards"] > tbody > tr > td:empty,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-empty="1"],
-	table.table[data-mf-table="cards"] > tr > td:empty,
-	table.table[data-mf-table="cards"] > tr > td[data-mf-empty="1"] {
-		display: none !important;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-title]::before,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-title]::before,
-	table.table[data-mf-table="cards"] > tr > td[data-title]::before {
-		content: attr(data-title);
-		display: block;
-		font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-		font-size: 11px;
-		font-weight: 550;
-		line-height: 1.3;
-		color: var(--mf-muted);
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-hide-title="1"]::before,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-hide-title="1"]::before,
-	table.table[data-mf-table="cards"] > tr > td[data-mf-hide-title="1"]::before {
-		display: none;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="full"],
-	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions,
-	.table[data-mf-table="cards"] > .tr.placeholder > .td,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="full"],
-	table.table[data-mf-table="cards"] > tbody > tr > td.cbi-section-actions,
-	table.table[data-mf-table="cards"] > tr > td[data-mf-span="full"],
-	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions {
-		grid-column: 1 / -1;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="narrow"],
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="narrow"],
-	table.table[data-mf-table="cards"] > tr > td[data-mf-span="narrow"] {
-		grid-column: span 4;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="wide"],
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="wide"],
-	table.table[data-mf-table="cards"] > tr > td[data-mf-span="wide"] {
-		grid-column: span 8;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="third"],
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="third"],
-	table.table[data-mf-table="cards"] > tr > td[data-mf-span="third"] {
-		grid-column: span 4;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="quarter"],
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="quarter"],
-	table.table[data-mf-table="cards"] > tr > td[data-mf-span="quarter"] {
-		grid-column: span 3;
-	}
-	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions,
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-action-cell="multi"],
-	table.table[data-mf-table="cards"] > tbody > tr > td.cbi-section-actions,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-action-cell="multi"],
-	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions,
-	table.table[data-mf-table="cards"] > tr > td[data-mf-action-cell="multi"] {
-		flex-direction: row;
-		flex-wrap: wrap;
-		align-items: stretch;
-		justify-content: flex-start;
-		gap: 6px;
-		padding-top: 9px !important;
-		margin-top: 2px;
-		border-top: 1px solid var(--mf-border) !important;
-	}
-	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions > div,
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-action-cell="multi"] > div,
-	table.table[data-mf-table="cards"] > tbody > tr > td.cbi-section-actions > div,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-action-cell="multi"] > div,
-	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions > div,
-	table.table[data-mf-table="cards"] > tr > td[data-mf-action-cell="multi"] > div {
-		display: flex;
+		gap: 10px;
 		width: 100%;
 		max-width: 100%;
-		align-items: stretch;
-		justify-content: flex-start;
-		flex-wrap: wrap;
-		gap: 6px;
+		margin-bottom: 4px;
+		box-sizing: border-box;
 	}
-	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions::before,
-	table.table[data-mf-table="cards"] > tbody > tr > td.cbi-section-actions::before,
-	table.table[data-mf-table="cards"] > tr > td.cbi-section-actions::before {
-		display: none;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-action-cell="multi"]::before,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-action-cell="multi"]::before,
-	table.table[data-mf-table="cards"] > tr > td[data-mf-action-cell="multi"]::before {
-		flex: 0 0 100%;
-	}
-	.table[data-mf-table="cards"] :is(.td.cbi-section-actions, td.cbi-section-actions, .td[data-mf-action-cell="multi"], td[data-mf-action-cell="multi"]) :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]):not(.drag-handle):not(.mf-drag-handle) {
-		flex: 1 1 auto;
-		min-width: 0;
-		max-width: 100%;
-		margin: 0 !important;
-		white-space: normal !important;
-		overflow-wrap: break-word;
-		text-align: center;
-		justify-content: center;
-	}
-	.table[data-mf-table="cards"] :is(.td.cbi-section-actions, td.cbi-section-actions) :is(.drag-handle, .mf-drag-handle) {
-		flex: 0 0 auto;
-	}
-	.table[data-mf-table="cards"] :is(.td[data-mf-btn-tile], td[data-mf-btn-tile]) {
-		align-items: stretch;
-	}
-	.table[data-mf-table="cards"] :is(.td[data-mf-btn-tile="single"], td[data-mf-btn-tile="single"]) {
-		padding-top: 8px !important;
-		margin-top: 2px;
-		border-top: 1px solid var(--mf-border) !important;
-	}
-	.table[data-mf-table="cards"] :is(.td[data-mf-btn-tile], td[data-mf-btn-tile]) :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]) {
-		width: 100%;
-		min-width: 0;
-		max-width: 100%;
-		margin: 0 !important;
-		white-space: normal !important;
-		overflow-wrap: break-word;
-		text-align: center;
-		justify-content: center;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-inline-kv="1"],
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-inline-kv="1"],
-	table.table[data-mf-table="cards"] > tr > td[data-mf-inline-kv="1"] {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: nowrap;
-		gap: 8px 12px;
-		text-align: right !important;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-inline-kv="1"]::before,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-inline-kv="1"]::before,
-	table.table[data-mf-table="cards"] > tr > td[data-mf-inline-kv="1"]::before {
-		flex: 0 0 auto;
-		white-space: nowrap;
-		text-align: left;
-	}
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-inline-kv="1"] > *,
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-inline-kv="1"] > *,
-	table.table[data-mf-table="cards"] > tr > td[data-mf-inline-kv="1"] > * {
-		min-width: 0;
-		max-width: 100%;
-	}
+		:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr):is(.table-titles,.cbi-section-table-titles,.cbi-section-table-descr,[data-mf-table-head="1"]) { display: none !important; }
+		:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr):not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) {
+			display: grid;
+			grid-template-columns: repeat(12, minmax(0, 1fr));
+			gap: 10px;
+			width: 100%;
+			box-sizing: border-box;
+			padding: 11px 12px;
+			margin: 0;
+			border-radius: 12px;
+			border: 1px solid var(--mf-border);
+			background: var(--mf-card-subtle);
+		}
+			:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr):not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"])) > :is(.td,td) {
+				width: auto !important;
+				min-width: 0 !important;
+				max-width: 100%;
+				padding: 0;
+				border: 0;
+				background: transparent !important;
+				font-size: 13px;
+				line-height: 1.45;
+				color: var(--mf-ink);
+				white-space: normal !important;
+				overflow-wrap: anywhere;
+				word-break: break-word;
+			}
+		:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > .placeholder:is(.tr,tr) {
+			display: block;
+			height: auto;
+			background: transparent;
+			border-style: dashed;
+			text-align: center;
+		}
+			:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > .placeholder:is(.tr,tr)) > :is(.td,td) { position: static !important; display: block; align-items: center; text-align: center !important; line-height: 1.5 !important; padding: 10px 6px !important; }
+		:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > [data-title=""]:is(.tr,tr)::before { display: none; }
+			:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)):is(:empty,[data-mf-empty="1"]) { display: none !important; }
+			[data-title]:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td))::before { content: attr(data-title); display: block; font-family: var(--mf-sans); font-size: 11px; font-weight: 550; line-height: 1.3; color: var(--mf-muted); }
+			[data-mf-hide-title="1"]:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td))::before { display: none; }
+			:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)):is([data-mf-span="full"],.cbi-section-actions) { grid-column: 1 / -1; }
+			:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)):is([data-mf-span="narrow"],[data-mf-span="third"]) { grid-column: span 4; }
+			[data-mf-span="wide"]:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)) { grid-column: span 8; }
+			[data-mf-span="quarter"]:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)) { grid-column: span 3; }
+			:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)):is(.cbi-section-actions,[data-mf-action-cell="multi"]) {
+				flex-direction: row;
+				flex-wrap: wrap;
+				align-items: stretch;
+				justify-content: flex-start;
+				gap: 6px;
+				padding-top: 9px !important;
+				margin-top: 2px;
+				border-top: 1px solid var(--mf-border) !important;
+			}
+				:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)):is(.cbi-section-actions,[data-mf-action-cell="multi"]) > div { display: flex; width: 100%; max-width: 100%; align-items: stretch; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+			.cbi-section-actions:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td))::before { display: none; }
+			[data-mf-action-cell="multi"]:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td))::before { flex: 0 0 100%; }
+			[data-mf-inline-kv="1"]:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)) {
+				flex-direction: row;
+				align-items: center;
+				justify-content: space-between;
+				flex-wrap: nowrap;
+				gap: 8px 12px;
+				text-align: right !important;
+			}
+				[data-mf-inline-kv="1"]:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td))::before { flex: 0 0 auto; white-space: nowrap; text-align: left; }
+				[data-mf-inline-kv="1"]:is(:is(.table[data-mf-table="cards"],table.table[data-mf-table="cards"] > tbody) > :is(.tr,tr) > :is(.td,td)) > * { min-width: 0; max-width: 100%; }
+
+	:is(#wifi_assoclist_table, .assoclist)[data-mf-table="cards"] > :is(.tr, tr):not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]),
+	:is(#wifi_assoclist_table, .assoclist)[data-mf-table="cards"] > tbody > tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr):not([data-mf-table-head="1"]) { grid-auto-flow: dense; }
+
 	.table[data-mf-table="cards"] :is(.td, td) > .mf-rule-flow,
 	.table[data-mf-table="cards"] :is(.td, td).mf-rule-flow,
 	.network-status-table .mf-rule-flow,
@@ -538,293 +301,106 @@
 		width: 100%;
 		line-height: 1.55;
 	}
-	.table[data-mf-table="cards"] :is(.td, td).mf-rule-flow::before {
-		flex: 0 0 100%;
-	}
-	.table[data-mf-table="cards"] .mf-rule-flow > .mf-rule-part,
-	.network-status-table .mf-rule-flow > .mf-rule-part,
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .mf-rule-flow > .mf-rule-part {
-		display: inline-block;
-		max-width: 100%;
-	}
-	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 6px 8px;
-		align-items: stretch;
-		width: 100%;
-	}
-	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair > .mf-rule-part {
-		display: block;
-		min-width: 0;
-		box-sizing: border-box;
-		padding: 6px 8px;
-		border-radius: 8px;
-		background: var(--mf-card);
-		border: 1px solid var(--mf-border);
-		font-size: 12px;
-		line-height: 1.4;
-		font-variant-numeric: tabular-nums;
-	}
-	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair > .mf-rule-part::before {
-		display: inline-block;
-		margin-right: 4px;
-		font-weight: 700;
-		font-size: 11px;
-	}
-	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair > .mf-rule-part:first-child::before {
-		content: "↓";
-		color: var(--mf-down);
-	}
-	.table[data-mf-table="cards"] .mf-rule-flow.mf-rate-pair > .mf-rule-part:nth-child(2)::before {
-		content: "↑";
-		color: var(--mf-up);
-	}
-	.table[data-mf-table="cards"] :is(.td, td) > :is(input[type="text"], input[type="password"], input[type="number"], .cbi-select, .mf-select, .mf-select.mf-select-cbi, .cbi-dropdown:not(.btn):not(.cbi-button)) {
-		width: 100%;
-		min-width: 0;
-		max-width: 100%;
-	}
-	.assoclist .td:nth-of-type(3),
-	.assoclist .td:nth-of-type(5) {
-		width: auto !important;
-	}
-	.assoclist .ifacebadge {
-		display: inline-flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: flex-start;
-		flex-wrap: wrap;
-		text-align: left;
-		white-space: normal;
-	}
-	.assoclist .ifacebadge[data-mf-badge="signal"] {
-		flex-wrap: nowrap;
-		white-space: nowrap;
-		padding: 3px 8px;
-		gap: 5px;
-		font-size: 11px;
-	}
-	/* Interface and wireless status tables lack column headings. */
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) > .table,
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) > .table > tbody {
-		display: block;
-		width: 100%;
-		min-width: 0;
-		overflow: visible;
-	}
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .tr.cbi-section-table-row[data-sid] {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 8px;
-		width: 100%;
-		box-sizing: border-box;
-		padding: 10px 12px;
-		margin: 0 0 8px;
-		border: 1px solid var(--mf-border);
-		border-radius: 12px;
-	}
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .tr.cbi-section-table-row[data-sid]:last-child {
-		margin-bottom: 0;
-	}
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .tr.cbi-section-table-row[data-sid] > .td {
-		display: block;
-		grid-column: 1 / -1;
-		width: auto;
-		min-width: 0;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		text-align: left;
-		white-space: normal;
-		overflow-wrap: anywhere;
-	}
-	#maincontent #cbi-network-interface .td[data-name="_ifacebox"] .ifacebox {
-		min-width: 0;
-		max-width: 100%;
-	}
-	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid] {
-		grid-template-columns: auto minmax(0, 1fr);
-		align-items: center;
-		gap: 8px 10px;
-	}
-	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid] > .td[data-name="_badge"] {
-		grid-column: 1 / 2;
-		align-self: center;
-	}
-	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid] > .td[data-name="_stat"] {
-		grid-column: 2 / 3;
-	}
-	#maincontent #cbi-wireless-wifi-device .td[data-name="_badge"] > .center {
-		display: flex;
-	}
-	#maincontent #cbi-wireless-wifi-device .td[data-name="_badge"] .ifacebadge {
-		max-width: 100%;
-		box-sizing: border-box;
-		margin: 0;
-	}
-	#maincontent #cbi-wireless-wifi-device .td[data-name="_badge"] .ifacebadge[data-signal],
-	#maincontent #cbi-wireless-wifi-device .td[data-name="_badge"] .ifacebadge[data-mf-badge="signal"] {
-		white-space: nowrap;
-	}
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .td.cbi-section-actions > div {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .td.cbi-section-actions :is(.cbi-button, .btn) {
-		flex: 1 1 4.5rem;
-		min-width: 0;
-		min-height: 44px;
-		white-space: normal;
-		overflow-wrap: anywhere;
-	}
-	body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) {
-		width: calc(100vw - 20px);
-		max-width: calc(100vw - 20px);
-	}
-	:is(body[data-page="admin-network-dhcp"], body[data-page="admin-network-hosts"]) :is(.table, table)[data-mf-table="cards"] :is(input[type="text"], select, .cbi-select, .cbi-select.mf-select-host, .mf-select.mf-select-cbi, .cbi-dropdown:not(.btn):not(.cbi-button)) {
+		:is(.table[data-mf-table="cards"] :is(.td,td) > .mf-rule-flow,.table[data-mf-table="cards"] :is(.td,td).mf-rule-flow,.network-status-table .mf-rule-flow,#maincontent :is(#cbi-network-interface,#cbi-wireless-wifi-device) .mf-rule-flow) > .mf-rule-part { display: inline-block; max-width: 100%; }
+		.assoclist .td:is(:nth-of-type(3),:nth-of-type(5)) { width: auto !important; }
+		.assoclist .ifacebadge { display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; text-align: left; white-space: normal; }
+		.assoclist .ifacebadge[data-mf-badge="signal"] { flex-wrap: nowrap; white-space: nowrap; padding: 3px 8px; gap: 5px; font-size: 11px; }
+
+	/* Interface and wireless status tables */
+		:is(#maincontent :is(#cbi-network-interface,#cbi-wireless-wifi-device)) > .table,:is(#maincontent :is(#cbi-network-interface,#cbi-wireless-wifi-device)) > .table > tbody { display: block; width: 100%; min-width: 0; overflow: visible; }
+		:is(#maincontent :is(#cbi-network-interface,#cbi-wireless-wifi-device)) .tr.cbi-section-table-row[data-sid] {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 8px;
+			width: 100%;
+			box-sizing: border-box;
+			padding: 10px 12px;
+			margin: 0 0 8px;
+			border: 1px solid var(--mf-border);
+			border-radius: 12px;
+		}
+			:is(:is(#maincontent :is(#cbi-network-interface,#cbi-wireless-wifi-device)) .tr.cbi-section-table-row[data-sid]):last-child { margin-bottom: 0; }
+			:is(:is(#maincontent :is(#cbi-network-interface,#cbi-wireless-wifi-device)) .tr.cbi-section-table-row[data-sid]) > .td { display: block; grid-column: 1 / -1; width: auto; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+		:is(#maincontent :is(#cbi-network-interface,#cbi-wireless-wifi-device)) .td.cbi-section-actions > div { display: flex; flex-wrap: wrap; gap: 6px; }
+		:is(#maincontent :is(#cbi-network-interface,#cbi-wireless-wifi-device)) .td.cbi-section-actions :is(.cbi-button,.btn) { flex: 1 1 4.5rem; min-width: 0; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+	#maincontent #cbi-network-interface .td[data-name="_ifacebox"] .ifacebox { min-width: 0; max-width: 100%; }
+		:is(#maincontent #cbi-wireless-wifi-device) .tr.cbi-section-table-row[data-sid] { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; }
+		:is(#maincontent #cbi-wireless-wifi-device) .tr.cbi-section-table-row[data-sid] > .td[data-name="_badge"] { grid-column: 1 / 2; align-self: center; }
+		:is(#maincontent #cbi-wireless-wifi-device) .tr.cbi-section-table-row[data-sid] > .td[data-name="_stat"] { grid-column: 2 / 3; }
+		:is(#maincontent #cbi-wireless-wifi-device) .td[data-name="_badge"] > .center { display: flex; }
+		:is(#maincontent #cbi-wireless-wifi-device) .td[data-name="_badge"] .ifacebadge { max-width: 100%; box-sizing: border-box; margin: 0; }
+		:is(#maincontent #cbi-wireless-wifi-device) .td[data-name="_badge"] .ifacebadge:is([data-signal],[data-mf-badge="signal"]) { white-space: nowrap; }
+
+	body[data-page="admin-network-wireless"] #modal_overlay > .modal:has(.table) { width: calc(100vw - 20px); max-width: calc(100vw - 20px); }
+	body:is([data-page="admin-network-dhcp"], [data-page="admin-network-hosts"]) :is(.table, table)[data-mf-table="cards"] :is(input[type="text"], select, .cbi-select, .cbi-select.mf-select-host, .mf-select.mf-select-cbi, .cbi-dropdown:not(.btn):not(.cbi-button)) {
 		width: 100% !important;
 		max-width: none !important;
 		min-width: 0 !important;
 	}
-	:is(body[data-page="admin-network-dhcp"], body[data-page="admin-network-hosts"]) :is(.table, table)[data-mf-table="cards"] :is(.td, td)[data-title]::before {
-		font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-	}
-	body[data-page="admin-network-hosts"] :is(.table, table)[data-mf-table="cards"] :is(.td, td).cbi-section-actions :is(.cbi-button, .btn, button) {
-		min-height: 29px;
-		padding: 4px 10px;
-		font-size: 12px;
-		border-radius: 8px;
-	}
-	/* 2-column Key-Value tables (System / Memory / Storage on Overview) -> Clean Vertical Stack */
-	.table[data-mf-table="kv"],
-	table.table[data-mf-table="kv"],
-	table.table[data-mf-table="kv"] > tbody {
+	body[data-page="admin-network-hosts"] :is(.table, table)[data-mf-table="cards"] :is(.td, td).cbi-section-actions :is(.cbi-button, .btn, button) { min-height: 29px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+
+	/* 2-column Key-Value tables -> Vertical Stack */
+	.table[data-mf-table="kv"] .cbi-progressbar { min-width: 0; width: 100%; }
+	:is(.table[data-mf-table="kv"], table.table[data-mf-table="kv"] > tbody) {
 		display: flex;
 		flex-direction: column;
 		width: 100%;
 		margin-bottom: 0;
 	}
-	.table[data-mf-table="kv"] > .tr,
-	table.table[data-mf-table="kv"] > tbody > tr,
-	table.table[data-mf-table="kv"] > tr {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 10px 0;
-		border-bottom: 1px solid var(--mf-border);
-	}
-	.table[data-mf-table="kv"] > .tr:first-child,
-	table.table[data-mf-table="kv"] > tbody > tr:first-child,
-	table.table[data-mf-table="kv"] > tr:first-child {
-		padding-top: 2px;
-	}
-	.table[data-mf-table="kv"] > .tr:last-child,
-	table.table[data-mf-table="kv"] > tbody > tr:last-child,
-	table.table[data-mf-table="kv"] > tr:last-child {
-		border-bottom: 0;
-		padding-bottom: 2px;
-	}
-	.table[data-mf-table="kv"] > .tr > .td,
-	table.table[data-mf-table="kv"] > tbody > tr > td,
-	table.table[data-mf-table="kv"] > tr > td {
-		width: 100% !important;
-		min-width: 0;
-		padding: 0 !important;
-		border: 0 !important;
-		background: transparent !important;
-		overflow-wrap: anywhere;
-		word-break: break-word;
-	}
-	.table[data-mf-table="kv"] > .tr > .td:first-child,
-	table.table[data-mf-table="kv"] > tbody > tr > td:first-child,
-	table.table[data-mf-table="kv"] > tr > td:first-child {
-		font-size: 12px;
-		font-weight: 550;
-		color: var(--mf-muted);
-	}
-	.table[data-mf-table="kv"] > .tr > .td:last-child,
-	table.table[data-mf-table="kv"] > tbody > tr > td:last-child,
-	table.table[data-mf-table="kv"] > tr > td:last-child {
-		font-size: 13.5px;
-		color: var(--mf-ink);
-	}
-	.table[data-mf-table="kv"] > .tr[data-mf-kv-inline="1"],
-	table.table[data-mf-table="kv"] > tbody > tr[data-mf-kv-inline="1"],
-	table.table[data-mf-table="kv"] > tr[data-mf-kv-inline="1"] {
-		flex-direction: row;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 12px;
-	}
-	.table[data-mf-table="kv"] > .tr[data-mf-kv-inline="1"] > .td:first-child,
-	table.table[data-mf-table="kv"] > tbody > tr[data-mf-kv-inline="1"] > td:first-child,
-	table.table[data-mf-table="kv"] > tr[data-mf-kv-inline="1"] > td:first-child {
-		width: auto !important;
-		flex: 0 0 auto;
-		white-space: nowrap;
-	}
-	.table[data-mf-table="kv"] > .tr[data-mf-kv-inline="1"] > .td:last-child,
-	table.table[data-mf-table="kv"] > tbody > tr[data-mf-kv-inline="1"] > td:last-child,
-	table.table[data-mf-table="kv"] > tr[data-mf-kv-inline="1"] > td:last-child {
-		width: auto !important;
-		flex: 1 1 auto;
-		text-align: right;
-	}
-	.table[data-mf-table="kv"] .cbi-progressbar {
-		min-width: 0;
-		width: 100%;
-	}
-	/* Ethernet port status grid (21_ethinfo.js) -> fill tracks cleanly without right-side blanks */
-	body[data-page="admin-status-overview"] .cbi-section > div[style*="grid-template-columns"] > div[style*="max-width: 100px"] {
-		max-width: none !important;
-		width: 100%;
-		min-width: 0;
-	}
-	/* Realtime Graphs summary table -> Compact 2-column metric cards */
-	.table.mf-rt-stats,
-	table.mf-rt-stats,
-	table.mf-rt-stats > tbody {
+		:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr) {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			padding: 10px 0;
+			border-bottom: 1px solid var(--mf-border);
+		}
+			:is(:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr)):first-child { padding-top: 2px; }
+			:is(:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr)):last-child { border-bottom: 0; padding-bottom: 2px; }
+			:is(:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr)) > :is(.td,td) {
+				width: 100% !important;
+				min-width: 0;
+				padding: 0 !important;
+				border: 0 !important;
+				background: transparent !important;
+				overflow-wrap: anywhere;
+				word-break: break-word;
+			}
+				:is(:is(:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr)) > :is(.td,td)):first-child { font-size: 12px; font-weight: 550; color: var(--mf-muted); }
+				:is(:is(:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr)) > :is(.td,td)):last-child { font-size: 13.5px; color: var(--mf-ink); }
+			[data-mf-kv-inline="1"]:is(:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr)) {
+				flex-direction: row;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 12px;
+			}
+				[data-mf-kv-inline="1"]:is(:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr)) > :is(.td,td):first-child { width: auto !important; flex: 0 0 auto; white-space: nowrap; }
+				[data-mf-kv-inline="1"]:is(:is(.table[data-mf-table="kv"],table.table[data-mf-table="kv"] > tbody) > :is(.tr,tr)) > :is(.td,td):last-child { width: auto !important; flex: 1 1 auto; text-align: right; }
+
+	/* Ethernet port status grid */
+	body[data-page="admin-status-overview"] .cbi-section > div[style*="grid-template-columns"] > div[style*="max-width: 100px"] { max-width: none !important; width: 100%; min-width: 0; }
+
+	/* Realtime Graphs summary table */
+	:is(.mf-rt-stats, .mf-rt-stats > tbody) {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
 		padding: 12px;
 	}
-	.mf-rt-stats > .tr,
-	.mf-rt-stats > tbody > tr,
-	.mf-rt-stats > tr {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 6px 10px;
-		padding: 10px 12px;
-		border-radius: 11px;
-		border: 1px solid var(--mf-border);
-		background: var(--mf-card-subtle);
-	}
-	.mf-rt-stats > .tr > .td,
-	.mf-rt-stats > tbody > tr > td,
-	.mf-rt-stats > tr > td {
-		width: auto !important;
-		padding: 0 !important;
-		border: 0 !important;
-		font-size: 12.5px;
-		text-align: left !important;
-	}
-	.mf-rt-stats > .tr > .td:nth-child(even),
-	.mf-rt-stats > tbody > tr > td:nth-child(even),
-	.mf-rt-stats > tr > td:nth-child(even) {
-		text-align: right !important;
-		font-weight: 600;
-		color: var(--mf-ink);
-	}
-	.mf-rt-stats > .tr > .td:nth-child(odd),
-	.mf-rt-stats > tbody > tr > td:nth-child(odd),
-	.mf-rt-stats > tr > td:nth-child(odd) {
-		color: var(--mf-muted);
-	}
-	ul.tabs,
-	ul.cbi-tabmenu {
+		:is(.mf-rt-stats,.mf-rt-stats > tbody) > :is(.tr,tr) {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 6px 10px;
+			padding: 10px 12px;
+			border-radius: 11px;
+			border: 1px solid var(--mf-border);
+			background: var(--mf-card-subtle);
+		}
+			:is(:is(.mf-rt-stats,.mf-rt-stats > tbody) > :is(.tr,tr)) > :is(.td,td) { width: auto !important; padding: 0 !important; border: 0 !important; font-size: 12.5px; text-align: left !important; }
+			:is(:is(.mf-rt-stats,.mf-rt-stats > tbody) > :is(.tr,tr)) > :is(.td,td):nth-child(even) { text-align: right !important; font-weight: 600; color: var(--mf-ink); }
+			:is(:is(.mf-rt-stats,.mf-rt-stats > tbody) > :is(.tr,tr)) > :is(.td,td):nth-child(odd) { color: var(--mf-muted); }
+
+	/* Tabs & Action Bars */
+	ul:is(.tabs, .cbi-tabmenu) {
 		clear: both;
 		display: flex;
 		flex-wrap: nowrap;
@@ -837,29 +413,10 @@
 		gap: 3px;
 		margin-bottom: 12px;
 	}
-	ul.tabs::-webkit-scrollbar,
-	ul.cbi-tabmenu::-webkit-scrollbar {
-		display: none;
-		height: 0;
-	}
-	ul.tabs > li,
-	ul.cbi-tabmenu > li {
-		flex: 1 0 auto;
-		justify-content: center;
-	}
-	ul.tabs > li > a,
-	ul.cbi-tabmenu > li > a {
-		flex: 1 1 auto;
-		justify-content: center;
-		text-align: center;
-		box-sizing: border-box;
-		padding: 7px 11px;
-		font-size: 12.5px;
-		white-space: nowrap;
-	}
-	.td.cbi-section-actions > div {
-		flex-wrap: wrap;
-	}
+		ul:is(.tabs,.cbi-tabmenu)::-webkit-scrollbar { display: none; height: 0; }
+		ul:is(.tabs,.cbi-tabmenu) > li { flex: 1 0 auto; justify-content: center; }
+		ul:is(.tabs,.cbi-tabmenu) > li > a { flex: 1 1 auto; justify-content: center; text-align: center; box-sizing: border-box; padding: 7px 11px; font-size: 12.5px; white-space: nowrap; }
+	.td.cbi-section-actions > div { flex-wrap: wrap; }
 	.cbi-page-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -867,95 +424,32 @@
 		gap: 8px;
 		padding: 12px 14px;
 	}
-	.cbi-page-actions > * {
-		float: none !important;
-		margin: 0;
-		max-width: 100%;
-		box-sizing: border-box;
-	}
-	.cbi-page-actions > form {
-		display: contents;
-	}
-	.cbi-page-actions :is(button, input, .btn, .cbi-button, .cbi-dropdown) {
-		max-width: 100%;
-		box-sizing: border-box;
-		white-space: normal;
-		overflow-wrap: break-word;
-		text-align: center;
-		justify-content: center;
-	}
-	.cbi-section-create > :is(input, select, .cbi-select, .mf-select) {
-		flex: 1 1 140px;
-		min-width: 0;
-		max-width: 100%;
-	}
-	.cbi-optionals > :is(select, .cbi-select, .mf-select) {
-		flex: 1 1 160px;
-		min-width: 0;
-		max-width: 100%;
-	}
+		.cbi-page-actions > * { float: none !important; margin: 0; max-width: 100%; box-sizing: border-box; }
+		.cbi-page-actions > form { display: contents; }
+		.cbi-page-actions :is(button,input,.btn,.cbi-button,.cbi-dropdown) { max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: break-word; text-align: center; justify-content: center; }
+	.cbi-section-create > :is(input, select, .cbi-select, .mf-select) { flex: 1 1 140px; min-width: 0; max-width: 100%; }
+	.cbi-optionals > :is(select, .cbi-select, .mf-select) { flex: 1 1 160px; min-width: 0; max-width: 100%; }
 }
 
 @media (max-width: 640px) {
-	.cbi-value {
-		flex-direction: column;
-		align-items: stretch;
-		gap: 6px;
-	}
-	.cbi-value label.cbi-value-title {
-		flex: none;
-		width: 100%;
-		text-align: left;
-		padding-top: 0;
-	}
+	.cbi-value { flex-direction: column; align-items: stretch; gap: 6px; }
+	.cbi-value label.cbi-value-title { flex: none; width: 100%; text-align: left; padding-top: 0; }
 	.cbi-value-field {
 		margin-left: 0;
 		width: 100%;
 	}
-	.cbi-value-field input[type="text"],
-	.cbi-value-field input[type="password"],
-	.cbi-value-field input[type="number"],
-	.cbi-value-field input[type="search"],
-	.cbi-value-field select,
-	.cbi-value-field .cbi-select,
-	.cbi-value-field .mf-select,
-	.cbi-value-field .cbi-dropdown:not(.btn):not(.cbi-button) {
-		width: 100%;
-	}
-	.cbi-value-field .control-group {
-		width: 100%;
-	}
-	.cbi-value-field .control-group > input {
-		flex: 1 1 auto;
-		min-width: 0;
-		width: auto;
-	}
+		.cbi-value-field :is(input:is([type="text"],[type="password"],[type="number"],[type="search"]),select,.cbi-select,.mf-select,.cbi-dropdown:not(.btn):not(.cbi-button),.control-group) { width: 100%; }
+		.cbi-value-field .control-group > input { flex: 1 1 auto; min-width: 0; width: auto; }
 	.cbi-page-actions {
 		justify-content: stretch;
 	}
-	.cbi-page-actions > :is(button, input, .btn, .cbi-button, .cbi-dropdown),
-	.cbi-page-actions > form > :is(button, input, .btn, .cbi-button, .cbi-dropdown) {
-		flex: 1 1 calc(50% - 4px);
-		min-width: 0;
-		max-width: 100%;
-	}
-	.cbi-section-create > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]) {
-		flex: 1 1 auto;
-		min-width: 0;
-		max-width: 100%;
-	}
+		.cbi-page-actions > :is(button,input,.btn,.cbi-button,.cbi-dropdown),.cbi-page-actions > form > :is(button,input,.btn,.cbi-button,.cbi-dropdown) { flex: 1 1 calc(50% - 4px); min-width: 0; max-width: 100%; }
+	.cbi-section-create > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]) { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 	.table[data-mf-table="cards"] #cbi-firewall-zone .mf-select.mf-select-cbi,
-	#cbi-firewall-zone .table[data-mf-table="cards"] .mf-select.mf-select-cbi {
-		max-width: none;
-		width: 100%;
-	}
-	#modal_overlay {
-		padding: 12px 10px;
-	}
-	#modal_overlay > .modal,
-	#modal_overlay > .modal.uci-dialog,
-	#modal_overlay > .modal.cbi-modal,
-	.modal {
+	#cbi-firewall-zone .table[data-mf-table="cards"] .mf-select.mf-select-cbi { max-width: none; width: 100%; }
+
+	#modal_overlay { padding: 12px 10px; }
+	#modal_overlay > .modal, #modal_overlay > .modal:is(.uci-dialog, .cbi-modal), .modal {
 		width: calc(100vw - 20px);
 		max-width: calc(100vw - 20px);
 		min-width: 0;
@@ -964,8 +458,7 @@
 		border-radius: 14px;
 		box-sizing: border-box;
 	}
-	.modal > .button-row > :is(button, .btn, .cbi-button),
-	.modal > .right:last-child > :is(button, .btn, .cbi-button) {
+	.modal > :is(.button-row, .right:last-child) > :is(button, .btn, .cbi-button) {
 		flex: 1 1 auto;
 		min-width: 0;
 		max-width: 100%;
@@ -975,40 +468,16 @@
 		text-align: center;
 		justify-content: center;
 	}
-	.uci-change-list {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
-	.uci-dialog div > del,
-	.uci-dialog div > ins,
-	.uci-dialog div > var {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-		overflow: visible;
-		text-overflow: clip;
-	}
-	.assoclist .ifacebadge {
-		white-space: normal;
-	}
-	.mf-dropzone {
-		padding: 18px 14px;
-	}
-	.mf-dropzone.has-file {
-		padding: 12px;
-	}
+	.uci-change-list { white-space: pre-wrap; overflow-wrap: anywhere; }
+	.uci-dialog div > :is(del, ins, var) { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+	.assoclist .ifacebadge { white-space: normal; }
+	.mf-dropzone { padding: 18px 14px; }
+	.mf-dropzone.has-file { padding: 12px; }
 }
 
 @media (max-width: 420px) {
-	#maincontent #cbi-network-interface .td.cbi-section-actions > div {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
+	#maincontent #cbi-network-interface .td.cbi-section-actions > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
 @media (max-width: 380px) {
-	.table[data-mf-table="cards"] > .tr > .td[data-mf-span="quarter"],
-	table.table[data-mf-table="cards"] > tbody > tr > td[data-mf-span="quarter"],
-	table.table[data-mf-table="cards"] > tr > td[data-mf-span="quarter"] {
-		grid-column: span 6;
-	}
+	:is(.table[data-mf-table="cards"], table.table[data-mf-table="cards"] > tbody) > :is(.tr, tr) > :is(.td, td)[data-mf-span="quarter"] { grid-column: span 6; }
 }

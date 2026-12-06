@@ -1,23 +1,7 @@
-
-/* ============================================================================
- * v0.5.0 Full-Width Hardware Ports Bar, Equal-Height Mid Row & 7-Day Controls
- * ============================================================================ */
-.mf-ports-bar-card {
-	margin-top: 16px;
-	margin-bottom: 0;
-	padding: 14px 20px 16px;
-}
-
-.mf-ports-card-head {
-	margin-bottom: 12px;
-}
-
-.mf-hwports-row {
-	display: flex;
-	align-items: stretch;
-	gap: 18px;
-	flex-wrap: wrap;
-}
+/* Full-width hardware ports bar */
+.mf-ports-bar-card { margin: 16px 0 0; padding: 14px 20px 16px; }
+.mf-ports-card-head { margin-bottom: 12px; }
+.mf-hwports-row { display: flex; align-items: stretch; gap: 18px; flex-wrap: wrap; }
 
 .mf-eth-strip {
 	display: flex;
@@ -28,174 +12,48 @@
 	flex-wrap: wrap;
 }
 
-.mf-eth-strip .mf-port-item,
-.mf-usb-strip .mf-port-item {
-	flex: 1 0 64px;
-	max-width: 96px;
-}
+:is(.mf-eth-strip, .mf-usb-strip) .mf-port-item { flex: 1 0 64px; max-width: 96px; }
+.mf-ports-divider { width: 1px; background: var(--mf-border); margin: 4px 2px; flex: none; }
+.mf-usb-strip { display: flex; align-items: flex-start; gap: 12px; flex: 0 0 auto; }
 
-.mf-ports-divider {
-	width: 1px;
-	background: var(--mf-border);
-	margin: 4px 2px;
-	flex: none;
-}
-
-.mf-usb-strip {
-	display: flex;
-	align-items: flex-start;
-	gap: 12px;
-	flex: 0 0 auto;
-}
-
-/* Strictly equal-height middle row: Traffic Chart + Internet Info */
-.mf-row-mid {
+/* Equal-height middle row & bottom row */
+.mf-row-mid, .mf-row-bottom {
 	display: grid;
 	grid-template-columns: minmax(0, 1.72fr) minmax(305px, 1fr);
 	gap: 16px;
-	align-items: stretch;
-	margin-bottom: 16px;
 }
 
-.mf-equal-card {
-	display: flex;
-	flex-direction: column;
-	height: 100%;
-}
+.mf-row-mid { align-items: stretch; margin-bottom: 16px; }
+.mf-row-bottom { align-items: start; }
+.mf-row-bottom.is-aligned { align-items: stretch; }
+.mf-equal-card { height: 100%; }
+.mf-equal-card .mf-chart-wrap { flex: 1; display: flex; align-items: center; }
+.mf-internet-rows { flex: 1; justify-content: space-between; margin-top: 4px; }
+.mf-internet-rows .mf-row { padding: 8px 0; }
+.mf-internet-rows .mf-row:last-child { border-bottom: 0; padding-bottom: 2px; }
 
-.mf-equal-card .mf-chart-wrap {
-	flex: 1;
-	display: flex;
-	align-items: center;
-}
+.mf-row-bottom.is-aligned > .mf-devices-card { display: flex; flex-direction: column; height: 100%; }
+.mf-row-bottom.is-aligned > .mf-col-right-bottom { height: 100%; }
 
-.mf-internet-rows {
-	display: flex;
-	flex-direction: column;
-	flex: 1;
-	justify-content: space-between;
-	margin-top: 4px;
-}
-
-.mf-internet-rows .mf-row:last-child {
-	border-bottom: 0;
-	padding-bottom: 2px;
-}
-
-/* Bottom row: Online Devices + Router Hardware */
-.mf-row-bottom {
-	display: grid;
-	grid-template-columns: minmax(0, 1.72fr) minmax(305px, 1fr);
-	gap: 16px;
-	align-items: start;
-}
-
-.mf-row-bottom.is-aligned {
-	align-items: stretch;
-}
-
-.mf-row-bottom.is-aligned > .mf-devices-card {
-	display: flex;
-	flex-direction: column;
-	height: 100%;
-}
-
-.mf-row-bottom.is-aligned > .mf-devices-card .mf-more-btn {
+.mf-row-bottom.is-aligned :is(.mf-devices-card .mf-more-btn, .mf-hw-card .mf-network-features) {
 	margin-top: auto;
 }
 
-.mf-row-bottom.is-aligned > .mf-col-right-bottom {
-	height: 100%;
-}
-
-.mf-row-bottom.is-aligned .mf-hw-card {
-	display: flex;
-	flex-direction: column;
-	flex: 1 0 auto;
-}
-
-.mf-row-bottom.is-aligned .mf-hw-card .mf-network-features {
-	margin-top: auto;
-}
-
-.mf-row-bottom.is-aligned .mf-wifi-card,
-.mf-row-bottom.is-aligned .mf-quick-card {
+.mf-row-bottom.is-aligned :is(.mf-hw-card, .mf-wifi-card, .mf-quick-card) {
 	display: flex;
 	flex-direction: column;
 }
 
-.mf-row-bottom.is-aligned .mf-wifi-list {
-	flex: 1;
-	justify-content: space-between;
-}
+.mf-row-bottom.is-aligned .mf-hw-card { flex: 1 0 auto; }
+.mf-row-bottom.is-aligned .mf-wifi-list { flex: 1; justify-content: space-between; }
 
-.mf-dev-head-right {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
+.mf-dev-head-right { gap: 8px; }
+.mf-seg-xs { padding: 2px; border-radius: 8px; }
+.mf-seg-xs .mf-seg-btn { padding: 3px 8px; font-size: 11px; border-radius: 6px; }
+.mf-dr-sec-head { gap: 10px; }
+.mf-daily-svg { height: 112px; }
 
-.mf-seg-xs {
-	padding: 2px;
-	border-radius: 8px;
-}
-
-.mf-seg-xs .mf-seg-btn {
-	padding: 3px 8px;
-	font-size: 11px;
-	border-radius: 6px;
-}
-
-.mf-dr-sec-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-}
-
-.mf-daily-svg {
-	height: 112px;
-}
-
-@media (max-width: 1180px) {
-	.mf-row-mid,
-	.mf-row-bottom {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.mf-equal-card {
-		height: auto;
-	}
-}
-
-@media (max-width: 720px) {
-	.mf-ports-divider {
-		display: none;
-	}
-	.mf-eth-strip {
-		justify-content: flex-start;
-	}
-}
-
-@media (max-width: 520px) {
-	.mf-ports-bar-card {
-		margin-top: 10px;
-		margin-bottom: 0;
-		padding: 13px 14px;
-	}
-	.mf-row-mid,
-	.mf-row-bottom {
-		gap: 10px;
-	}
-	.mf-row-mid {
-		margin-bottom: 10px;
-	}
-}
-
-/* ============================================================================
- * v0.5.2 Strict Hardware Grid Alignment, Wide Ports Mode & Wireless Card
- * ============================================================================ */
-
-/* Wide-card adaptive mode for routers with <= 6 total ports (e.g. 4/5-port) */
+/* Wide-card adaptive ports mode (<= 6 total ports) */
 .mf-hwports-row.is-wide .mf-eth-strip {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
@@ -210,49 +68,19 @@
 	gap: 10px;
 	padding: 9px 12px;
 	border-radius: 12px;
-	border: 1px solid var(--mf-border);
-	background: var(--mf-card-subtle);
 	max-width: none;
 	flex: none;
 }
 
-.mf-port-item.is-wide.is-up {
-	background: var(--mf-ok-bg);
-	border-color: rgba(37, 184, 101, 0.35);
-}
+.mf-port-item.is-wide.is-up { background: var(--mf-ok-bg); border-color: rgba(37, 184, 101, 0.35); }
+.mf-port-item.is-wide .mf-port-icon { width: 36px; height: 32px; flex: none; }
+.mf-port-meta { gap: 2px; min-width: 0; }
+.mf-port-item.is-wide .mf-port-name { font-size: 12px; }
+.mf-port-item.is-wide .mf-port-speed { font-size: 11px; }
 
-.mf-port-item.is-wide .mf-port-icon {
-	width: 36px;
-	height: 32px;
-	flex: none;
-}
+/* Right bottom column & strict 4-column hardware grid */
+.mf-col-right-bottom { gap: 16px; min-width: 0; }
 
-.mf-port-meta {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.mf-port-item.is-wide .mf-port-name {
-	font-size: 12px;
-}
-
-.mf-port-item.is-wide .mf-port-speed {
-	font-size: 11px;
-}
-
-/* Right bottom column: Hardware + Wireless / Quick Card */
-.mf-col-right-bottom {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-	min-width: 0;
-}
-
-/* Strict 4-column alignment for CPU / Memory / Storage rows
-   Default 'grid' mode: 36px left-aligned pct so 14%/48%/81% align cleanly with temp CPU left edge
-   B-mode '.is-temp-stack': 48px right-aligned pct matching 52.3℃ right-aligned temperature values */
 .mf-hw-metric-grid {
 	display: grid;
 	grid-template-columns: 38px 36px minmax(64px, 1fr) 114px;
@@ -260,23 +88,10 @@
 	gap: 10px;
 }
 
-.mf-hw-metric-grid .mf-hw-label {
-	min-width: 0;
-}
-
-.mf-hw-metric-grid .mf-hw-pct {
-	min-width: 0;
-	text-align: left;
-	font-size: 13px;
-}
-
-.mf-hw-card.is-temp-stack .mf-hw-metric-grid {
-	grid-template-columns: 38px 48px minmax(64px, 1fr) 114px;
-}
-
-.mf-hw-card.is-temp-stack .mf-hw-metric-grid .mf-hw-pct {
-	text-align: right;
-}
+:is(.mf-hw-metric-grid, .mf-hw-temp-grid) .mf-hw-label { min-width: 0; }
+.mf-hw-metric-grid .mf-hw-pct { min-width: 0; text-align: left; font-size: 13px; }
+.mf-hw-card.is-temp-stack .mf-hw-metric-grid { grid-template-columns: 38px 48px minmax(64px, 1fr) 114px; }
+.mf-hw-card.is-temp-stack .mf-hw-metric-grid .mf-hw-pct { text-align: right; }
 
 .mf-hw-metric-grid .mf-cpu-segs {
 	display: grid;
@@ -285,125 +100,39 @@
 	width: 100%;
 }
 
-.mf-hw-metric-grid .mf-cpu-seg {
-	width: auto;
-	height: 7px;
-	border-radius: 4px;
-}
+.mf-hw-metric-grid .mf-cpu-seg { width: auto; height: 7px; border-radius: 4px; }
+.mf-hw-bar { width: 100%; height: 7px; flex: none; }
+.mf-hw-right { text-align: right; font-size: 11px; }
+.mf-hw-right.is-warn { color: var(--mf-warn); font-weight: 600; }
 
-.mf-hw-bar {
-	width: 100%;
-	height: 7px;
-	flex: none;
-}
-
-.mf-hw-right {
-	text-align: right;
-	font-size: 11px;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.mf-hw-right.is-warn {
-	color: var(--mf-warn);
-	font-weight: 600;
-}
-
-/* Wireless Summary Card */
+/* Wireless summary & quick links fallback cards */
 .mf-card-link {
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--mf-ink);
 	opacity: 0.72;
 	text-decoration: none;
-	transition: opacity 0.14s ease;
+	transition: opacity 0.14s;
 }
 
-.mf-card-link:hover {
-	opacity: 1;
-	text-decoration: underline;
-}
-
-.mf-wifi-list {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-.mf-wifi-row {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 10px 12px;
-	border-radius: 12px;
-	background: var(--mf-card-subtle);
-	border: 1px solid var(--mf-border);
-}
-
-.mf-wifi-row .mf-badge-sm {
-	min-width: 40px;
-	justify-content: center;
-	flex: none;
-}
-
-.mf-wifi-mid {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.mf-wifi-ssid {
-	font-size: 13px;
-	font-weight: 650;
-	color: var(--mf-ink);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.mf-wifi-cnt {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--mf-muted);
-	white-space: nowrap;
-}
-
-/* Quick Links Fallback Card (wired / x86 routers) */
-.mf-quick-grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 10px;
-}
+.mf-card-link:hover { opacity: 1; text-decoration: underline; }
+.mf-wifi-list { gap: 10px; }
+.mf-wifi-row { gap: 10px; padding: 10px 12px; border-radius: 12px; }
+.mf-wifi-row .mf-badge-sm { min-width: 40px; justify-content: center; flex: none; }
+.mf-wifi-mid { flex: 1; min-width: 0; gap: 2px; }
+.mf-wifi-ssid { font-size: 13px; font-weight: 650; }
+.mf-wifi-cnt { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mf-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
 .mf-quick-item {
-	display: flex;
-	align-items: center;
 	gap: 8px;
 	padding: 11px 12px;
 	border-radius: 11px;
-	background: var(--mf-card-subtle);
-	border: 1px solid var(--mf-border);
 	color: var(--mf-ink);
 	font-size: 13px;
 	font-weight: 500;
 	text-decoration: none;
-	transition: border-color 0.14s ease, background 0.14s ease;
+	transition: border-color 0.14s, background 0.14s;
 }
 
-.mf-quick-item:hover {
-	border-color: var(--mf-accent);
-	background: var(--mf-info-bg);
-}
-
-@media (max-width: 520px) {
-	.mf-col-right-bottom {
-		gap: 10px;
-	}
-	.mf-hw-metric-grid {
-		grid-template-columns: 36px 36px minmax(46px, 1fr) 108px;
-		gap: 6px;
-	}
-}
+.mf-quick-item:hover { border-color: var(--mf-accent); background: var(--mf-info-bg); }

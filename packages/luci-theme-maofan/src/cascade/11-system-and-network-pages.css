@@ -1,423 +1,139 @@
-
-/* ============================================================================
- * System → Startup (Y2)
- * Initscripts: numeric priority column, mono script names, compact action pills
- * ============================================================================ */
+/* System -> Startup */
 @media (min-width: 801px) {
-	body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr) > :is(.td, td):first-child {
-		width: 1%;
-		white-space: nowrap;
-		text-align: center;
-		font-variant-numeric: tabular-nums;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		body[data-page="admin-system-startup"] :is(.table,table) :is(.tr,tr) > :is(.td,td):first-child { width: 1%; white-space: nowrap; text-align: center; font-family: var(--mf-mono); font-size: 12px; color: var(--mf-muted); }
+		body[data-page="admin-system-startup"] :is(.table,table) :is(.tr,tr) > :is(.th,th):first-child { text-align: center; }
+	}
+body[data-page="admin-system-startup"] :is(.table,table) :is(.tr,tr) > :is(.td,td):nth-child(2) { font-family: var(--mf-mono); font-size: 12.5px; font-weight: 600; color: var(--mf-ink); overflow-wrap: anywhere; word-break: break-word; }
+body[data-page="admin-system-startup"] :is(.table,table) :is(.tr,tr):not(.table-titles):not(.placeholder) > :is(.td,td) :is(button,.btn,.cbi-button) {
+		box-sizing: border-box;
+		min-height: 29px;
+		padding: 4px 11px;
 		font-size: 12px;
-		color: var(--mf-muted);
+		border-radius: 8px;
+		white-space: nowrap;
+		background-image: none;
+		box-shadow: none;
 	}
-
-	body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr) > :is(.th, th):first-child {
-		text-align: center;
-	}
-}
-
-/* Initscript names: mono on desktop; the card label stays system sans-serif */
-body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr) > :is(.td, td):nth-child(2) {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12.5px;
-	font-weight: 600;
-	color: var(--mf-ink);
-	overflow-wrap: anywhere;
-	word-break: break-word;
-}
-
-/* Font safety: Chinese mobile row labels must never fall back to a serif/mono font */
-body[data-page="admin-system-startup"] .td[data-title]::before,
-body[data-page="admin-system-startup"] .tr > td[data-title]::before {
-	font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-	font-weight: 550;
-}
-
-/* Every row action shares one compact pill footprint */
-body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td) :is(button, .btn, .cbi-button) {
-	box-sizing: border-box;
-	min-height: 29px;
-	padding: 4px 11px;
-	font-size: 12px;
-	border-radius: 8px;
-	white-space: nowrap;
-	background-image: none;
-	box-shadow: none;
-}
-
-/* Enabled → soft green pill; hover deepens to solid green */
 body[data-page="admin-system-startup"] .cbi-button-positive {
-	background: var(--mf-ok-bg);
-	color: var(--mf-ok-fg);
-	border-color: rgba(37, 184, 101, 0.28) !important;
-}
+		background: var(--mf-ok-bg);
+		color: var(--mf-ok-fg);
+		border-color: rgba(37, 184, 101, 0.28) !important;
+	}
+:is(body[data-page="admin-system-startup"] .cbi-button-positive):hover { background: var(--mf-green); color: #fff; border-color: transparent !important; box-shadow: 0 2px 8px rgba(37, 184, 101, 0.24); }
+body[data-page="admin-system-startup"] :is(.cbi-button-neutral,.cbi-button-reset) {
+		background: var(--mf-card-subtle);
+		color: var(--mf-muted);
+		border-color: var(--mf-border) !important;
+		box-shadow: none;
+	}
+:is(body[data-page="admin-system-startup"] :is(.cbi-button-neutral,.cbi-button-reset)):hover { background: var(--mf-card); color: var(--mf-ink); border-color: var(--border-color-high) !important; box-shadow: none; }
 
-body[data-page="admin-system-startup"] .cbi-button-positive:hover {
-	background: var(--mf-green);
-	color: #ffffff;
-	border-color: transparent !important;
-	box-shadow: 0 2px 8px rgba(37, 184, 101, 0.24);
-}
-
-/* Disabled / stopped → soft red, solid on hover */
-body[data-page="admin-system-startup"] .cbi-button-negative {
+body[data-page="admin-system-startup"] .cbi-button-negative,
+body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td):last-child :is(button, .btn, .cbi-button):last-of-type:not(.cbi-button-positive):not(.cbi-button-apply),
+body[data-page="admin-system-flash"] .cbi-section :is(.cbi-button-reset, .cbi-button-negative, .cbi-button-remove) {
 	background: var(--mf-danger-bg);
 	color: var(--mf-danger-fg);
-	border-color: rgba(217, 48, 54, 0.24) !important;
-}
-
-body[data-page="admin-system-startup"] .cbi-button-negative:hover {
-	background: var(--mf-danger);
-	color: #ffffff;
-	border-color: transparent !important;
-	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
-}
-
-/* Disabled state often renders as neutral / reset → soft grey, never white-on-white */
-body[data-page="admin-system-startup"] :is(.cbi-button-neutral, .cbi-button-reset) {
-	background: var(--mf-card-subtle);
-	color: var(--mf-muted);
-	border-color: var(--mf-border) !important;
+	border-color: var(--mf-danger-bd) !important;
 	box-shadow: none;
 }
 
-body[data-page="admin-system-startup"] :is(.cbi-button-neutral, .cbi-button-reset):hover {
-	background: var(--mf-card);
-	color: var(--mf-ink);
-	border-color: var(--border-color-high) !important;
-	box-shadow: none;
-}
+:is(body[data-page="admin-system-startup"] .cbi-button-negative,body[data-page="admin-system-startup"] :is(.table,table) :is(.tr,tr):not(.table-titles):not(.placeholder) > :is(.td,td):last-child :is(button,.btn,.cbi-button):last-of-type:not(.cbi-button-positive):not(.cbi-button-apply),body[data-page="admin-system-flash"] .cbi-section :is(.cbi-button-reset,.cbi-button-negative,.cbi-button-remove)):hover { background: var(--mf-danger); color: #fff; border-color: transparent !important; box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24); }
 
-/* Stop sits in the last cell (alone or as the last action button): tint it soft danger */
-body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td):last-child :is(button, .btn, .cbi-button):last-of-type:not(.cbi-button-positive):not(.cbi-button-apply) {
-	background: var(--mf-danger-bg);
-	color: var(--mf-danger-fg);
-	border-color: rgba(217, 48, 54, 0.24) !important;
-}
-
-body[data-page="admin-system-startup"] :is(.table, table) :is(.tr, tr):not(.table-titles):not(.placeholder) > :is(.td, td):last-child :is(button, .btn, .cbi-button):last-of-type:not(.cbi-button-positive):not(.cbi-button-apply):hover {
-	background: var(--mf-danger);
-	color: #ffffff;
-	border-color: transparent !important;
-	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
-}
-
-/* /etc/rc.local script editor */
-body[data-page="admin-system-startup"] textarea {
+body[data-page="admin-system-startup"] textarea,
+body[data-page="admin-network-firewall-custom"] :is(#cbi-firewall-custom textarea, textarea) {
 	box-sizing: border-box;
 	width: 100%;
 	min-height: 300px;
 	padding: 14px 16px;
 	border-radius: 12px;
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12.5px;
-	line-height: 1.65;
-	background: var(--mf-card-subtle);
-}
-
-/* ============================================================================
- * System → Backup / Flash Firmware (Y5)
- * ============================================================================ */
-body[data-page="admin-system-flash"] .cbi-section .cbi-value {
-	padding: 12px 0;
-}
-
-body[data-page="admin-system-flash"] .cbi-section .cbi-value-field,
-body[data-page="admin-system-flash"] .cbi-section .cbi-value-description {
-	line-height: 1.6;
-}
-
-body[data-page="admin-system-flash"] .cbi-section .cbi-value-description {
-	color: var(--mf-muted);
-	font-size: 12.5px;
-}
-
-body[data-page="admin-system-flash"] .cbi-section :is(button, .btn, .cbi-button) {
-	min-height: 34px;
-	border-radius: 9px;
-}
-
-/* Destructive actions (reset / negative) inside flash cards stay clearly layered below backup buttons */
-body[data-page="admin-system-flash"] .cbi-section :is(.cbi-button-reset, .cbi-button-negative, .cbi-button-remove) {
-	background: var(--mf-danger-bg);
-	background-image: none;
-	color: var(--mf-danger-fg);
-	border-color: rgba(217, 48, 54, 0.24) !important;
-	box-shadow: none;
-}
-
-body[data-page="admin-system-flash"] .cbi-section :is(.cbi-button-reset, .cbi-button-negative, .cbi-button-remove):hover {
-	background: var(--mf-danger);
-	background-image: none;
-	color: #ffffff;
-	border-color: transparent !important;
-	box-shadow: 0 2px 8px rgba(217, 48, 54, 0.24);
-}
-
-/* Apply overlay (configuration diff) keeps the same card rhythm as the page */
-body[data-page="admin-system-flash"] #cbi-apply-overlay :is(.cbi-section, .cbi-diff, table.table, .table) {
-	margin-bottom: 12px;
-}
-
-body[data-page="admin-system-flash"] #cbi-apply-overlay :is(.cbi-section, .cbi-diff, table.table, .table):last-child {
-	margin-bottom: 0;
-}
-
-/* ============================================================================
- * System → Reboot (Y5)
- * 21.02 reboot.js renders plain <h2> / <p> / .alert-message / <hr> / button
- * ============================================================================ */
-body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section)) > :is(p, .cbi-map-descr) {
-	line-height: 1.65;
-	color: var(--mf-muted);
-	font-size: 13px;
-}
-
-body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section)) > .alert-message {
-	margin: 12px 0;
-}
-
-body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section)) :is(button, .btn, .cbi-button) {
-	min-height: 38px;
-	padding: 8px 20px;
-	border-radius: 10px;
-	font-size: 13.5px;
-	font-weight: 600;
-}
-
-/* ============================================================================
- * Network → Static routes and diagnostics (N5)
- * ============================================================================ */
-body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) .td:is([data-name="target"], [data-name="netmask"], [data-name="gateway"], [data-name="metric"], [data-name="mtu"]) input[type="text"] {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12px;
-	font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 801px) {
-	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) :is(.td, .th) {
-		padding: 9px 7px;
-	}
-
-	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) input[type="text"] {
-		height: 30px;
-		min-height: 30px;
-		padding: 4px 8px;
-		font-size: 12px;
-		border-radius: 8px;
-	}
-
-	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) .mf-select.mf-select-cbi {
-		min-width: 86px;
-	}
-
-	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) .mf-select-trigger {
-		height: 30px;
-		min-height: 30px;
-		font-size: 12px;
-		border-radius: 8px;
-	}
-
-	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) .td:is([data-name="metric"], [data-name="mtu"]) input[type="text"] {
-		max-width: 78px;
-		text-align: center;
-	}
-}
-
-@media (min-width: 801px) and (max-width: 1280px) {
-	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6, .cbi-section-node) {
-		overflow-x: auto;
-	}
-}
-
-body[data-page="admin-network-diagnostics"] .cbi-section :is(div[style*="width:30%"], div[style*="width: 30%"], div.left, .table .td) {
-	box-sizing: border-box;
-	min-width: 0;
-	padding: 12px;
-	vertical-align: top;
-}
-
-body[data-page="admin-network-diagnostics"] .cbi-section .control-group {
-	display: flex;
-	flex-wrap: nowrap;
-	align-items: stretch;
-	width: 100%;
-	margin-top: 8px;
-}
-
-body[data-page="admin-network-diagnostics"] .cbi-section :is(input[type="text"], select, .mf-select-trigger, button, .btn, .cbi-button) {
-	box-sizing: border-box;
-	height: 34px;
-	min-height: 34px;
-	max-width: 100%;
-}
-
-body[data-page="admin-network-diagnostics"] .cbi-section input[type="text"] {
-	flex: 1 1 auto;
-	width: 100%;
-	min-width: 0;
-	padding: 6px 10px;
-}
-
-body[data-page="admin-network-diagnostics"] .cbi-section .control-group > :is(select, .mf-select) {
-	flex: 0 1 92px;
-	min-width: 78px;
-	max-width: 120px;
-}
-
-body[data-page="admin-network-diagnostics"] :is(pre, textarea, .command-output) {
-	width: 100%;
-	box-sizing: border-box;
-	margin-top: 14px;
-	padding: 14px 16px;
-	min-height: 220px;
-	max-height: 62vh;
-	overflow: auto;
-	border-radius: 12px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
 	color: var(--mf-ink);
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12px;
+	font-family: var(--mf-mono);
+	font-size: 12.5px;
 	line-height: 1.65;
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
 }
+body[data-page="admin-network-firewall-custom"] :is(#cbi-firewall-custom textarea, textarea) { min-height: 360px; }
+
+/* System -> Backup / Flash Firmware & Reboot */
+:is(body[data-page="admin-system-flash"] .cbi-section) .cbi-value { padding: 12px 0; }
+:is(body[data-page="admin-system-flash"] .cbi-section) :is(.cbi-value-field,.cbi-value-description) { line-height: 1.6; }
+:is(body[data-page="admin-system-flash"] .cbi-section) .cbi-value-description { color: var(--mf-muted); font-size: 12.5px; }
+:is(body[data-page="admin-system-flash"] .cbi-section) :is(button,.btn,.cbi-button) { min-height: 34px; border-radius: 9px; }
+body[data-page="admin-system-flash"] #cbi-apply-overlay :is(.cbi-section,.cbi-diff,table.table,.table) { margin-bottom: 12px; }
+body[data-page="admin-system-flash"] #cbi-apply-overlay :is(.cbi-section,.cbi-diff,table.table,.table):last-child { margin-bottom: 0; }
+
+:is(body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section))) > :is(p,.cbi-map-descr) { line-height: 1.65; color: var(--mf-muted); font-size: 13px; }
+
+:is(body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section))) > .alert-message { margin: 12px 0; }
+
+:is(body[data-page="admin-system-reboot"] #view:not(:has(.cbi-section))) :is(button,.btn,.cbi-button) { min-height: 38px; padding: 8px 20px; border-radius: 10px; font-size: 13.5px; font-weight: 600; }
+
+/* Network -> Static Routes & Diagnostics */
+:is(body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6)) .td:is([data-name="target"],[data-name="netmask"],[data-name="gateway"],[data-name="metric"],[data-name="mtu"]) input[type="text"] { font-family: var(--mf-mono); font-size: 12px; }
+@media (min-width: 801px) {
+			:is(body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6)) :is(.td,.th) { padding: 9px 7px; }
+			:is(body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6)) input[type="text"] { height: 30px; min-height: 30px; padding: 4px 8px; font-size: 12px; border-radius: 8px; }
+			:is(body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6)) .mf-select.mf-select-cbi { min-width: 86px; }
+			:is(body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6)) .mf-select-trigger { height: 30px; min-height: 30px; font-size: 12px; border-radius: 8px; }
+			:is(body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6)) .td:is([data-name="metric"],[data-name="mtu"]) input[type="text"] { max-width: 78px; text-align: center; }
+		}
+@media (max-width: 800px) {
+			:is(body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6)) [data-mf-table="cards"] :is(input,.mf-select),[data-mf-table="cards"]:is(body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6)) :is(input,.mf-select) { box-sizing: border-box; width: 100%; min-width: 0; max-width: none; text-align: left; }
+		}
+@media (min-width: 801px) and (max-width: 1280px) {
+		body[data-page="admin-network-routes"] :is(#cbi-network-route,#cbi-network-route6,.cbi-section-node) { overflow-x: auto; }
+	}
+
+:is(body[data-page="admin-network-diagnostics"] .cbi-section) :is(div[style*="width:30%"],div[style*="width: 30%"],div.left,.table .td) { box-sizing: border-box; min-width: 0; padding: 12px; vertical-align: top; }
+
+:is(body[data-page="admin-network-diagnostics"] .cbi-section) .control-group { display: flex; flex-wrap: nowrap; align-items: stretch; width: 100%; margin-top: 8px; }
+
+:is(body[data-page="admin-network-diagnostics"] .cbi-section) :is(input[type="text"],select,.mf-select-trigger,button,.btn,.cbi-button) { box-sizing: border-box; height: 34px; min-height: 34px; max-width: 100%; }
+
+:is(body[data-page="admin-network-diagnostics"] .cbi-section) input[type="text"] { flex: 1 1 auto; width: 100%; min-width: 0; padding: 6px 10px; }
+
+:is(body[data-page="admin-network-diagnostics"] .cbi-section) .control-group > :is(select,.mf-select) { flex: 0 1 92px; min-width: 78px; max-width: 120px; }
+
+body[data-page="admin-network-diagnostics"] :is(pre,textarea,.command-output) {
+		width: 100%;
+		box-sizing: border-box;
+		margin-top: 14px;
+		padding: 14px 16px;
+		min-height: 220px;
+		max-height: 62vh;
+		overflow: auto;
+		border-radius: 12px;
+		border: 1px solid var(--mf-border);
+		background: var(--mf-card-subtle);
+		color: var(--mf-ink);
+		font-family: var(--mf-mono);
+		font-size: 12px;
+		line-height: 1.65;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
 
 @media (max-width: 800px) {
-	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6) [data-mf-table="cards"] :is(input, .mf-select),
-	body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-route6)[data-mf-table="cards"] :is(input, .mf-select) {
-		box-sizing: border-box;
-		width: 100%;
-		min-width: 0;
-		max-width: none;
-		text-align: left;
+			:is(body[data-page="admin-network-diagnostics"] #maincontent) :is(div[style*="width:30%"],div[style*="width: 30%"],div.left,.table .td) { display: block; width: 100% !important; float: none !important; box-sizing: border-box; max-width: 100%; }
+			:is(body[data-page="admin-network-diagnostics"] #maincontent) :is(.table,.table > tbody,.table .tr) { display: block; width: 100%; min-width: 0; max-width: 100%; overflow: visible; }
+			:is(body[data-page="admin-network-diagnostics"] #maincontent) .table .td { margin-bottom: 10px; padding: 12px; border: 1px solid var(--mf-border); border-radius: 12px; background: var(--mf-card); }
+			:is(body[data-page="admin-network-diagnostics"] #maincontent) .cbi-section .control-group {
+				flex-wrap: wrap;
+				gap: 6px;
+			}
+				:is(:is(body[data-page="admin-network-diagnostics"] #maincontent) .cbi-section .control-group) > input[type="text"] { flex: 1 1 100%; border-radius: 9px; }
+				:is(:is(body[data-page="admin-network-diagnostics"] #maincontent) .cbi-section .control-group) > :is(select,.mf-select,button,.btn,.cbi-button) { flex: 1 1 0; min-width: 0; max-width: 100%; margin-left: 0; border-radius: 9px; }
+				:is(:is(body[data-page="admin-network-diagnostics"] #maincontent) .cbi-section .control-group) > .mf-select .mf-select-trigger { border-radius: 9px; }
+			:is(body[data-page="admin-network-diagnostics"] #maincontent) .table input[type="text"],:is(body[data-page="admin-network-diagnostics"] #maincontent) .diag-action > :is(.cbi-button,.cbi-dropdown) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 44px; }
 	}
 
-	body[data-page="admin-network-routes"] [data-mf-table="cards"] :is(td, .td)[data-title]::before {
-		font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent :is(div[style*="width:30%"], div[style*="width: 30%"], div.left, .table .td) {
-		display: block;
-		width: 100% !important;
-		float: none !important;
-		box-sizing: border-box;
-		max-width: 100%;
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent :is(.table, .table > tbody, .table .tr) {
-		display: block;
-		width: 100%;
-		min-width: 0;
-		max-width: 100%;
-		overflow: visible;
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent .table .td {
-		margin-bottom: 10px;
-		padding: 12px;
-		border: 1px solid var(--mf-border);
-		border-radius: 12px;
-		background: var(--mf-card);
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group {
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > input[type="text"] {
-		flex: 1 1 100%;
-		border-radius: 9px;
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > :is(select, .mf-select, button, .btn, .cbi-button) {
-		flex: 1 1 0;
-		min-width: 0;
-		max-width: 100%;
-		margin-left: 0;
-		border-radius: 9px;
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > .mf-select .mf-select-trigger {
-		border-radius: 9px;
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent .table input[type="text"],
-	body[data-page="admin-network-diagnostics"] #maincontent .diag-action > :is(.cbi-button, .cbi-dropdown) {
-		box-sizing: border-box;
-		width: 100%;
-		min-width: 0;
-		max-width: 100%;
-		min-height: 44px;
-	}
-}
-
-/* ============================================================================
- * Network → Firewall modal forms and custom rules (N6)
- * ============================================================================ */
-body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal ul.cbi-tabmenu {
-	margin-bottom: 14px;
-}
-
-body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-value {
-	padding: 10px 0;
-}
-
-body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-value-field {
-	min-width: 0;
-	max-width: 100%;
-}
-
-body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-value-field :is(input, select, .mf-select, .cbi-dropdown, .cbi-dynlist) {
-	box-sizing: border-box;
-	max-width: 100%;
-}
-
-body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-dynlist {
-	margin-top: 0;
-	margin-bottom: 0;
-}
-
-body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-dropdown li {
-	align-items: center;
-	gap: 6px;
-}
-
-body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal .cbi-dropdown .zonebadge {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	margin: 3px 4px;
-	vertical-align: middle;
-	border-radius: 999px;
-}
-
-body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal > :is(.right, .button-row) {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-	align-items: center;
-	gap: 8px;
-	margin-top: 14px;
-	padding-top: 14px;
-	border-top: 1px solid var(--mf-border);
-}
-
-body[data-page="admin-network-firewall-custom"] :is(#cbi-firewall-custom textarea, textarea) {
-	width: 100%;
-	box-sizing: border-box;
-	min-height: 360px;
-	padding: 14px 16px;
-	border-radius: 12px;
-	border: 1px solid var(--mf-border);
-	background: var(--mf-card-subtle);
-	color: var(--mf-ink);
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12.5px;
-	line-height: 1.65;
-}
+/* Network -> Firewall Modal Forms */
+:is(body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal) ul.cbi-tabmenu { margin-bottom: 14px; }
+:is(body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal) .cbi-value { padding: 10px 0; }
+:is(body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal) .cbi-value-field { min-width: 0; max-width: 100%; }
+:is(body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal) .cbi-value-field :is(input,select,.mf-select,.cbi-dropdown,.cbi-dynlist) { box-sizing: border-box; max-width: 100%; }
+:is(body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal) .cbi-dynlist { margin-block: 0; }
+:is(body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal) .cbi-dropdown li { align-items: center; gap: 6px; }
+:is(body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal) .cbi-dropdown .zonebadge { display: inline-flex; align-items: center; gap: 4px; margin: 3px 4px; vertical-align: middle; border-radius: 999px; }
+:is(body[data-page^="admin-network-firewall"] #modal_overlay > .modal.cbi-modal) > :is(.right,.button-row) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--mf-border); }

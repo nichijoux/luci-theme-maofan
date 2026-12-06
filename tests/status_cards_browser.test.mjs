@@ -97,6 +97,36 @@ async function mount(cdp, page, width = 1280) {
 		mount(function(scan, batch) { window.refresh = batch; scan(root); });`);
 }
 
+test('package styles parse without native CSS nesting',
+	{ skip: !browser && 'Set MAOFAN_TEST_BROWSER to inspect stylesheet rules', timeout: 60000 }, async t => {
+		const cdp = await connect(t);
+		const packages = new URL('../packages/', import.meta.url);
+		const files = readdirSync(packages, { recursive: true, withFileTypes: true })
+			.filter(entry => entry.isFile() && entry.name.endsWith('.css')
+				&& !entry.parentPath.split(/[\\/]/).includes('vendor'));
+		assert.ok(files.length > 0);
+		for (const entry of files) {
+			const path = join(entry.parentPath, entry.name);
+			const text = readFileSync(path, 'utf8').replace(/@import[^;]+;/g, '');
+			const result = await cdp.evaluate(`(() => {
+				const sheet = new CSSStyleSheet();
+				sheet.replaceSync(${JSON.stringify(text)});
+				const nested = [];
+				function inspect(rules) {
+					for (const rule of rules) {
+						if (rule.type === CSSRule.STYLE_RULE && rule.cssRules?.length)
+							nested.push(rule.selectorText);
+						if (rule.cssRules) inspect(rule.cssRules);
+					}
+				}
+				inspect(sheet.cssRules);
+				return { count: sheet.cssRules.length, nested };
+			})()`);
+			assert.ok(result.count > 0, `${path}: stylesheet parses`);
+			assert.deepEqual(result.nested, [], `${path}: selectors must be flat`);
+		}
+	});
+
 test('status cards browser regression: grouped filters, mobile icon, motion, keyboard and refresh',
 	{ skip: !browser && 'Set MAOFAN_TEST_BROWSER to run Chromium layout/motion checks', timeout: 60000 }, async t => {
 		const cdp = await connect(t);
