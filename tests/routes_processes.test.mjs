@@ -15,6 +15,7 @@ function createEl(tag, opts = {}, children = []) {
 	const attrs = new Map();
 	const classes = new Set((opts.className || '').split(/\s+/).filter(Boolean));
 	const listeners = new Map();
+	const dataset = {};
 	const el = {
 		nodeType: 1,
 		tagName: tag.toUpperCase(),
@@ -34,7 +35,7 @@ function createEl(tag, opts = {}, children = []) {
 			const idx = this.parentNode.children.indexOf(this);
 			return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
 		},
-		dataset: {},
+		get dataset() { return dataset; },
 		_text: opts.text || '',
 		classList: {
 			add(...names) { names.forEach(n => classes.add(n)); },
@@ -281,7 +282,7 @@ function mountPage(page, view, bridge = false) {
 			`(function() { "use strict"; ${routesProcsSrc}\n})();`)(
 			{ __mfThemeRuntime: runtime }, document, cb => cb()) || registered
 		: new Function('document', 'MutationObserver', 'requestAnimationFrame',
-			`${helpersSrc}\n${routesProcsSrc}\nreturn mountThemeRoutesAndProcesses;`
+			`"use strict";\n${helpersSrc}\n${routesProcsSrc}\nreturn mountThemeRoutesAndProcesses;`
 		)(document, function() { throw new Error('page modules must use shared subscriptions'); }, cb => cb());
 	const subscriptions = [];
 	fn((cb, batch) => { subscriptions.push({ cb, batch }); cb(view); });
@@ -422,6 +423,48 @@ test('routes page wraps sections into collapsible cards with section, interface,
 	assert.equal(cards[0].getAttribute('data-mf-status-hidden'), '1');
 	assert.equal(r4Row1.getAttribute('data-mf-row-hidden'), null);
 	assert.equal(r4Row2.getAttribute('data-mf-row-hidden'), '1');
+});
+
+test('routes page assigns unique keys to incrementally added sections and toggles collapse independently', () => {
+	const arpTable = createEl('table', { className: 'table' }, [
+		createEl('tr', { className: 'tr table-titles' }, [createEl('th', { text: 'IPv4 地址' })]),
+		createEl('tr', { className: 'tr' }, [createEl('td', { text: '192.168.1.2' })])
+	]);
+	const view = createEl('div', { id: 'view' }, [
+		createEl('h3', { text: 'ARP' }),
+		arpTable
+	]);
+	const dispatcher = mountPage('admin-status-routes', view, true);
+
+	const v4Heading = createEl('h3', { text: '活动的 IPv4 路由' });
+	const v4Table = createEl('table', { className: 'table' }, [
+		createEl('tr', { className: 'tr table-titles' }, [createEl('th', { text: '目标' })]),
+		createEl('tr', { className: 'tr' }, [createEl('td', { text: '0.0.0.0/0' })])
+	]);
+	view.appendChild(v4Heading);
+	view.appendChild(v4Table);
+	dispatcher.notify([{ type: 'childList', target: view, addedNodes: [v4Heading, v4Table] }], [view]);
+
+	const cards = view.querySelectorAll('.mf-routes-card');
+	assert.equal(cards.length, 2);
+	assert.notEqual(cards[0].getAttribute('data-mf-section'), cards[1].getAttribute('data-mf-section'));
+
+	// Collapse only the second card; first stays expanded
+	cards[1].querySelector(':scope > h3').click();
+	assert.equal(cards[0].getAttribute('data-mf-collapsed'), null);
+	assert.equal(cards[1].getAttribute('data-mf-collapsed'), '1');
+
+	// Toggle all collapses both, then expands both
+	const toggleAll = view.querySelector('.mf-fw-toggle-all');
+	toggleAll.click();
+	assert.equal(cards[0].getAttribute('data-mf-collapsed'), '1');
+	assert.equal(cards[1].getAttribute('data-mf-collapsed'), '1');
+	assert.equal(toggleAll.textContent, '全部展开');
+
+	toggleAll.click();
+	assert.equal(cards[0].getAttribute('data-mf-collapsed'), null);
+	assert.equal(cards[1].getAttribute('data-mf-collapsed'), null);
+	assert.equal(toggleAll.textContent, '全部收起');
 });
 
 test('processes page wraps table in collapsible card with search, owner filter, kernel thread toggle, and CPU/MEM sorting', () => {

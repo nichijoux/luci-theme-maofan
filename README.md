@@ -13,7 +13,7 @@
   - 支持单独安装 `luci-theme-maofan` 作为纯主题使用（未安装仪表盘时自动隐藏仪表盘设置入口并将 Logo 链接至状态总览页）。
 - **零 `ucode` 依赖的纯 Lua 5.1 后端（`maofan-data`）**
   - 将全部后台采集器与 `rpcd` 接口（`snapshot`、`collector`、`connections`、`device_save`、`settings_save`、`static_ip`、`stun`、`wallpapers`、`wan`）重写为原生 Lua 5.1。
-  - 运行依赖为 `lua`、`luci-lib-nixio`、`luci-lib-jsonc`、`libuci-lua`、`libubus-lua` 和 `rpcd`。
+  - 运行依赖为 `lua`、`luci-lib-nixio`、`luci-lib-jsonc`、`libuci-lua`、`libubus-lua`、`rpcd` 和 `rpcd-mod-rrdns`。
   - 针对 21.02 固件补充了 `df` 磁盘容量回退、21.02 版 TurboACC 参数识别、传统 `ifname` 网口识别、`/proc/net/arp` 邻居回退以及纯 Lua `nixio` UDP STUN 探测回退。
 - **仪表盘应用（`luci-app-maofan`）**
   - 原生兼容 OpenWrt / ImmortalWrt 21.02 的 LuCI Client-Side JS View（`menu.d`、`acl.d`、`view/maofan/overview.js`），软件管理快捷跳转优先适配 `admin/system/opkg`。
@@ -75,16 +75,16 @@ python3 scripts/build-ipk.py
 开发时，在主题包的 `src/cascade/` 和仪表盘包的 `src/dashboard/` 中按职责维护样式。打包时按文件名前缀合并样式，以保持 CSS 覆盖顺序。主题的下拉选择、文件上传、旧图标和状态页脚本位于 `src/theme/`。`python3 tests/check_source_size.py` 检查源码大小，新文件上限为 1,200 行，已有超限文件以当前行数为上限。
 
 执行后会在 `dist/` 目录生成 3 个架构无关（`all`）安装包：
-- `dist/maofan-data_1.4.1-r3_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
-- `dist/luci-app-maofan_1.4.1-r3_all.ipk`（家庭网络仪表盘页面）
-- `dist/luci-theme-maofan_1.4.1-r3_all.ipk`（MaoFan 主题外壳与登录页）
+- `dist/maofan-data_1.4.2-r2_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
+- `dist/luci-app-maofan_1.4.2-r2_all.ipk`（家庭网络仪表盘页面）
+- `dist/luci-theme-maofan_1.4.2-r2_all.ipk`（MaoFan 主题外壳与登录页）
 
 #### 2. 上传到路由器 `/tmp/`
 
 将这三个 `.ipk` 与 `install.sh` 上传到路由器的 `/tmp/` 目录。下例中的 `-O` 适用于未提供 SFTP 服务的 SSH 设备。把地址换成路由器的实际管理地址。
 
 ```sh
-scp -O dist/maofan-data_1.4.1-r3_all.ipk dist/luci-app-maofan_1.4.1-r3_all.ipk dist/luci-theme-maofan_1.4.1-r3_all.ipk install.sh root@192.168.1.1:/tmp/
+scp -O dist/maofan-data_1.4.2-r2_all.ipk dist/luci-app-maofan_1.4.2-r2_all.ipk dist/luci-theme-maofan_1.4.2-r2_all.ipk install.sh root@192.168.1.1:/tmp/
 ```
 
 #### 3. 在路由器 SSH 中安装并启用
@@ -98,7 +98,7 @@ sh /tmp/install.sh --local-dir /tmp --no-enable
 也可以通过 `opkg` 安装完整套件：
 
 ```sh
-opkg install /tmp/maofan-data_1.4.1-r3_all.ipk /tmp/luci-app-maofan_1.4.1-r3_all.ipk /tmp/luci-theme-maofan_1.4.1-r3_all.ipk
+opkg install /tmp/maofan-data_1.4.2-r2_all.ipk /tmp/luci-app-maofan_1.4.2-r2_all.ipk /tmp/luci-theme-maofan_1.4.2-r2_all.ipk
 ```
 
 **仅安装纯主题（不需要仪表盘和后台采集器）：**
@@ -122,7 +122,7 @@ uci commit luci
 sh /tmp/install.sh --uninstall
 ```
 
-已安装同一 21.02 版时，按同样步骤安装 `1.4.1-r3` 即可直接升级。
+已安装同一 21.02 版时，按同样步骤安装 `1.4.2-r2` 即可直接升级。
 
 ---
 
@@ -167,11 +167,13 @@ make package/maofan/luci-app-maofan/compile V=s
 
 ```sh
 python3 tests/validate_lua.py
-python3 scripts/build-ipk.py
-python3 tests/check_packages.py
+python3 scripts/build-ipk.py --out /tmp/maofan-build
+python3 tests/check_packages.py --dist /tmp/maofan-build
 python3 scripts/check-js.py
-node --test tests/core.test.mjs
+node --test tests/*.test.mjs
 ```
+
+OUI 后端回归测试需要真实 Lua 5.1（`LUA51` 指定解释器，或通过 `PYTHON` 指定安装了 `lupa.lua51` 的 Python）；设置 `MAOFAN_TEST_BROWSER` 为 Chrome/Chromium 路径可执行浏览器测试。测试与构建无需修改稳定版 `dist/`。
 
 ---
 
@@ -185,17 +187,37 @@ config main 'main'
 	option stun_host 'stun6.gou.fan'                            # STUN 检测服务器
 	option stun_port '3478'
 	option wan 'auto'                                           # 上联接口：auto（自动识别单/多 WAN，旁路由无 WAN 时自动回退到 lan）、单接口名或逗号列表如 'wan1,wan2'
+	option upstream_dns ''                                     # 上游主机名 DNS：留空自动使用 LAN 网关/同网段 DNS，可指定 IPv4 地址
 	option collector '1'                                        # 启用后台内存采集器
 	option auto_nat '1'                                         # 启动/断线重连/换 IP/每 12 小时自动测 NAT
 	option interval '3'                                         # 采样间隔（秒）
 	option history_minutes '15'                                 # 实时曲线缓存时长（分钟）
 	option wallpaper_mode 'bing'                                # 登录页壁纸：bing / local / gradient / custom
 	option wallpaper_url ''                                     # wallpaper_mode='custom' 时的图片 API 地址
+	option oui_icons '0'                                        # 可选系统 OUI 品牌图标，默认关闭
 	option update_check '1'                                     # 浏览器端 24h 更新检查（设为 0 关闭）
 	option update_url 'https://mao.fan/openwrt/theme/latest.json'
 ```
 
 - **本地自定义登录页壁纸**：直接将 `.jpg` / `.jpeg` / `.png` / `.webp` 图片放入路由器 `/www/luci-static/maofan/background/`，登录页会自动优先随机轮播。
+
+### 旁路由设备名称
+
+后台采集器会为缺少本机 DHCP 名称的 IPv4 邻居向上游 DNS 查询 PTR 记录，补全在线终端、离线记录和连接列表的设备名称。名称优先级为：手动命名 > 本机静态绑定 / DHCP 租约 > 上游反向解析 > 系统主机提示 > 有效历史名称 > MAC 地址。系统主机提示可能混有默认 DNS 的解析结果，因此不会阻止上游补全。名称随已知设备记录保留，设备离线后仍可查看；在线设备仅复用未过期、IP 和上游配置均匹配的历史上游名称。
+
+默认优先查询 LAN 默认网关，再回退到同网段 DNS；自动模式不会向公网 DNS 查询内网设备名称。DHCP 与网关不在同一设备时，可通过 `uci set maofan.main.upstream_dns='192.168.1.1'; uci commit maofan` 指定提供 DHCP 主机名解析的 DNS，再执行 `/etc/init.d/maofan-collector restart`。显式指定后只查询该服务器；服务器与 PTR 查询使用 IPv4，双栈终端经过当前邻居关系确认后，其 IPv6 连接也复用设备名称。
+
+上游必须将 DHCP 主机名发布为 DNS PTR 记录；只提供 DHCP、不提供反向解析的服务器无法自动返回设备名，此时仍可手动命名。本功能使用 `rpcd-mod-rrdns`，安装脚本会补齐依赖；服务缺失、超时或无记录时保守回退。新增的上游补全查询仅在后台进行，每轮最多 32 个地址、2 台服务器，每台总超时 1 秒；成功结果缓存 10 分钟，失败后至少等待 60 秒再重试，缓存按 MAC 和 IP 匹配并在上游配置改变时失效。原有系统主机提示仍实时读取，不受这组补全缓存和查询限额控制。
+
+### 可选设备图标
+
+终端详情提供含“自动”在内的 16 项选择，新增台式机、空调/家电、摄像头、打印机、虚拟机/容器和路由器选项。列表与抽屉使用同一优先级：手动品类 > 已开启且命中的本地 OUI Logo > 名称推断品类 > 通用设备。选择“其他设备”会固定通用图标；选择“自动”恢复自动匹配。名称和 OUI 仅作提示，不能准确确定设备型号或实际用途。
+
+在仪表盘设置中开启“使用系统 OUI 品牌图标”，即可复用固件已有的 `/www/luci-static/resources/oui/` SVG/PNG，无需安装依赖或下载品牌库。支持直接以 OUI 六位十六进制命名的文件，如 `AABBCC.svg`；也支持解析 `/etc/config/oui` 的 `oui`/`mac`/`prefix` 标量或列表字段，匹配 `icon`/`logo`/`svg`/`brand`/`vendor`/`name` 指向的现有文件。品牌节名/节类型只有能对应实际资源时才使用，不执行配置或索引中的代码。
+
+解析器还识别资源目录中的 `oui.json` / `index.json`（OUI 键值映射、记录数组、品牌前缀组）及 `oui.txt` / `index.txt` / `oui.csv` / `index.csv` / `oui.map` / `oui` / `index`（等号、CSV 或空白分隔）。例如 JSON `{"AABBCC":"acme.svg"}`、文本 `AABBCC=acme.svg`，或 UCI 节中的 `list oui 'AA:BB:CC'` 与 `option icon 'acme.svg'`。这些是支持的结构示例，不代表所有固件使用同一种格式。UCI 命中优先于索引，索引优先于直接 OUI 文件名；不支持的结构或找不到文件时保守回退。
+
+仅接受经过扫描验证的 OUI 目录内相对路径或 `/luci-static/resources/oui/` 本地 URL；拒绝外部 URL、软链接、路径穿越、查询参数和片段。图片加载失败自动回退，失败路径最多记忆 128 条，60 秒后可重试。OUI 索引及资源缺失结果缓存 300 秒，资源或配置变更可能需要等待缓存到期；缓存不包含系统状态、DHCP 租约或主机提示。扫描最多 16,384 个目录项、64 个目录、4,096 个图片、16 个索引文件（单文件 512 KiB，总计 2 MiB），超过预算的记录忽略。
 
 ---
 

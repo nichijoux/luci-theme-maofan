@@ -22,7 +22,7 @@ var formatWanProto = format.formatWanProto;
 var guessDeviceIcon = format.guessDeviceIcon;
 var copyText = dom.copyText;
 
-var VERSION = '1.4.1-r3';
+var VERSION = '1.4.2-r2';
 
 function mount(root, api) {
 	var control = controls.create();
@@ -603,6 +603,7 @@ function mount(root, api) {
 			var r = isOff ? {} : (deviceRates[client.mac] || {});
 			return {
 				client: client,
+				ouiIcons: !!(s.settings && s.settings.oui_icons),
 				t: t,
 				todayT: todayT,
 				nowSec: s.time,

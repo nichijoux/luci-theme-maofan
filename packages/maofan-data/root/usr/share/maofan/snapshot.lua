@@ -6,6 +6,8 @@ local common = require "common"
 local wan_mod = require "wan"
 local hardware_ports = require "hardware_ports"
 local clients = require "clients"
+local hostnames = require "hostnames"
+local oui = require "oui"
 
 local HISTORY_PATH = "/tmp/maofan-history.json"
 local bus = common.ubus_connect()
@@ -26,6 +28,8 @@ local wan_info = wan_mod.discover_wans(cfg, call)
 local primary = wan_info.primary
 local iface = (primary and primary.name) or "wan"
 local lan = wan_info.by_name["lan"] or call("network.interface.lan", "status")
+local hostname_cache = hostnames.load(cfg, lan)
+local hostname_signature = hostnames.signature(cfg, lan)
 
 local counters = nil
 local seen_cdev = {}
@@ -333,7 +337,10 @@ for mac, client in pairs(online_map) do
 
 	local cust = custom_devices[mac]
 	local lease = dhcp_leases_map[mac]
-	local orig_name = (names[mac] and names[mac].name) or (lease and lease.hostname) or (static_hosts[mac] and static_hosts[mac].name) or mac
+	local known = type(known_map[mac]) == "table" and known_map[mac] or {}
+	local orig_name = hostnames.name(static_hosts[mac] and static_hosts[mac].name) or hostnames.name(lease and lease.hostname)
+		or hostnames.lookup(hostname_cache, mac, ip, now) or hostnames.name(names[mac] and names[mac].name)
+		or hostnames.history(known, ip, hostname_signature, now) or mac
 	local display_name = (cust and cust.name) or orig_name
 	local w = wireless[mac]
 	local ccount = ip and (conn_by_ip[ip] or 0) or 0
@@ -482,10 +489,12 @@ for mac in pairs(offline_candidates) do
 		local lease = dhcp_leases_map[mac]
 		local shost = static_hosts[mac]
 		local hint = names[mac]
-		local orig_name = (hint and hint.name) or (lease and lease.hostname) or (shost and shost.name) or known.name or mac
-		local display_name = (cust and cust.name) or orig_name
 		local hint_ip = (hint and type(hint.ipaddrs) == "table" and #hint.ipaddrs > 0) and hint.ipaddrs[1] or nil
 		local ip = known.ip or (lease and lease.ipaddr) or (shost and shost.ip) or hint_ip
+		local orig_name = hostnames.name(shost and shost.name) or hostnames.name(lease and lease.hostname)
+			or hostnames.lookup(hostname_cache, mac, ip, now) or hostnames.name(hint and hint.name)
+			or hostnames.name(known.name) or mac
+		local display_name = (cust and cust.name) or orig_name
 		if not (lan_self_ip and ip == lan_self_ip) then
 			local has_traffic = ((totals[mac] and ((totals[mac].rx or 0) + (totals[mac].tx or 0)) or 0) > 0) or
 				((today_totals[mac] and ((today_totals[mac].rx or 0) + (today_totals[mac].tx or 0)) or 0) > 0)
@@ -656,6 +665,19 @@ local cfg_brand = common.trim(tostring((cfg and cfg:get("maofan", "main", "brand
 local cfg_wp = common.trim(tostring((cfg and cfg:get("maofan", "main", "wallpaper_mode")) or "bing")):lower()
 if #cfg_wp == 0 then cfg_wp = "bing" end
 local cfg_upd = ((cfg and cfg:get("maofan", "main", "update_check")) or "1") ~= "0"
+local cfg_oui = (cfg and cfg:get("maofan", "main", "oui_icons")) == "1"
+local oui_index = oui.load(cfg)
+-- Keep optional metadata even when disabled so enabling the setting can redraw
+-- both views immediately. This does not cache any client or system data.
+for _, list in ipairs({ client_list, offline_list }) do
+	for _, client in ipairs(list) do
+		local matched = oui.lookup(oui_index, client.mac)
+		if matched then
+			client.oui_icon = matched.icon
+			client.oui_vendor = matched.vendor
+		end
+	end
+end
 local cfg_upd_url = common.trim(tostring((cfg and cfg:get("maofan", "main", "update_url")) or ""))
 if #cfg_upd_url == 0 then cfg_upd_url = "https://mao.fan/openwrt/theme/latest.json" end
 
@@ -735,6 +757,8 @@ local response = common.obj({
 		brand_title = cfg_brand,
 		wallpaper_mode = cfg_wp,
 		update_check = cfg_upd,
+		oui_icons = cfg_oui,
+		oui_available = oui_index.available == true,
 		interfaces = interfaces_out
 	})
 })

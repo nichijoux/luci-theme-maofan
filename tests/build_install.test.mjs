@@ -200,3 +200,41 @@ test('builder refuses Makefile version drift and invalid SOURCE_DATE_EPOCH', t =
 	assert.notEqual(result.status, 0);
 	assert.match(result.stderr, /SOURCE_DATE_EPOCH/);
 });
+
+test('SDK and Python postinst reload rpcd when the OUI parameter or reverse DNS service is missing', t => {
+	const directory = buildFixture(t);
+	const result = build(directory, 'output');
+	assert.equal(result.status, 0, result.stderr);
+	const archive = spawnSync(python, ['-c', `
+import pathlib, tarfile
+p = next(pathlib.Path('output').glob('maofan-data_*.ipk'))
+with tarfile.open(p) as outer:
+    with tarfile.open(fileobj=outer.extractfile('./control.tar.gz')) as control:
+        print(control.extractfile('./postinst').read().decode('utf-8'))
+`], { cwd: directory, encoding: 'utf8' });
+	assert.equal(archive.status, 0, archive.stderr);
+	const makefile = readFileSync(join(root, 'packages/maofan-data/Makefile'), 'utf8');
+	const sdk = makefile.split('define Package/maofan-data/postinst\n')[1].split('endef')[0].replaceAll('$$', '$');
+	for (const [name, script] of [['SDK', sdk], ['Python', archive.stdout]]) {
+		const safe = script
+			.replaceAll('/etc/init.d/rpcd reload', 'printf "rpcd-reload\\n"')
+			.replaceAll('/etc/init.d/maofan-collector enable', ':')
+			.replaceAll('/etc/init.d/maofan-collector restart', ':')
+			.replaceAll('>/dev/null 2>&1', '');
+		assert.doesNotMatch(safe, /\/etc\/init\.d\//, 'test must never run host init scripts');
+		for (const [schema, rrdns, reload] of [
+			['{"network_save":{}}', 'network.rrdns', true],
+			['{"settings_save":{"oui_icons":"Boolean"}}', 'network.rrdns', true],
+			['', 'network.rrdns', true],
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"}}', '', true],
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"}}', 'network.rrdns', false]
+		]) {
+			const check = spawnSync(shBin, ['-s'], {
+				input: `IPKG_INSTROOT=''\nubus() { if [ "$1" = list ] && [ "$2" = network.rrdns ]; then printf '%s' "$MAOFAN_RRDNS"; else printf '%s' "$MAOFAN_SCHEMA"; fi; }\n${safe}`,
+				encoding: 'utf8', env: { ...process.env, MAOFAN_SCHEMA: schema, MAOFAN_RRDNS: rrdns }
+			});
+			assert.equal(check.status, 0, `${name}: ${check.stderr}`);
+			assert.equal(check.stdout.includes('rpcd-reload'), reload, `${name}: ${schema}`);
+		}
+	}
+});

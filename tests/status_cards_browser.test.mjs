@@ -93,7 +93,7 @@ async function mount(cdp, page, width = 1280) {
 				groupMounts.push(Array.from(node.querySelectorAll('.mf-fw-seg')).map(group => group.children.length));
 			return insert.call(this, node, anchor);
 		};
-		var mount = new Function(${JSON.stringify(helpers + '\n' + (page.endsWith('routes') || page.endsWith('processes') ? routes : firewall) + '\nreturn ' + (page.endsWith('routes') || page.endsWith('processes') ? 'mountThemeRoutesAndProcesses' : 'mountThemeFirewallStatus') + ';')})(document);
+		var mount = new Function(${JSON.stringify('"use strict";\n' + helpers + '\n' + (page.endsWith('routes') || page.endsWith('processes') ? routes : firewall) + '\nreturn ' + (page.endsWith('routes') || page.endsWith('processes') ? 'mountThemeRoutesAndProcesses' : 'mountThemeFirewallStatus') + ';')})(document);
 		mount(function(scan, batch) { window.refresh = batch; scan(root); });`);
 }
 

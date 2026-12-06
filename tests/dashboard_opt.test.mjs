@@ -60,7 +60,7 @@ function byClass(root, cls) { return nodes(root).find(n => n.classList.contains(
 function button(root, label) { return nodes(root).find(n => n.tag === 'button' && n.textContent === label); }
 const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
-function runtime() {
+function runtime(overrides = {}) {
 	const document = new Element('document');
 	document.body = new Element('body'); document.head = new Element('head');
 	document.documentElement = new Element('html');
@@ -83,7 +83,8 @@ function runtime() {
 		cancelAnimationFrame: id => frames.delete(id),
 		setTimeout: (fn, delay) => { timers.set(++nextId, { fn, delay }); return nextId; },
 		clearTimeout: id => timers.delete(id),
-		baseclass: { extend: value => value }
+		baseclass: { extend: value => value },
+		...overrides
 	};
 	const cache = new Map();
 	function load(name) {
@@ -96,7 +97,7 @@ function runtime() {
 		return result;
 	}
 	return {
-		load, document, navigator, frames, timers,
+		load, document, window, navigator, frames, timers,
 		flushFrames() { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(fn => fn()); },
 		tick() {
 			const timer = [...timers].find(([, value]) => value.delay === 3000);
@@ -312,4 +313,154 @@ test('clipboard fallback reports actual success, removes temporary nodes and sha
 	assert.equal(format.formatLastSeen(null, 1000), '近期曾在线');
 	assert.equal(format.formatLastSeen(990, 1000), '刚刚离线');
 	assert.match(format.formatLastSeen(1000, 2000), /^16 分钟前/);
+});
+
+function iconPath(box) { return box.firstChild?.children[0]?.attributes.d; }
+function expectedPath(rt, key) { return rt.load('icons').icon(key).children[0].attributes.d; }
+function deviceViews(rt, item) {
+	const dom = rt.load('dom');
+	const ui = Object.fromEntries(['tableBody', 'colAccessTh', 'colDownTh', 'colUpTh', 'colLastSeenTh', 'toggleMoreBtn'].map(key => [key, dom.el('div')]));
+	const rows = new Map(), root = dom.el('div');
+	const table = rt.load('dashboard_devices').create(ui, rows, () => {});
+	const drawer = rt.load('drawer').createDeviceDrawer(root, {}, helpers(rt), {});
+	drawer.open(item);
+	function update() {
+		table.update([item], false, 1000, true, { showAllDevices: true, trafficPeriodMode: 'today' });
+		drawer.sync([item]);
+	}
+	update();
+	return { update, boxes: [rows.get(item.client.mac).devIcoBox, byClass(root, 'mf-dr-big-ico')] };
+}
+
+test('list and drawer share manual, enabled OUI, name and generic icon priority', () => {
+	for (const enabled of [true, false, undefined]) {
+		for (const manual of ['desktop', 'appliance', 'camera', 'printer', 'docker', 'router', 'devices', 'auto', '', 'invalid', 'info']) {
+			const rt = runtime(), item = device();
+			Object.assign(item.client, { name: 'HP-LaserJet', icon: manual, oui_icon: '/luci-static/resources/oui/acme.svg', oui_vendor: 'Acme' });
+			item.ouiIcons = enabled;
+			const views = deviceViews(rt, item);
+			const validManual = ['desktop', 'appliance', 'camera', 'printer', 'docker', 'router', 'devices'].includes(manual);
+			for (const box of views.boxes) {
+				if (!validManual && enabled === true) {
+					assert.equal(box.firstChild.tag, 'img');
+					assert.equal(box.firstChild.src, item.client.oui_icon);
+				} else {
+					assert.equal(iconPath(box), expectedPath(rt, validManual ? manual : 'printer'));
+				}
+			}
+			item.client.name = 'unknown'; item.client.icon = 'auto'; delete item.client.oui_icon;
+			views.update();
+			for (const box of views.boxes) assert.equal(iconPath(box), expectedPath(rt, 'devices'));
+		}
+	}
+});
+
+test('both views reject external, traversal, event and parameter injection paths', () => {
+	const attacks = ['https://evil/acme.svg', '//evil/acme.svg', 'data:image/svg+xml,<svg/>', 'javascript:alert(1)',
+		'/luci-static/resources/oui/../acme.svg', '/luci-static/resources/oui/%2e%2e/acme.svg',
+		'/luci-static/resources/oui//acme.svg', '/luci-static/resources/oui/./acme.svg',
+		'/luci-static/resources/oui/acme.svg?x=1', '/luci-static/resources/oui/acme.svg#x',
+		'/luci-static/resources/oui/acme.svg" onerror="alert(1)', '/luci-static/resources/oui/acme.svg\n',
+		'/luci-static/resources/oui/acme\\logo.svg', '/luci-static/resources/oui/acme.gif',
+		'/luci-static/resources/oui/acme\0.svg', '/LUCI-STATIC/RESOURCES/OUI/acme.svg',
+		'/luci-static/resources/oui/' + 'a'.repeat(240) + '.png'];
+	for (const path of attacks) {
+		const rt = runtime(), item = device();
+		item.ouiIcons = true; item.client.oui_icon = path;
+		for (const box of deviceViews(rt, item).boxes) {
+			assert.equal(iconPath(box), expectedPath(rt, 'phone'), path);
+			assert.equal(box.title, '');
+		}
+	}
+});
+
+test('image failures fall back, avoid polling retries and clear obsolete brand hints', () => {
+	const rt = runtime(), item = device();
+	item.ouiIcons = true;
+	Object.assign(item.client, { name: 'smart-camera', oui_icon: '/luci-static/resources/oui/broken.svg', oui_vendor: 'Old Brand' });
+	const views = deviceViews(rt, item);
+	views.boxes[0].firstChild.onerror(); views.update();
+	for (const box of views.boxes) {
+		assert.equal(iconPath(box), expectedPath(rt, 'camera'));
+		assert.equal(box.title, '');
+	}
+	const fallback = views.boxes[0].firstChild;
+	views.update(); assert.equal(views.boxes[0].firstChild, fallback);
+	item.client.oui_icon = '/luci-static/resources/oui/brands/new.PNG'; item.client.oui_vendor = 'New Brand';
+	views.update();
+	const oldImage = views.boxes[0].firstChild;
+	for (const box of views.boxes) {
+		assert.equal(box.firstChild.tag, 'img');
+		assert.match(box.title, /New Brand/);
+	}
+	delete item.client.oui_vendor; views.update();
+	for (const box of views.boxes) assert.equal(box.title, '');
+	item.client.oui_icon = '/luci-static/resources/oui/third.svg'; views.update();
+	oldImage.onerror();
+	assert.equal(views.boxes[0].firstChild.src, item.client.oui_icon, 'stale image error must not replace the new Logo');
+	item.ouiIcons = false; views.update();
+	for (const box of views.boxes) { assert.equal(box.title, ''); assert.equal(box.firstChild.tag, 'svg'); }
+});
+
+test('Logo failure memory is limited and retries after its short TTL', () => {
+	let now = 0;
+	const rt = runtime({ Date: { now: () => now } }), icons = rt.load('icons');
+	const client = { name: 'camera', oui_icon: '/luci-static/resources/oui/first.svg' };
+	const box = new Element('div');
+	icons.renderDeviceIcon(box, client, true); box.firstChild.onerror();
+	icons.renderDeviceIcon(box, client, true); assert.equal(box.firstChild.tag, 'svg');
+	now = 60001;
+	icons.renderDeviceIcon(box, client, true); assert.equal(box.firstChild.tag, 'img', 'expired failures must retry');
+	box.firstChild.onerror();
+	for (let i = 0; i < 128; i++) {
+		const other = new Element('div');
+		icons.renderDeviceIcon(other, { name: 'camera', oui_icon: '/luci-static/resources/oui/failed-' + i + '.svg' }, true);
+		other.firstChild.onerror();
+	}
+	icons.renderDeviceIcon(box, client, true);
+	assert.equal(box.firstChild.tag, 'img', 'oldest failure must be evicted after the bound is reached');
+});
+
+test('settings toggle redraws list and open drawer before the next snapshot', async () => {
+	const rt = runtime(), root = new Element('div'), data = snapshot();
+	root.isConnected = true; rt.document.body.appendChild(root);
+	data.settings = { oui_icons: false };
+	data.clients[0].oui_icon = '/luci-static/resources/oui/acme.svg';
+	data.clients[0].oui_vendor = 'Acme';
+	let snapshots = 0;
+	const stop = rt.load('dashboard').mount(root, {
+		snapshot: async () => { snapshots++; return data; },
+		settingsSave: async options => ({ ok: true, settings: { oui_icons: options.oui_icons } })
+	});
+	await settle();
+	byClass(root, 'mf-dev-name').parentNode.parentNode.parentNode.parentNode.onclick();
+	const boxes = [byClass(root, 'mf-dev-ico-box'), byClass(root, 'mf-dr-big-ico')];
+	for (const enabled of [true, false, true]) {
+		rt.window.dispatch('maofan-open-settings');
+		const label = nodes(root).find(n => n.tag === 'label' && n.children.some(c => c.textContent.startsWith('使用系统 OUI')));
+		label.firstChild.checked = enabled;
+		await button(byClass(root, 'mf-set-modal'), '保存并应用').onclick(); await settle();
+		for (const box of boxes) assert.equal(box.firstChild.tag, enabled ? 'img' : 'svg');
+		assert.equal(snapshots, 1, 'preference change should render without waiting for another snapshot');
+	}
+	stop();
+});
+
+test('drawer sends all new manual choices and restores the persisted choice on reopen', async () => {
+	for (const [key, label] of [['desktop', '台式机'], ['appliance', '空调/家电'], ['camera', '摄像头'], ['printer', '打印机'], ['docker', '虚拟机/容器'], ['router', '路由器'], ['devices', '其他设备'], ['auto', '自动']]) {
+		const rt = runtime(), root = new Element('div'), item = device(), requests = [];
+		const drawer = rt.load('drawer').createDeviceDrawer(root, {
+			deviceSave: async (...args) => { requests.push(args); return { ok: true }; }
+		}, helpers(rt), {});
+		drawer.open(item);
+		byClass(root, 'mf-dr-edit-btn').onclick();
+		const choice = nodes(root).find(n => n.classList.contains('mf-icon-opt') && n.children.some(c => c.textContent === label));
+		choice.onclick();
+		assert.equal(choice.attributes['aria-pressed'], 'true');
+		await button(root, '保存').onclick();
+		assert.deepEqual(requests, [[item.client.mac, '', key]]);
+		item.client.icon = key === 'auto' ? undefined : key;
+		drawer.close(); drawer.open(item); byClass(root, 'mf-dr-edit-btn').onclick();
+		assert.equal(choice.attributes['aria-pressed'], 'true', key);
+	}
 });

@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=maofan-data
-PKG_VERSION:=1.4.1
-PKG_RELEASE:=3
+PKG_VERSION:=1.4.2
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -10,7 +10,7 @@ define Package/maofan-data
   SECTION:=luci
   CATEGORY:=LuCI
   TITLE:=MaoFan ImmortalWrt 21.02 telemetry collector & backend (Lua)
-  DEPENDS:=+lua +luci-lib-nixio +luci-lib-jsonc +libuci-lua +libubus-lua +rpcd
+  DEPENDS:=+lua +luci-lib-nixio +luci-lib-jsonc +libuci-lua +libubus-lua +rpcd +rpcd-mod-rrdns
 endef
 
 define Build/Compile
@@ -29,7 +29,10 @@ define Package/maofan-data/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
 if command -v ubus >/dev/null 2>&1; then
-	if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"'; then
+	rpc_schema="$$(ubus -v list maofan 2>/dev/null)"
+	if ! printf '%s\n' "$$rpc_schema" | grep -q '"network_save"' || \
+		! printf '%s\n' "$$rpc_schema" | grep -q '"oui_icons"' || \
+		! ubus list network.rrdns 2>/dev/null | grep -Fxq 'network.rrdns'; then
 		/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 	fi
 else

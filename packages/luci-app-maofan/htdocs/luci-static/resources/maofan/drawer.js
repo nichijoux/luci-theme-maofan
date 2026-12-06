@@ -3,6 +3,7 @@
 'require maofan.core as core';
 'require maofan.dom as dom';
 'require maofan.format as format';
+'require maofan.icons as icons';
 'require maofan.drawer_charts as drawerCharts';
 'require maofan.drawer_static_ip as staticIp';
 
@@ -18,13 +19,19 @@ var createDailyBarChart = drawerCharts.createDailyBarChart;
 var ICON_CHOICES = [
 	{ key: 'auto', label: '自动' },
 	{ key: 'phone', label: '手机' },
-	{ key: 'laptop', label: '电脑' },
+	{ key: 'laptop', label: '笔记本' },
+	{ key: 'desktop', label: '台式机' },
 	{ key: 'tablet', label: '平板' },
 	{ key: 'tv', label: '电视' },
 	{ key: 'nas', label: 'NAS' },
 	{ key: 'speaker', label: '音箱' },
 	{ key: 'game', label: '游戏机' },
 	{ key: 'iot', label: '智能家居' },
+	{ key: 'router', label: '路由器' },
+	{ key: 'appliance', label: '空调/家电' },
+	{ key: 'camera', label: '摄像头' },
+	{ key: 'printer', label: '打印机' },
+	{ key: 'docker', label: '虚拟机/容器' },
 	{ key: 'devices', label: '其他设备' }
 ];
 
@@ -317,6 +324,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	function updateIconPickerSelection() {
 		Object.keys(iconPickerBtns).forEach(function(k) {
 			iconPickerBtns[k].classList.toggle('is-active', selectedIcon === k);
+			iconPickerBtns[k].setAttribute('aria-pressed', selectedIcon === k ? 'true' : 'false');
 		});
 	}
 
@@ -434,8 +442,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	function render(item) {
 		currentData = item;
 		var c = item.client;
-		var icKey = c.icon || helpers.guessIcon(c.name);
-		bigIconBox.replaceChildren(helpers.icon(icKey, 'mf-dr-big-svg'));
+		icons.renderDeviceIcon(bigIconBox, c, item.ouiIcons, 'mf-dr-big-svg');
 
 		setText(nameEl, c.name);
 		var isOffline = c.online === false || c.state === 'OFFLINE';

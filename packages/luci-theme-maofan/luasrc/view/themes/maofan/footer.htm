@@ -42,6 +42,17 @@
 				</form>
 			</div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.4.2-r2</h3>
+				<ul>
+					<li>修复路由表、进程与防火墙状态卡片标题装饰及增量分组键冲突导致的表格无法展开或收起问题，并补齐折叠动画清理回退。</li>
+				</ul>
+				<h3>1.4.2-r1</h3>
+				<ul>
+					<li>新增旁路由设备名称补全，支持指定上游 DNS，在线、离线与连接列表统一显示设备名称。</li>
+					<li>完善名称来源优先级与缓存失效处理，双栈连接复用经过当前邻居关系确认的设备名称。</li>
+					<li>扩展设备图标分类，支持手动选择和可选的系统 OUI 品牌图标。</li>
+					<li>完善升级时的依赖检查与服务重载，自动补齐反向解析依赖。</li>
+				</ul>
 				<h3>1.4.1-r3</h3>
 				<ul>
 					<li>为侧边栏与顶部导航增加方向键、Home/End、Escape 和 Space 键盘操作，并补充键盘焦点提示。</li>
@@ -154,7 +165,7 @@
 				<a href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/theme.js?v=1.4.1-r3"></script>
+		<script src="<%=media%>/theme.js?v=1.4.2-r2"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

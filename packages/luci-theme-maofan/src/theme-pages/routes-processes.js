@@ -152,11 +152,9 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 	}
 
 	function decorateCardHeader(h3, onToggle) {
-		if (!h3 || (h3.dataset && h3.dataset.mfCardHead === '1'))
+		if (!h3 || h3.getAttribute('data-mf-card-head') === '1')
 			return h3;
-		if (!h3.dataset)
-			h3.dataset = {};
-		h3.dataset.mfCardHead = '1';
+		setAttrIfChanged(h3, 'data-mf-card-head', '1');
 		h3.classList.add('mf-fw-table-head');
 		h3.setAttribute('role', 'button');
 		h3.setAttribute('tabindex', '0');
@@ -229,6 +227,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 			ifaceFilter: '',
 			manualCollapsed: Object.create(null),
 			searchCollapsed: Object.create(null),
+			nextSectionSeq: 0,
 			lastSectionSig: '',
 			lastIfaceSig: ''
 		};
@@ -274,7 +273,6 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 
 		function wrapSections() {
 			var h3s = Array.from(root.querySelectorAll('h3'));
-			var seq = 0;
 			h3s.forEach(function(h3) {
 				if (h3.closest && h3.closest('.mf-status-card'))
 					return;
@@ -287,10 +285,11 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 
 				var card = document.createElement('div');
 				card.className = 'mf-status-card mf-routes-card';
-				var key = 'sec-' + (seq++);
+				var idx = state.nextSectionSeq++;
+				var key = 'sec-' + idx;
 				var rawTitle = normalizeText(h3.textContent);
 				card.setAttribute('data-mf-section', key);
-				card.setAttribute('data-mf-section-label', shortSectionLabel(rawTitle, seq - 1));
+				card.setAttribute('data-mf-section-label', shortSectionLabel(rawTitle, idx));
 				card.setAttribute('data-mf-section-title', rawTitle);
 
 				parent.insertBefore(card, h3);

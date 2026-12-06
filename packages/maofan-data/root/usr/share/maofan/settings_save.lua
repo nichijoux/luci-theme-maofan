@@ -73,6 +73,12 @@ end
 local prev_wan = common.trim(tostring(cfg:get("maofan", "main", "wan") or "auto"))
 local prev_wp = common.trim(tostring(cfg:get("maofan", "main", "wallpaper_mode") or "bing")):lower()
 
+-- Preserve the preference for callers predating this optional setting.
+local oui_val = cfg:get("maofan", "main", "oui_icons") == "1" and "1" or "0"
+if req.oui_icons ~= nil then
+	oui_val = (req.oui_icons == true or req.oui_icons == 1 or req.oui_icons == "1") and "1" or "0"
+end
+
 if not cfg:get("maofan", "main") then
 	cfg:set("maofan", "main", "main")
 end
@@ -83,6 +89,7 @@ cfg:set("maofan", "main", "temp_layout", temp_layout)
 cfg:set("maofan", "main", "brand_title", raw_brand)
 cfg:set("maofan", "main", "wallpaper_mode", wp_mode)
 cfg:set("maofan", "main", "update_check", upd_val)
+cfg:set("maofan", "main", "oui_icons", oui_val)
 
 if not cfg:commit("maofan") then
 	reply(common.obj({ ok = false, error = "保存配置失败，请检查只读文件系统或权限" }))
@@ -105,6 +112,7 @@ reply(common.obj({
 		temp_layout = temp_layout,
 		brand_title = raw_brand,
 		wallpaper_mode = wp_mode,
-		update_check = (upd_val == "1")
+		update_check = (upd_val == "1"),
+		oui_icons = (oui_val == "1")
 	})
 }))

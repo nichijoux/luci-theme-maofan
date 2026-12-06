@@ -5,6 +5,7 @@ package.path = _dir .. "/?.lua;/usr/share/maofan/?.lua;" .. package.path
 local common = require "common"
 local wan_mod = require "wan"
 local clients = require "clients"
+local hostnames = require "hostnames"
 
 local bus = common.ubus_connect()
 local cfg = common.uci_cursor()
@@ -33,7 +34,7 @@ for mac, v in pairs(hints) do
 	if type(v) == "table" then
 		local lmac = tostring(mac):lower()
 		local cust = custom_by_mac[lmac]
-		local label = (cust and cust.name) or v.name or lmac
+		local label = (cust and cust.name) or hostnames.name(v.name) or lmac
 		local ic = cust and cust.icon or nil
 		for _, ip in ipairs(v.ipaddrs or {}) do
 			ip_map[ip] = { ip = ip, mac = lmac, name = label, icon = ic }
@@ -49,13 +50,16 @@ for _, lease in ipairs(leases.dhcp_leases or {}) do
 	if type(lease) == "table" and lease.ipaddr and lease.macaddr then
 		local lmac = lease.macaddr:lower()
 		local cust = custom_by_mac[lmac]
-		if not ip_map[lease.ipaddr] then
+		local device = ip_map[lease.ipaddr]
+		if not device then
 			ip_map[lease.ipaddr] = {
 				ip = lease.ipaddr,
 				mac = lmac,
-				name = (cust and cust.name) or lease.hostname or lmac,
+				name = (cust and cust.name) or hostnames.name(lease.hostname) or lmac,
 				icon = cust and cust.icon or nil
 			}
+		elseif device.mac == lmac and not hostnames.name(device.name) then
+			device.name = (cust and cust.name) or hostnames.name(lease.hostname) or device.name
 		end
 	end
 end
@@ -81,13 +85,25 @@ for _, a in ipairs(lan["ipv6-address"] or {}) do
 	if type(a) == "table" and a.address then router_ips[a.address] = true end
 end
 
+local hostname_cache = hostnames.load(cfg, lan)
+local local_names = hostnames.local_names(cfg, leases.dhcp_leases)
+local neighbor_owners, resolved_by_mac = {}, {}
 for mac, n in pairs(clients.neighbors(lan.l3_device)) do
 	local cust = custom_by_mac[mac]
+	resolved_by_mac[mac] = hostnames.lookup(hostname_cache, mac, n.ip)
 	for _, ip in pairs(n.addresses or { n.ip, n.ipv6 }) do
-		if not ip_map[ip] then
+		neighbor_owners[ip] = mac
+		if not ip_map[ip] or ip_map[ip].mac ~= mac then
 			ip_map[ip] = { ip = ip, mac = mac, name = (cust and cust.name) or mac, icon = cust and cust.icon }
 		end
 	end
+end
+
+for ip, device in pairs(ip_map) do
+	local cust = custom_by_mac[device.mac]
+	device.name = (cust and cust.name) or local_names[device.mac]
+		or (neighbor_owners[ip] == device.mac and resolved_by_mac[device.mac])
+		or hostnames.lookup(hostname_cache, device.mac, ip) or hostnames.name(device.name) or device.mac
 end
 
 local SERVICE_PORTS = {

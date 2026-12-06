@@ -434,12 +434,10 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 
 		function enhanceTableHeader(tdiv) {
 			var h3 = tdiv.querySelector(':scope > h3');
-			if (!h3 || (h3.dataset && h3.dataset.mfFwTableHead === '1'))
+			if (!h3 || h3.getAttribute('data-mf-fw-table-head') === '1')
 				return h3;
 
-			if (!h3.dataset)
-				h3.dataset = {};
-			h3.dataset.mfFwTableHead = '1';
+			setAttrIfChanged(h3, 'data-mf-fw-table-head', '1');
 			h3.classList.add('mf-fw-table-head');
 			h3.setAttribute('role', 'button');
 			h3.setAttribute('tabindex', '0');

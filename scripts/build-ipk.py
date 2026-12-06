@@ -12,7 +12,7 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPS = {
-	'maofan-data': 'lua, luci-lib-nixio, luci-lib-jsonc, libuci-lua, libubus-lua, rpcd',
+	'maofan-data': 'lua, luci-lib-nixio, luci-lib-jsonc, libuci-lua, libubus-lua, rpcd, rpcd-mod-rrdns',
 	'luci-app-maofan': 'luci-base, maofan-data',
 	'luci-theme-maofan': 'luci-base, luci-lib-jsonc',
 }
@@ -162,7 +162,10 @@ def build(out):
 		else:
 			post += (
 				'if command -v ubus >/dev/null 2>&1; then\n'
-				'  if ! ubus -v list maofan 2>/dev/null | grep -q \'"network_save"\'; then\n'
+				'  rpc_schema="$(ubus -v list maofan 2>/dev/null)"\n'
+				'  if ! printf \'%s\\n\' "$rpc_schema" | grep -q \'"network_save"\' || \\\n'
+				'    ! printf \'%s\\n\' "$rpc_schema" | grep -q \'"oui_icons"\' || \\\n'
+				'    ! ubus list network.rrdns 2>/dev/null | grep -Fxq \'network.rrdns\'; then\n'
 				'    /etc/init.d/rpcd reload >/dev/null 2>&1 || true\n  fi\nelse\n'
 				'  /etc/init.d/rpcd reload >/dev/null 2>&1 || true\nfi\n'
 				'/etc/init.d/maofan-collector enable >/dev/null 2>&1 || true\n'

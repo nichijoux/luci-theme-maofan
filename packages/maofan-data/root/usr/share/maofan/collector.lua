@@ -6,6 +6,7 @@ local common = require "common"
 local ct_acct = require "conntrack_accounting"
 local wan_mod = require "wan"
 local clients = require "clients"
+local hostnames = require "hostnames"
 local collector_pid = common.nixio and common.nixio.getpid()
 if collector_pid then common.writefile("/tmp/maofan-collector.pid", tostring(collector_pid)) end
 
@@ -380,6 +381,10 @@ local function poll_known_clients(now_ts)
 	end
 
 	local neigh_map = clients.neighbors(lan_dev, true)
+	local leases = (ubus_call("luci-rpc", "getDHCPLeases")).dhcp_leases or {}
+	local local_names = hostnames.local_names(cfg, leases)
+	local hostname_cache = hostnames.refresh(cfg, ubus_call, lan, neigh_map, local_names, now_ts)
+	local hostname_signature = hostnames.signature(cfg, lan)
 	local seen_now = {}
 	for mac in pairs(wifi_band) do
 		local n = neigh_map[mac] or {}
@@ -401,7 +406,11 @@ local function poll_known_clients(now_ts)
 		local hint_ip = (names[mac] and type(names[mac].ipaddrs) == "table") and names[mac].ipaddrs[1] or nil
 		local ip = info.ip or hint_ip or prev.ip
 		local ipv6 = info.ipv6 or prev.ipv6
-		local hname = (names[mac] and names[mac].name) or prev.name
+		local upstream_name = hostnames.lookup(hostname_cache, mac, ip, now_ts)
+		local hint_name = hostnames.name(names[mac] and names[mac].name)
+		local hname = local_names[mac] or upstream_name or hint_name or hostnames.history(prev, ip, hostname_signature, now_ts)
+		local name_source = local_names[mac] and "local" or upstream_name and "upstream" or hint_name and "hint" or prev.name_source
+		local name_resolved = upstream_name and hostname_cache[mac].updated or prev.name_resolved
 		if wifi_band[mac] or ip or hname then
 			local access
 			if wifi_band[mac] then
@@ -413,6 +422,9 @@ local function poll_known_clients(now_ts)
 			end
 			known_clients[mac] = common.obj({
 				name = hname,
+				name_source = name_source,
+				name_resolved = name_source == "upstream" and name_resolved or nil,
+				name_signature = name_source == "upstream" and hostname_signature or nil,
 				ip = ip,
 				ipv6 = ipv6,
 				access = access,
@@ -431,7 +443,7 @@ local function poll_known_clients(now_ts)
 			end
 		end
 	end
-	for _, lease in ipairs((ubus_call("luci-rpc", "getDHCPLeases")).dhcp_leases or {}) do
+	for _, lease in ipairs(leases) do
 		if type(lease) == "table" and lease.ipaddr and lease.macaddr and lease.ipaddr ~= lan_self_ip then
 			next_ip_map[lease.ipaddr] = lease.macaddr:lower()
 		end

@@ -20,6 +20,7 @@ function createEl(tag, opts = {}, children = []) {
 	const attrs = new Map();
 	const classes = new Set((opts.className || '').split(/\s+/).filter(Boolean));
 	const listeners = new Map();
+	const dataset = {};
 	const el = {
 		nodeType: 1,
 		tagName: tag.toUpperCase(),
@@ -39,7 +40,7 @@ function createEl(tag, opts = {}, children = []) {
 			const idx = this.parentNode.children.indexOf(this);
 			return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
 		},
-		dataset: {},
+		get dataset() { return dataset; },
 		style: {},
 		_text: opts.text || '',
 		classList: {
@@ -382,7 +383,7 @@ function buildFirewallFixture(bridge = false) {
 			`(function() { "use strict"; ${firewallStatusSrc}\n})();`)(
 			{ __mfThemeRuntime: runtime }, document, cb => cb(), cb => cb()) || registered
 		: new Function('document', 'MutationObserver', 'requestAnimationFrame', 'setTimeout',
-			`${helpersSrc}\n${firewallStatusSrc}\nreturn mountThemeFirewallStatus;`
+			`"use strict";\n${helpersSrc}\n${firewallStatusSrc}\nreturn mountThemeFirewallStatus;`
 		)(document, UnexpectedObserver, cb => cb(), cb => cb());
 	const mountStatus = new Function('document', 'MutationObserver', 'requestAnimationFrame',
 		`${statusPagesSrc}\nreturn mountThemeStatusPages;`

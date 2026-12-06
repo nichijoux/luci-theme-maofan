@@ -83,6 +83,15 @@ function create(root, saveSettings, helpers, onSaved) {
 		el('span', '', '开启静默版本更新提醒（每 24 小时检查一次）')
 	]);
 
+	var ouiCheck = document.createElement('input');
+	ouiCheck.type = 'checkbox';
+	ouiCheck.className = 'mf-set-checkbox';
+	var ouiLabel = add(el('label', 'mf-set-check-row'), [
+		ouiCheck,
+		el('span', '', '使用系统 OUI 品牌图标（手动选择的图标优先）')
+	]);
+	var ouiHint = el('p', 'mf-set-hint', '仅使用固件已有的本地资源。品牌仅供参考，未命中时使用内置图标。');
+
 	var msgEl = el('div', 'mf-set-msg', '');
 	msgEl.style.display = 'none';
 
@@ -99,6 +108,7 @@ function create(root, saveSettings, helpers, onSaved) {
 		makeField('温度显示方式', [tempSelect.el]),
 		makeField('自定义品牌标题', [brandInput]),
 		makeField('登录页壁纸模式', [wpSelect.el]),
+		makeField('设备图标', [ouiLabel, ouiHint]),
 		updLabel,
 		msgEl
 	]);
@@ -193,7 +203,8 @@ function create(root, saveSettings, helpers, onSaved) {
 				temp_layout: tempSelect.value === 'stack' ? 'stack' : 'grid',
 				brand_title: String(brandInput.value || '').trim(),
 				wallpaper_mode: wpSelect.value || 'bing',
-				update_check: !!updCheck.checked
+				update_check: !!updCheck.checked,
+				oui_icons: !!ouiCheck.checked
 			});
 			if (!res || res.ok !== true)
 				throw Error((res && res.error) || '未收到有效的保存结果');
@@ -224,6 +235,7 @@ function create(root, saveSettings, helpers, onSaved) {
 				wm = 'bing';
 			wpSelect.setOptions(options, wm);
 			updCheck.checked = st.update_check !== false;
+			ouiCheck.checked = st.oui_icons === true;
 			setMsg('', false);
 			if (!openState) {
 				openState = true;

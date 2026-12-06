@@ -1,4 +1,5 @@
 from pathlib import Path
+import argparse
 import hashlib
 import tarfile
 import json
@@ -16,10 +17,13 @@ def makefile_version(package):
 
 
 root = Path(__file__).resolve().parents[1]
-ipks = sorted((root / 'dist').glob('*.ipk'))
+parser = argparse.ArgumentParser(description='Validate built MaoFan packages and SHA256 checksums.')
+parser.add_argument('--dist', type=Path, default=root / 'dist', help='package directory (default: dist)')
+args = parser.parse_args()
+ipks = sorted(args.dist.glob('*.ipk'))
 assert len(ipks) == 3, f'Expected 3 ipk packages, got {[p.name for p in ipks]}'
 checksums = ''.join(f'{hashlib.sha256(pkg.read_bytes()).hexdigest()}  {pkg.name}\n' for pkg in ipks)
-assert (root / 'dist' / 'SHA256SUMS').read_bytes() == checksums.encode('ascii'), 'Invalid SHA256SUMS'
+assert (args.dist / 'SHA256SUMS').read_bytes() == checksums.encode('ascii'), 'Invalid SHA256SUMS'
 
 versions = {name: makefile_version(name) for name in ('luci-theme-maofan', 'luci-app-maofan', 'maofan-data')}
 assert len(set(versions.values())) == 1, f'Makefile versions differ: {versions}'
@@ -50,6 +54,9 @@ for pkg in ipks:
 			assert f'Package: {package}\n' in control, pkg.name
 			assert f'Version: {versions[package]}\n' in control, pkg.name
 			if package == 'maofan-data':
+				depends = re.search(r'^Depends: (.+)$', control, re.M)
+				assert depends and 'rpcd-mod-rrdns' in depends[1].split(', '), 'Missing upstream DNS runtime dependency'
+				assert b'"oui_icons"' in c.extractfile('./postinst').read(), 'Missing RPC parameter upgrade probe'
 				prerm = c.extractfile('./prerm').read()
 				assert b'[ "$1" = upgrade ] || /etc/init.d/maofan-collector disable' in prerm
 				assert b'[ "$1" = upgrade ] || rm -f /tmp/maofan-history.json' in prerm
@@ -136,6 +143,8 @@ for req in [
 data_pkg = next(k for k in found_members if k.startswith('maofan-data_'))
 for req in [
 	'usr/share/maofan/clients.lua',
+	'usr/share/maofan/hostnames.lua',
+	'usr/share/maofan/oui.lua',
 	'usr/share/maofan/common.lua',
 	'usr/share/maofan/wan.lua',
 	'usr/share/maofan/conntrack_accounting.lua',

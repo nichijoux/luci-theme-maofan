@@ -1,6 +1,7 @@
 'use strict';
 'require baseclass';
 'require maofan.dom as dom';
+'require maofan.format as format';
 
 var ICONS = {
 	down: 'M12 5v14M6 13l6 6 6-6',
@@ -17,6 +18,11 @@ var ICONS = {
 	wifi: 'M5 12.5a10 10 0 0 1 14 0M8.2 15.8a5.5 5.5 0 0 1 7.6 0M12 19h.01',
 	wired: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
 	tv: 'M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v9A1.5 1.5 0 0 1 19.5 17h-15A1.5 1.5 0 0 1 3 15.5v-9zM8 20h8',
+	desktop: 'M3 4h13v11H3zM6 19h7M9.5 15v4M19 4h3v16h-3zM20.5 8h.01M20.5 17h.01',
+	appliance: 'M4 4h16a1 1 0 0 1 1 1v7H3V5a1 1 0 0 1 1-1zM6 9h12M7 15v3M12 15v5M17 15v3',
+	camera: 'M5 5h14v9H5zM12 7.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 14v4M8 21l4-3 4 3M8 3h8',
+	printer: 'M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h.01',
+	docker: 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4',
 	laptop: 'M4 6a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 6v9H4V6zM2 18h20',
 	phone: 'M7.5 3h9A1.5 1.5 0 0 1 18 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3zM12 17.5h.01',
 	tablet: 'M5.5 3.5h13A1.5 1.5 0 0 1 20 5v14a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19V5a1.5 1.5 0 0 1 1.5-1.5zM12 17.5h.01',
@@ -49,4 +55,61 @@ function icon(name, cls) {
 	return svg;
 }
 
-return baseclass.extend({ icon: icon });
+var DEVICE_ICONS = ['phone', 'laptop', 'desktop', 'tablet', 'tv', 'nas', 'speaker',
+	'game', 'iot', 'router', 'appliance', 'camera', 'printer', 'docker', 'devices'];
+var OUI_URL = /^\/luci-static\/resources\/oui\/(?:[a-z0-9_-][a-z0-9_.-]*\/)*[a-z0-9_-][a-z0-9_.-]*\.(svg|png)$/i;
+var failedLogos = new Map();
+
+function safeOuiUrl(url) {
+	return typeof url === 'string' && url.length <= 240
+		&& url.indexOf('/luci-static/resources/oui/') === 0
+		&& url.indexOf('..') === -1 && !/[^A-Za-z0-9_./-]/.test(url) && OUI_URL.test(url);
+}
+
+// Both the client table and drawer use this priority and the same image fallback.
+function renderDeviceIcon(box, client, enabled, cls) {
+	client = client || {};
+	var manual = DEVICE_ICONS.indexOf(client.icon) !== -1;
+	var key = manual ? client.icon : format.guessDeviceIcon(client.name);
+	var url = !manual && enabled === true && safeOuiUrl(client.oui_icon) ? client.oui_icon : '';
+	var vendor = typeof client.oui_vendor === 'string' ? client.oui_vendor : '';
+	var failedAt = failedLogos.get(url);
+	var failed = failedAt != null && Date.now() - failedAt < 60000;
+	var sig = JSON.stringify([key, url, vendor, cls, failed]);
+	if (box._mfIconSig === sig)
+		return;
+	box._mfIconSig = sig;
+
+	function fallback() {
+		box.classList.remove('has-oui-logo');
+		box.title = '';
+		box.replaceChildren(icon(key, cls));
+	}
+
+	if (!url || failed) {
+		fallback();
+		return;
+	}
+	var img = dom.el('img', 'mf-oui-logo');
+	img.alt = '';
+	img.setAttribute('aria-hidden', 'true');
+	img.decoding = 'async';
+	img.onerror = function() {
+		if (failedLogos.size >= 128)
+			failedLogos.delete(failedLogos.keys().next().value);
+		failedLogos.set(url, Date.now());
+		if (box.firstChild === img) {
+			box._mfIconSig = null;
+			fallback();
+		}
+	};
+	box.title = vendor ? ('OUI 品牌参考：' + vendor) : '';
+	box.classList.add('has-oui-logo');
+	box.replaceChildren(img);
+	img.src = url;
+}
+
+return baseclass.extend({
+	icon: icon,
+	renderDeviceIcon: renderDeviceIcon
+});

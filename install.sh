@@ -236,6 +236,9 @@ check_lua_deps() {
 	if [ "$THEME_ONLY" -eq 0 ] && ! command -v rpcd >/dev/null 2>&1 && [ ! -x /sbin/rpcd ] && [ ! -x /etc/init.d/rpcd ]; then
 		MISSING="$MISSING rpcd"
 	fi
+	if [ "$THEME_ONLY" -eq 0 ] && [ ! -f /usr/lib/rpcd/rrdns.so ]; then
+		MISSING="$MISSING rpcd-mod-rrdns"
+	fi
 	MISSING="$(printf '%s' "$MISSING" | sed 's/^ *//')"
 	if [ -n "$MISSING" ]; then
 		if command -v opkg >/dev/null 2>&1; then
@@ -316,10 +319,12 @@ if [ "$THEME_ONLY" -eq 1 ]; then
 else
 	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
 	if [ -x /etc/init.d/rpcd ] && command -v ubus >/dev/null 2>&1; then
-		if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"'; then
+		if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"' ||
+			! ubus list network.rrdns 2>/dev/null | grep -Fxq 'network.rrdns'; then
 			/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 			sleep 1
-			if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"'; then
+			if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"' ||
+				! ubus list network.rrdns 2>/dev/null | grep -Fxq 'network.rrdns'; then
 				/etc/init.d/rpcd restart >/dev/null 2>&1 || true
 			fi
 		fi

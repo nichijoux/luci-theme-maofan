@@ -11,14 +11,12 @@ var add = dom.add;
 var setText = dom.setText;
 var svgNode = dom.svgNode;
 var icon = icons.icon;
-var guessDeviceIcon = format.guessDeviceIcon;
 var DEFAULT_VISIBLE_DEVICES = 6;
-
 function create(ui, rowMap, onOpen) {
-	function createDeviceRow(mac, initialIconKey) {
+	function createDeviceRow(mac) {
 		var tr = el('tr');
 
-		var devIcoBox = add(el('span', 'mf-dev-ico-box'), [icon(initialIconKey, 'mf-dev-ico')]);
+		var devIcoBox = el('span', 'mf-dev-ico-box');
 		var nameStrong = el('strong', 'mf-dev-name', '');
 		var ipSmall = el('small', 'mf-note', '');
 		var nameTd = el('td');
@@ -55,7 +53,6 @@ function create(ui, rowMap, onOpen) {
 
 		return {
 			tr: tr,
-			iconKey: initialIconKey,
 			devIcoBox: devIcoBox,
 			nameStrong: nameStrong,
 			ipSmall: ipSmall,
@@ -91,17 +88,12 @@ function create(ui, rowMap, onOpen) {
 		visible.forEach(function(d) {
 			var mac = d.client.mac;
 			activeMacs.add(mac);
-			var newIconKey = d.client.icon || guessDeviceIcon(d.client.name);
 			var entry = rowMap.get(mac);
 			if (!entry) {
-				entry = createDeviceRow(mac, newIconKey);
+				entry = createDeviceRow(mac);
 				rowMap.set(mac, entry);
 			}
-
-			if (entry.iconKey !== newIconKey) {
-				entry.iconKey = newIconKey;
-				entry.devIcoBox.replaceChildren(icon(newIconKey, 'mf-dev-ico'));
-			}
+			icons.renderDeviceIcon(entry.devIcoBox, d.client, d.ouiIcons, 'mf-dev-ico');
 
 			entry.tr.classList.toggle('is-selected', mac === selectedMac);
 			entry.tr.classList.toggle('mf-row-offline', isOfflineTab);

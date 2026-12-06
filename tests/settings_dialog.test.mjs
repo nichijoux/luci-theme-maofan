@@ -63,7 +63,7 @@ function mount(response) {
 	}
 	collect(root);
 	return {
-		view, selects, requests, applied,
+		view, selects, requests, applied, nodes,
 		save: nodes.find(node => node.tag === 'button' && node.textContent === '保存并应用'),
 		feedback: nodes.find(node => node.className === 'mf-set-msg')
 	};
@@ -79,6 +79,25 @@ test('saving a different setting preserves the configured custom wallpaper', asy
 	assert.equal(fixture.requests[0].temp_layout, 'stack');
 	assert.deepEqual(fixture.applied, [saved]);
 	assert.match(fixture.feedback.className, /is-ok/);
+});
+
+test('OUI checkbox persists explicit opt-in and false independently of other settings', async () => {
+	for (const enabled of [true, false]) {
+		const saved = { oui_icons: enabled };
+		const fixture = mount({ ok: true, settings: saved });
+		fixture.view.open({ oui_icons: !enabled });
+		const check = fixture.nodes.find(node => node.tag === 'span' && node.textContent.startsWith('使用系统 OUI'));
+		const label = fixture.nodes.find(node => node.children.includes(check));
+		assert.equal(label.children[0].checked, !enabled);
+		label.children[0].checked = enabled;
+		await fixture.save.onclick();
+		assert.equal(fixture.requests[0].oui_icons, enabled);
+		assert.deepEqual(fixture.applied, [saved]);
+	}
+	const fixture = mount({ ok: true, settings: {} });
+	fixture.view.open({});
+	await fixture.save.onclick();
+	assert.equal(fixture.requests[0].oui_icons, false, 'missing preference must not opt in');
 });
 
 test('ubus errors and invalid replies never apply settings', async () => {

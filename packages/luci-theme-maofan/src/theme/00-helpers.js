@@ -66,7 +66,12 @@ function setStatusCardCollapsed(card, heading, collapsed, animate) {
 		removeAttrIfPresent(card, 'data-mf-animating');
 		card._mfCollapseAnimation = null;
 	}
-	animation.finished.then(clearAnimation, clearAnimation);
+	if (animation.finished && typeof animation.finished.then === 'function') {
+		animation.finished.then(clearAnimation, clearAnimation);
+	} else {
+		animation.onfinish = clearAnimation;
+		animation.oncancel = clearAnimation;
+	}
 }
 
 var LUCI_SVG_NS = 'http://www.w3.org/2000/svg';
