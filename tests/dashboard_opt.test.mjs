@@ -383,6 +383,15 @@ test('drawer realtime cache invalidates on data, device and tab changes', () => 
 	button(root, '实时趋势').onclick(); assert.notEqual(chart.firstChild, daily);
 	const realtime = chart.firstChild;
 	drawer.open(device('11:22:33:44:55:66')); assert.notEqual(chart.firstChild, realtime);
+	const upItem = device('22:33:44:55:66:77');
+	upItem.client.name = 'iPhone-15';
+	upItem.client.name_source = 'ptr';
+	drawer.open(upItem);
+	const srcRow = nodes(root).find(n => n.className === 'mf-dr-kv' &&
+		n.children.some(c => c.textContent === '名称来源'));
+	assert.ok(srcRow);
+	assert.equal(srcRow.style.display, '');
+	assert.equal(srcRow.children[1].textContent, '上游 DHCP / DNS (PTR)');
 	drawer.close();
 });
 

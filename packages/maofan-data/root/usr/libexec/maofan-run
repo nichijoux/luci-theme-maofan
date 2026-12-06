@@ -6,6 +6,7 @@ case "$1" in
  accounting) limit=3; set -- /usr/sbin/nlbw -c json ;;
  nat) limit=60; set -- /usr/bin/lua /usr/share/maofan/stun.lua; lock=/tmp/maofan-nat.lock ;;
  wallpapers) limit=8; set -- /usr/bin/lua /usr/share/maofan/wallpapers.lua; lock=/tmp/maofan-wallpapers.lock ;;
+ names) limit=4; set -- /usr/bin/lua /usr/share/maofan/upstream_names.lua; lock=/tmp/maofan-names.lock ;;
  *) exit 2 ;;
 esac
 if [ "$locked" -eq 1 ]; then

@@ -104,6 +104,32 @@ test('OUI preference defaults on, reports availability and saves both toggle sta
 	}
 });
 
+test('upstream hostname inheritance defaults on, toggles DNS input and submits both settings', async () => {
+	const fixture = mount({ ok: true, settings: { upstream_names: true, upstream_dns: '192.168.1.1' } });
+	fixture.view.open({ upstream_active: true, upstream_server_auto: '192.168.1.1' });
+	const row = fixture.nodes.find(node => node.tag === 'label' &&
+		node.children.some(child => child.textContent === '旁路由模式下自动继承上游设备名称'));
+	const checkbox = row.children[0];
+	const dnsInput = fixture.nodes.find(node => node.tag === 'input' &&
+		/上游 DHCP/.test(node.placeholder || ''));
+	const hint = fixture.nodes.find(node => node.className === 'mf-set-hint' &&
+		/192\.168\.1\.1/.test(node.textContent));
+	assert.equal(checkbox.checked, true);
+	assert.equal(dnsInput.style.display, '');
+	assert.ok(hint);
+
+	dnsInput.value = ' 192.168.1.254:53 ';
+	await fixture.save.onclick();
+	assert.equal(fixture.requests[0].upstream_names, true);
+	assert.equal(fixture.requests[0].upstream_dns, '192.168.1.254:53');
+
+	checkbox.checked = false;
+	checkbox.onchange();
+	assert.equal(dnsInput.style.display, 'none');
+	await fixture.save.onclick();
+	assert.equal(fixture.requests[1].upstream_names, false);
+});
+
 test('ubus errors and invalid replies never apply settings', async () => {
 	for (const response of [6, {}, { ok: false, error: '拒绝写入' }]) {
 		const fixture = mount(response);

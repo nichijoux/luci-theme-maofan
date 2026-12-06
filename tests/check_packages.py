@@ -138,6 +138,7 @@ for req in [
 	'usr/share/maofan/clients.lua',
 	'usr/share/maofan/common.lua',
 	'usr/share/maofan/oui.lua',
+	'usr/share/maofan/upstream_names.lua',
 	'usr/share/maofan/wan.lua',
 	'usr/share/maofan/conntrack_accounting.lua',
 	'usr/share/maofan/snapshot.lua',

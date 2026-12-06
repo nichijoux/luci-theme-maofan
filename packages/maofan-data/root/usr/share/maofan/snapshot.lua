@@ -7,6 +7,7 @@ local wan_mod = require "wan"
 local hardware_ports = require "hardware_ports"
 local clients = require "clients"
 local oui = require "oui"
+local upstream_names = require "upstream_names"
 
 local HISTORY_PATH = "/tmp/maofan-history.json"
 local bus = common.ubus_connect()
@@ -29,6 +30,9 @@ local wan_info = wan_mod.discover_wans(cfg, call)
 local primary = wan_info.primary
 local iface = (primary and primary.name) or "wan"
 local lan = wan_info.by_name["lan"] or call("network.interface.lan", "status")
+local lan_self_ip = (type(lan["ipv4-address"]) == "table" and type(lan["ipv4-address"][1]) == "table") and lan["ipv4-address"][1].address or nil
+local upstream_ctx = upstream_names.discover_context(cfg, wan_info, lan, lan_self_ip)
+local upstream_cache = upstream_ctx.enabled and upstream_names.read_cache() or nil
 
 local counters = nil
 local seen_cdev = {}
@@ -320,6 +324,7 @@ for mac, n in pairs(neigh_clients) do
 end
 
 local client_list = common.arr()
+local probe_candidates = {}
 for mac, client in pairs(online_map) do
 	local ip = client.ip
 	if not ip and names[mac] and type(names[mac].ipaddrs) == "table" and #names[mac].ipaddrs > 0 then
@@ -337,7 +342,22 @@ for mac, client in pairs(online_map) do
 
 	local cust = custom_devices[mac]
 	local lease = dhcp_leases_map[mac]
-	local orig_name = (names[mac] and names[mac].name) or (lease and lease.hostname) or (static_hosts[mac] and static_hosts[mac].name) or mac
+	local local_name = upstream_names.pick_best_name(
+		mac, ip,
+		names[mac] and names[mac].name,
+		lease and lease.hostname,
+		static_hosts[mac] and static_hosts[mac].name
+	)
+	if ip and ip ~= lan_self_ip then
+		probe_candidates[#probe_candidates + 1] = { mac = mac, ip = ip, has_local_name = (local_name ~= nil) }
+	end
+	local up_name, up_source = nil, nil
+	if not local_name and upstream_ctx.enabled then
+		up_name, up_source = upstream_names.lookup_cached(upstream_cache, mac, ip, now)
+	end
+	local known_name = (not local_name and not up_name and type(known_map[mac]) == "table")
+		and upstream_names.pick_best_name(mac, ip, known_map[mac].name) or nil
+	local orig_name = local_name or up_name or known_name or mac
 	local display_name = (cust and cust.name) or orig_name
 	local w = wireless[mac]
 	local ccount = ip and (conn_by_ip[ip] or 0) or 0
@@ -346,6 +366,7 @@ for mac, client in pairs(online_map) do
 		mac = client.mac,
 		name = display_name,
 		hostname = orig_name,
+		name_source = (not local_name and up_name) and up_source or nil,
 		custom_name = cust and cust.name or nil,
 		icon = cust and cust.icon or nil,
 		ip = ip,
@@ -361,6 +382,10 @@ for mac, client in pairs(online_map) do
 		dhcp_static = static_hosts[mac] ~= nil,
 		conns = ccount
 	})
+end
+if upstream_ctx.active and upstream_names.has_pending_clients(probe_candidates, upstream_cache, upstream_ctx, now) and
+	not common.lock_busy(upstream_names.LOCK_PATH) and common.fs_access("/usr/libexec/maofan-run", "x") then
+	os.execute("/usr/libexec/maofan-run --locked names </dev/null >/dev/null 2>&1 &")
 end
 
 local totals = clients.accounting()
@@ -459,7 +484,6 @@ for _, p in ipairs(common.glob("/sys/class/net/*/address")) do
 		self_macs[a] = true
 	end
 end
-local lan_self_ip = (type(lan["ipv4-address"]) == "table" and type(lan["ipv4-address"][1]) == "table") and lan["ipv4-address"][1].address or nil
 
 local online_macs = {}
 for _, cl in ipairs(client_list) do online_macs[cl.mac] = true end
@@ -486,10 +510,21 @@ for mac in pairs(offline_candidates) do
 		local lease = dhcp_leases_map[mac]
 		local shost = static_hosts[mac]
 		local hint = names[mac]
-		local orig_name = (hint and hint.name) or (lease and lease.hostname) or (shost and shost.name) or known.name or mac
-		local display_name = (cust and cust.name) or orig_name
 		local hint_ip = (hint and type(hint.ipaddrs) == "table" and #hint.ipaddrs > 0) and hint.ipaddrs[1] or nil
 		local ip = known.ip or (lease and lease.ipaddr) or (shost and shost.ip) or hint_ip
+		local local_name = upstream_names.pick_best_name(
+			mac, ip,
+			hint and hint.name,
+			lease and lease.hostname,
+			shost and shost.name
+		)
+		local up_name, up_source = nil, nil
+		if not local_name and upstream_ctx.enabled then
+			up_name, up_source = upstream_names.lookup_cached(upstream_cache, mac, ip, now)
+		end
+		local known_name = (not local_name and not up_name) and upstream_names.pick_best_name(mac, ip, known.name) or nil
+		local orig_name = local_name or up_name or known_name or mac
+		local display_name = (cust and cust.name) or orig_name
 		if not (lan_self_ip and ip == lan_self_ip) then
 			local has_traffic = ((totals[mac] and ((totals[mac].rx or 0) + (totals[mac].tx or 0)) or 0) > 0) or
 				((today_totals[mac] and ((today_totals[mac].rx or 0) + (today_totals[mac].tx or 0)) or 0) > 0)
@@ -504,6 +539,7 @@ for mac in pairs(offline_candidates) do
 					mac = mac,
 					name = display_name,
 					hostname = orig_name,
+					name_source = (not local_name and up_name) and up_source or nil,
 					custom_name = cust and cust.name or nil,
 					icon = cust and cust.icon or nil,
 					ip = ip,
@@ -752,6 +788,10 @@ local response = common.obj({
 		wallpaper_mode = cfg_wp,
 		oui_icons = ((cfg and cfg:get("maofan", "main", "oui_icons")) or "1") ~= "0",
 		oui_available = oui_index.available == true,
+		upstream_names = upstream_ctx.enabled,
+		upstream_dns = upstream_ctx.configured_server,
+		upstream_server_auto = upstream_ctx.primary_server,
+		upstream_active = upstream_ctx.active,
 		update_check = cfg_upd,
 		interfaces = interfaces_out
 	})

@@ -37,6 +37,9 @@ function create(root, saveSettings, helpers, onSaved) {
 	const wpSelect = helpers.createSelect({ className: 'mf-set-select', ariaLabel: '登录页壁纸模式' });
 
 	const oui = makeCheck('优先显示系统 OUI 品牌图标'), ouiHint = el('p', 'mf-set-hint');
+	const upNames = makeCheck('旁路由模式下自动继承上游设备名称'), upNamesHint = el('p', 'mf-set-hint');
+	const upDnsInput = makeInput('mf-set-input mf-set-sub-input', '上游 DHCP / DNS 地址（留空自动探测网关，如 192.168.1.1）', 32);
+	upNames.cb.onchange = () => setShow(upDnsInput, upNames.cb.checked);
 	const upd = makeCheck('开启静默版本更新提醒（每 24 小时检查一次）');
 
 	const msgEl = el('div', 'mf-set-msg', ''); setShow(msgEl, false);
@@ -50,6 +53,7 @@ function create(root, saveSettings, helpers, onSaved) {
 			makeField('自定义品牌标题', [brandInput]),
 			makeField('登录页壁纸模式', [wpSelect.el]),
 			makeField('客户端图标', [oui.row, ouiHint]),
+			makeField('上游设备名继承', [upNames.row, upDnsInput, upNamesHint]),
 			upd.row, msgEl
 		]),
 		add(el('div', 'mf-upd-foot'), [makeBtn('mf-btn mf-btn-sm', '取消', close), saveBtn])
@@ -98,7 +102,8 @@ function create(root, saveSettings, helpers, onSaved) {
 				wan: wanVal, nav_layout: navSelect.value === 'top' ? 'top' : 'side',
 				temp_layout: tempSelect.value === 'stack' ? 'stack' : 'grid',
 				brand_title: String(brandInput.value || '').trim(), wallpaper_mode: wpSelect.value || 'bing',
-				oui_icons: !!oui.cb.checked, update_check: !!upd.cb.checked
+				oui_icons: !!oui.cb.checked, upstream_names: !!upNames.cb.checked,
+				upstream_dns: String(upDnsInput.value || '').trim(), update_check: !!upd.cb.checked
 			});
 			if (!res || res.ok !== true) throw Error((res && res.error) || '未收到有效的保存结果');
 			onSaved(res.settings);
@@ -126,6 +131,14 @@ function create(root, saveSettings, helpers, onSaved) {
 			setText(ouiHint, st.oui_available
 				? '已检测到系统 OUI 资源，自动模式优先显示品牌图标；手动选择的品类图标优先。'
 				: '未检测到 /www/luci-static/resources/oui/，将自动使用内置品类图标');
+			upNames.cb.checked = st.upstream_names !== false;
+			upDnsInput.value = st.upstream_dns || '';
+			setShow(upDnsInput, upNames.cb.checked);
+			setText(upNamesHint, st.upstream_active
+				? (st.upstream_server_auto
+					? `当前已启用，将通过 ${st.upstream_server_auto} 反查主机名（PTR），并辅以局域网 mDNS / NetBIOS。`
+					: '当前已启用，将通过局域网 mDNS / NetBIOS 获取设备名；也可填写上游 DHCP / DNS 地址以反查主机名。')
+				: '旁路由或关闭本机 DHCP 时自动生效；也可填写上游 DHCP / DNS 地址强制启用。');
 			upd.cb.checked = st.update_check !== false;
 			setMsg('', false);
 			if (!openState) { openState = true; helpers.lockScroll(); }

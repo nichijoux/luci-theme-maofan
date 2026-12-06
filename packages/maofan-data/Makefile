@@ -29,7 +29,7 @@ define Package/maofan-data/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
 if command -v ubus >/dev/null 2>&1; then
-	if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"'; then
+	if ! ubus -v list maofan 2>/dev/null | grep -q '"upstream_dns"'; then
 		/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 	fi
 else

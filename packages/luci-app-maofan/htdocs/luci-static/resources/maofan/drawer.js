@@ -14,6 +14,7 @@ const ICON_CHOICES = [
 	{ key: 'game', label: '游戏机' }, { key: 'iot', label: '智能家居' }, { key: 'router', label: '路由/AP' }, { key: 'appliance', label: '白电家电' },
 	{ key: 'camera', label: '摄像头' }, { key: 'printer', label: '打印机' }, { key: 'docker', label: '容器/虚机' }, { key: 'devices', label: '其他设备' }
 ];
+const NAME_SOURCE_LABELS = { ptr: '上游 DHCP / DNS (PTR)', mdns: '局域网 mDNS', nbns: '局域网 NetBIOS' };
 
 function formatDuration(sec) {
 	if (sec == null || !Number.isFinite(sec) || sec < 0) return '—';
@@ -115,10 +116,10 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		return { row: add(el('div', 'mf-dr-kv', null, { onclick: onClick }), [el('span', 'mf-note', label), val]), val };
 	};
 	const ipv6Kv = makeKv('IPv6 地址', () => currentData && currentData.client.ipv6 && copyText(currentData.client.ipv6, ipv6Kv.row));
-	const allocKv = makeKv('分配方式'), origHostKv = makeKv('原始主机名'), vendorKv = makeKv('设备厂商');
+	const allocKv = makeKv('分配方式'), origHostKv = makeKv('原始主机名'), nameSrcKv = makeKv('名称来源'), vendorKv = makeKv('设备厂商');
 	const netSection = add(el('div', 'mf-dr-section'), [
 		el('div', 'mf-dr-sec-title', '网络信息'),
-		add(el('div', 'mf-dr-kv-list'), [ipv6Kv, allocKv, origHostKv, vendorKv].map(k => k.row))
+		add(el('div', 'mf-dr-kv-list'), [ipv6Kv, allocKv, origHostKv, nameSrcKv, vendorKv].map(k => k.row))
 	]);
 
 	const staticPanel = staticIp.create(api, helpers, callbacks, () => currentData,
@@ -279,6 +280,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		setKv(ipv6Kv, c.ipv6, '点击复制 IPv6 地址');
 		setText(allocKv.val, c.dhcp_static ? 'DHCP 静态绑定' : (c.dhcp_expires != null ? 'DHCP 动态分配' : '静态地址 / 未知'));
 		setKv(origHostKv, c.custom_name && c.hostname && c.hostname !== c.custom_name ? c.hostname : '');
+		setKv(nameSrcKv, c.name_source ? (NAME_SOURCE_LABELS[c.name_source] || c.name_source) : '');
 		setKv(vendorKv, c.oui_vendor || '');
 		setText(viewConnsText, `查看该设备连接 (${connsCount})`);
 	}
