@@ -42,6 +42,7 @@
 	flex: none;
 }
 
+.mf-dr-big-ico .mf-oui-logo { width: 36px; height: 36px; }
 .mf-dr-big-svg { width: 26px; height: 26px; }
 .mf-dr-id-main { min-width: 0; flex: 1; gap: 6px; }
 .mf-dr-name-row, .mf-dr-sub-row, .mf-dr-qmain { gap: 6px; flex-wrap: wrap; }
@@ -84,7 +85,7 @@
 
 .mf-icon-picker {
 	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 7px;
 }
 

@@ -56,11 +56,7 @@ function create(ui, rowMap, onOpen) {
 				entry = createDeviceRow(mac);
 				rowMap.set(mac, entry);
 			}
-			const iconKey = c.icon || format.guessDeviceIcon(c.name);
-			if (entry.iconKey !== iconKey) {
-				entry.iconKey = iconKey;
-				entry.devIcoBox.replaceChildren(icons.icon(iconKey, 'mf-dev-ico'));
-			}
+			icons.renderDeviceIcon(entry.devIcoBox, c, d.ouiIcons, 'mf-dev-ico');
 			entry.tr.classList.toggle('is-selected', mac === selectedMac);
 			entry.tr.classList.toggle('mf-row-offline', isOfflineTab);
 			setText(entry.nameStrong, c.name);

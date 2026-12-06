@@ -351,7 +351,7 @@ function mount(root, api) {
 		const wrap = (client, off) => {
 			const r = off ? {} : (devRates[client.mac] || {});
 			return {
-				client,
+				client, ouiIcons: !s.settings || s.settings.oui_icons !== false,
 				t: totals[client.mac], todayT: todayTotals[client.mac] || { rx: 0, tx: 0 },
 				nowSec: s.time, periodLabel: pLbl, dailyDates, dailySeries: dailyByMac[client.mac] || [],
 				rx: r.rx, tx: r.tx, history: r.h || []

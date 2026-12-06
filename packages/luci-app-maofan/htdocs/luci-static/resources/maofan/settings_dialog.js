@@ -36,6 +36,7 @@ function create(root, saveSettings, helpers, onSaved) {
 	const brandInput = makeInput('mf-set-input', '留空自动读取系统固件名（如 OpenWrt / ImmortalWrt）', 48);
 	const wpSelect = helpers.createSelect({ className: 'mf-set-select', ariaLabel: '登录页壁纸模式' });
 
+	const oui = makeCheck('优先显示系统 OUI 品牌图标'), ouiHint = el('p', 'mf-set-hint');
 	const upd = makeCheck('开启静默版本更新提醒（每 24 小时检查一次）');
 
 	const msgEl = el('div', 'mf-set-msg', ''); setShow(msgEl, false);
@@ -48,6 +49,7 @@ function create(root, saveSettings, helpers, onSaved) {
 			makeField('温度显示方式', [tempSelect.el]),
 			makeField('自定义品牌标题', [brandInput]),
 			makeField('登录页壁纸模式', [wpSelect.el]),
+			makeField('客户端图标', [oui.row, ouiHint]),
 			upd.row, msgEl
 		]),
 		add(el('div', 'mf-upd-foot'), [makeBtn('mf-btn mf-btn-sm', '取消', close), saveBtn])
@@ -96,7 +98,7 @@ function create(root, saveSettings, helpers, onSaved) {
 				wan: wanVal, nav_layout: navSelect.value === 'top' ? 'top' : 'side',
 				temp_layout: tempSelect.value === 'stack' ? 'stack' : 'grid',
 				brand_title: String(brandInput.value || '').trim(), wallpaper_mode: wpSelect.value || 'bing',
-				update_check: !!upd.cb.checked
+				oui_icons: !!oui.cb.checked, update_check: !!upd.cb.checked
 			});
 			if (!res || res.ok !== true) throw Error((res && res.error) || '未收到有效的保存结果');
 			onSaved(res.settings);
@@ -120,6 +122,10 @@ function create(root, saveSettings, helpers, onSaved) {
 			const options = wm === 'custom' ? WALLPAPER_OPTIONS.concat([['custom', '自定义地址（沿用当前配置）']]) : WALLPAPER_OPTIONS;
 			if (!options.some(o => o[0] === wm)) wm = 'bing';
 			wpSelect.setOptions(options, wm);
+			oui.cb.checked = st.oui_icons !== false;
+			setText(ouiHint, st.oui_available
+				? '已检测到系统 OUI 资源，自动模式优先显示品牌图标；手动选择的品类图标优先。'
+				: '未检测到 /www/luci-static/resources/oui/，将自动使用内置品类图标');
 			upd.cb.checked = st.update_check !== false;
 			setMsg('', false);
 			if (!openState) { openState = true; helpers.lockScroll(); }

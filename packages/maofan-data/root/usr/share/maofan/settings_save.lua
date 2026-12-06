@@ -62,7 +62,8 @@ if not valid_wp[wp_mode] then
 	wp_mode = "bing"
 end
 
--- Validate update_check
+-- Validate boolean preferences (enabled by default for older configurations).
+local oui_val = (req.oui_icons == false or req.oui_icons == 0 or req.oui_icons == "0") and "0" or "1"
 local upd_val = (req.update_check == false or req.update_check == 0 or req.update_check == "0") and "0" or "1"
 
 local cfg = common.uci_cursor()
@@ -82,6 +83,7 @@ cfg:set("maofan", "main", "nav_layout", nav_layout)
 cfg:set("maofan", "main", "temp_layout", temp_layout)
 cfg:set("maofan", "main", "brand_title", raw_brand)
 cfg:set("maofan", "main", "wallpaper_mode", wp_mode)
+cfg:set("maofan", "main", "oui_icons", oui_val)
 cfg:set("maofan", "main", "update_check", upd_val)
 
 if not cfg:commit("maofan") then
@@ -105,6 +107,7 @@ reply(common.obj({
 		temp_layout = temp_layout,
 		brand_title = raw_brand,
 		wallpaper_mode = wp_mode,
+		oui_icons = (oui_val == "1"),
 		update_check = (upd_val == "1")
 	})
 }))

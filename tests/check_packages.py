@@ -137,6 +137,7 @@ data_pkg = next(k for k in found_members if k.startswith('maofan-data_'))
 for req in [
 	'usr/share/maofan/clients.lua',
 	'usr/share/maofan/common.lua',
+	'usr/share/maofan/oui.lua',
 	'usr/share/maofan/wan.lua',
 	'usr/share/maofan/conntrack_accounting.lua',
 	'usr/share/maofan/snapshot.lua',

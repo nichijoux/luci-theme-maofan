@@ -1,73 +1,56 @@
 'use strict';
 'require baseclass';
 
+const ICON_RULES = [
+	['docker', /docker|container|podman|proxmox|vmware|virtualbox|qemu|kvm|lxc|虚拟机|容器|(^|[\s_.-])vm([\s_.-]|\d|$)/],
+	['camera', /camera|webcam|ipcam|hikvision|dahua|reolink|ezviz|axis communications|摄像|海康|大华|萤石|(^|[\s_.-])ipc([\s_.-]|\d|$)/],
+	['printer', /printer|laserjet|officejet|deskjet|epson|canon|brother|pantum|lexmark|打印|爱普生|佳能|奔图/],
+	['appliance', /air[\s_-]?con|aircondition|airpurifier|humidifier|hvac|daikin|gree|midea|haier|panasonic|washing|washer|fridge|refrigerator|dishwasher|空调|冰箱|洗衣|洗碗|美的|格力|海尔|大金|(^|[\s_.-])ac([\s_.-]|$)/],
+	['nas', /nas|synology|qnap|fnos|truenas|unraid|群晖|威联通|(^|[\s_.-])ds\d+/],
+	['laptop', /macbook|thinkpad|ideapad|yoga|matebook|magicbook|vivobook|zenbook|laptop|notebook|笔记本/],
+	['desktop', /desktop|workstation|imac|mac[\s_-]?(mini|studio|pro)|optiplex|thinkcentre|台式|工作站|(^|[\s_.-])pc([\s_.-]|\d|$)/],
+	['tablet', /ipad|mipad|matepad|xiaoxinpad|tablet|平板|(^|[\s_.-])pad([\s_.-]|\d|$)/],
+	['speaker', /soundbox|homepod|speaker|sonos|xiaoai|音箱|小爱|(^|[\s_.-])(echo|mi-?ai)([\s_.-]|\d|$)/],
+	['tv', /appletv|mitv|bravia|roku|firetv|chromecast|smart[\s_-]?tv|电视|(^|[\s_.-])tv([\s_.-]|\d|$)/],
+	['router', /router|openwrt|immortalwrt|istoreos|kwrt|asuswrt|archer|(^|[\s_.-])rt[-_]?(ac|ax)\d|tp[\s_-]?link|tplink|ubiquiti|mikrotik|netgear|tenda|meraki|aruba|cisco|h3c|ruijie|deco|orbi|路由|锐捷|新华三|(^|[\s_.-])(ap|eap|wrt|mesh)([\s_.-]|\d|$)/],
+	['game', /ps5|ps4|playstation|xbox|nintendo|steam[\s_-]?deck|游戏机|(^|[\s_.-])switch([\s_.-]|$)/],
+	['iot', /lumi|aqara|mijia|yeelight|plug|sensor|espressif|tuya|iot|插座|传感|(^|[\s_.-])esp\d*/],
+	['phone', /iphone|redmi|oneplus|pixel|smartphone|android|手机|(^|[\s_.-])(phone|xiaomi|huawei|honor|oppo|vivo|galaxy)([\s_.-]|\d|$)/],
+	['iot', /smart|智能/]
+];
+
+const WAN_PROTOS = { pppoe: 'PPPoE 拨号', dhcp: 'DHCP 动态', static: '静态 IP', dhcpv6: 'DHCPv6' };
+
 function formatUptime(v) {
-	if (v == null)
-		return '—';
-	var d = Math.floor(v / 86400);
-	var h = Math.floor((v % 86400) / 3600);
-	var m = Math.floor((v % 3600) / 60);
-	if (d > 0)
-		return d + ' 天 ' + h + ' 小时';
-	return h + ' 小时 ' + m + ' 分钟';
+	if (v == null) return '—';
+	const d = Math.floor(v / 86400), h = Math.floor((v % 86400) / 3600), m = Math.floor((v % 3600) / 60);
+	return d > 0 ? `${d} 天 ${h} 小时` : `${h} 小时 ${m} 分钟`;
 }
 
 function formatLastSeen(ts, nowSec) {
-	if (!ts || !Number.isFinite(ts))
-		return '近期曾在线';
-	var diff = Math.max(0, (nowSec || Math.floor(Date.now() / 1000)) - ts);
-	var d = new Date(ts * 1000);
-	var hh = String(d.getHours()).padStart(2, '0');
-	var mm = String(d.getMinutes()).padStart(2, '0');
-	if (diff < 120)
-		return '刚刚离线';
-	if (diff < 3600)
-		return Math.floor(diff / 60) + ' 分钟前 · ' + hh + ':' + mm;
-	if (diff < 86400)
-		return Math.floor(diff / 3600) + ' 小时前 · ' + hh + ':' + mm;
-	var days = Math.floor(diff / 86400);
-	if (days === 1)
-		return '昨天 ' + hh + ':' + mm;
-	return days + ' 天前 · ' + (d.getMonth() + 1) + '-' + d.getDate();
+	if (!ts || !Number.isFinite(ts)) return '近期曾在线';
+	const diff = Math.max(0, (nowSec || Math.floor(Date.now() / 1000)) - ts);
+	const d = new Date(ts * 1000);
+	const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+	if (diff < 120) return '刚刚离线';
+	if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前 · ${hm}`;
+	if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前 · ${hm}`;
+	const days = Math.floor(diff / 86400);
+	return days === 1 ? `昨天 ${hm}` : `${days} 天前 · ${d.getMonth() + 1}-${d.getDate()}`;
 }
 
-function guessDeviceIcon(name) {
-	var s = String(name || '').toLowerCase();
-	if (/tv|appletv|mitv|sony|lg|bravia|roku|firetv|chromecast/.test(s))
-		return 'tv';
-	if (/ps5|ps4|playstation|xbox|switch|nintendo|steamdeck/.test(s))
-		return 'game';
-	if (/ipad|tablet|pad/.test(s))
-		return 'tablet';
-	if (/iphone|xiaomi|redmi|huawei|honor|oppo|vivo|oneplus|pixel|galaxy|phone|android/.test(s))
-		return 'phone';
-	if (/nas|synology|qnap|fnos|truenas|unraid|ds\d+/.test(s))
-		return 'nas';
-	if (/soundbox|homepod|echo|speaker|xiaoai|mi?ai/.test(s))
-		return 'speaker';
-	if (/lumi|aqara|mijia|yeelight|camera|plug|sensor|esp|tuya|iot|smart/.test(s))
-		return 'iot';
-	if (/mac|imac|macbook|pc|desktop|laptop|win|thinkpad|ubuntu|linux|book/.test(s))
-		return 'laptop';
-	return 'devices';
+function guessDeviceIcon(name, vendor) {
+	const match = value => {
+		const s = String(value || '').toLowerCase();
+		const hit = ICON_RULES.find(([, re]) => re.test(s));
+		return hit ? hit[0] : null;
+	};
+	return match(name) || match(vendor) || 'devices';
 }
 
 function formatWanProto(proto) {
-	var p = String(proto || '').toLowerCase();
-	if (p === 'pppoe')
-		return 'PPPoE 拨号';
-	if (p === 'dhcp')
-		return 'DHCP 动态';
-	if (p === 'static')
-		return '静态 IP';
-	if (p === 'dhcpv6')
-		return 'DHCPv6';
-	return p ? p.toUpperCase() : '未知协议';
+	const p = String(proto || '').toLowerCase();
+	return WAN_PROTOS[p] || (p ? p.toUpperCase() : '未知协议');
 }
 
-return baseclass.extend({
-	formatUptime: formatUptime,
-	formatLastSeen: formatLastSeen,
-	guessDeviceIcon: guessDeviceIcon,
-	formatWanProto: formatWanProto
-});
+return baseclass.extend({ formatUptime, formatLastSeen, guessDeviceIcon, formatWanProto });

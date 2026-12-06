@@ -13,7 +13,7 @@ const connections = call('connections', ['ip', 'proto', 'state', 'q', 'limit']);
 const deviceSave = call('device_save', ['mac', 'name', 'icon']);
 const staticIpGet = call('static_ip_get', ['mac']);
 const staticIpSave = call('static_ip_save', ['mac', 'action', 'ip', 'name', 'gateway_mode', 'dns_mode', 'dns']);
-const settingsSave = call('settings_save', ['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check'], { reject: true });
+const settingsSave = call('settings_save', ['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check', 'oui_icons'], { reject: true });
 const networkGet = call('network_get', ['key'], { raise: true });
 const networkSave = call('network_save', ['key', 'value', 'previous'], { raise: true });
 const nat = call('nat_start');
@@ -58,7 +58,8 @@ return view.extend({
 				o.temp_layout === 'stack' ? 'stack' : 'grid',
 				o.brand_title != null ? String(o.brand_title) : '',
 				o.wallpaper_mode != null ? String(o.wallpaper_mode) : 'bing',
-				o.update_check !== false
+				o.update_check !== false,
+				o.oui_icons !== false
 			),
 			networkGet, networkSave, nat,
 			dhcpUrl: url(['admin/network/dhcp']),

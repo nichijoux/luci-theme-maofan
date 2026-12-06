@@ -136,6 +136,123 @@ function snapshot(time = 1000) {
 	};
 }
 
+test('list and drawer share OUI priority, reuse images and fall back immediately on errors', () => {
+	const rt = runtime(), dom = rt.load('dom'), icons = rt.load('icons');
+	const root = new Element('div'), rows = new Map();
+	const ui = Object.fromEntries(['tableBody', 'colAccessTh', 'colDownTh', 'colUpTh', 'colLastSeenTh', 'toggleMoreBtn'].map(key => [key, dom.el('div')]));
+	const table = rt.load('dashboard_devices').create(ui, rows, () => {});
+	const drawer = rt.load('drawer').createDeviceDrawer(root, {}, helpers(rt), {});
+	const item = device();
+	Object.assign(item.client, { name: 'smart-camera', icon: 'auto', oui_icon: '/luci-static/resources/oui/Camera.svg', oui_vendor: 'Camera Brand' });
+	function update() {
+		table.update([item], false, 1000, true, { showAllDevices: true });
+		drawer.sync([item]);
+	}
+	table.update([item], false, 1000, true, { showAllDevices: true });
+	drawer.open(item);
+	const small = rows.get(item.client.mac).devIcoBox, big = byClass(root, 'mf-dr-big-ico');
+	for (const box of [small, big]) {
+		assert.equal(box.firstChild.tag, 'img');
+		assert.equal(box.firstChild.src, item.client.oui_icon);
+		assert.equal(box.classList.contains('has-oui-logo'), true);
+	}
+	assert.equal(nodes(root).find(n => n.textContent === '设备厂商').parentNode.children[1].textContent, 'Camera Brand');
+	const image = small.firstChild, largeImage = big.firstChild;
+	update();
+	assert.equal(small.firstChild, image); assert.equal(big.firstChild, largeImage);
+	item.client.icon = 'desktop'; update();
+	for (const box of [small, big]) {
+		assert.equal(box.firstChild.tag, 'svg');
+		assert.equal(box.firstChild.firstChild.attributes.d, icons.icon('desktop').firstChild.attributes.d);
+		assert.equal(box.classList.contains('has-oui-logo'), false);
+	}
+	// A late error from a replaced image must leave the manual icon intact.
+	image.onerror(); assert.equal(small.firstChild.firstChild.attributes.d, icons.icon('desktop').firstChild.attributes.d);
+	item.client.icon = 'auto'; item.client.oui_icon = '/luci-static/resources/oui/Another.png'; update();
+	for (const box of [small, big]) {
+		box.firstChild.onerror();
+		assert.equal(box.firstChild.tag, 'svg');
+		assert.equal(box.firstChild.firstChild.attributes.d, icons.icon('camera').firstChild.attributes.d);
+		assert.equal(box.classList.contains('has-oui-logo'), false);
+	}
+	const fallback = small.firstChild;
+	update(); assert.equal(small.firstChild, fallback);
+	item.client.oui_icon = '/luci-static/resources/oui/Working.svg'; update();
+	assert.equal(small.firstChild.tag, 'img');
+	item.ouiIcons = false; update();
+	assert.equal(small.firstChild.tag, 'svg'); assert.equal(big.firstChild.tag, 'svg');
+	item.ouiIcons = true; update();
+	assert.equal(small.firstChild.tag, 'img'); assert.equal(big.firstChild.tag, 'img');
+	item.client.oui_icon = null; item.client.oui_vendor = null; update();
+	assert.equal(big.firstChild.tag, 'svg');
+	assert.equal(nodes(root).find(n => n.textContent === '设备厂商').parentNode.style.display, 'none');
+	drawer.close();
+});
+
+test('saving the OUI switch updates dashboard rows and an open drawer immediately', async () => {
+	const rt = runtime(), root = new Element('div'), data = snapshot();
+	data.settings = { oui_icons: false, oui_available: true };
+	Object.assign(data.clients[0], { icon: 'auto', oui_icon: '/luci-static/resources/oui/Brand.svg' });
+	root.isConnected = true;
+	rt.document.body.appendChild(root);
+	const stop = rt.load('dashboard').mount(root, {
+		snapshot: async () => data,
+		settingsSave: async options => ({ ok: true, settings: options })
+	});
+	await settle();
+	const small = byClass(root, 'mf-dev-ico-box');
+	nodes(root).find(n => n.tag === 'tr' && n.onclick).onclick();
+	const big = byClass(root, 'mf-dr-big-ico');
+	assert.equal(small.firstChild.tag, 'svg'); assert.equal(big.firstChild.tag, 'svg');
+	for (const enabled of [true, false]) {
+		rt.window.dispatch('maofan-open-settings');
+		const row = nodes(root).find(n => n.tag === 'label' && n.children.some(child => child.textContent === '优先显示系统 OUI 品牌图标'));
+		row.firstChild.checked = enabled;
+		await nodes(root).find(n => n.tag === 'button' && n.textContent === '保存并应用' && typeof n.onclick === 'function').onclick();
+		assert.equal(small.firstChild.tag, enabled ? 'img' : 'svg');
+		assert.equal(big.firstChild.tag, enabled ? 'img' : 'svg');
+	}
+	stop();
+});
+
+test('brand renderer rejects unsafe URLs before creating an image', () => {
+	const rt = runtime(), icons = rt.load('icons');
+	for (const url of [
+		'https://example.test/logo.svg', 'javascript:alert(1)', 'data:image/svg+xml,hello',
+		'//example.test/logo.png', '/luci-static/resources/oui/../evil.svg',
+		'/luci-static/resources/oui/%2e%2e/evil.svg', '/luci-static/resources/oui/a.svg?x=1',
+		'/luci-static/resources/oui/a.svg#id', '/luci-static/resources/oui/a\\\\b.svg',
+		'/luci-static/resources/oui/evil\".svg', '/luci-static/resources/oui//a.svg',
+		'/luci-static/resources/oui/a.html'
+	]) {
+		const box = new Element('span');
+		icons.renderDeviceIcon(box, { name: 'printer', oui_icon: url }, true, 'test-icon');
+		assert.equal(box.firstChild.tag, 'svg', url);
+	}
+	const box = new Element('span');
+	icons.renderDeviceIcon(box, { name: 'printer', oui_icon: '/luci-static/resources/oui/brands/HP_Logo-2.PNG' }, true, 'test-icon');
+	assert.equal(box.firstChild.tag, 'img');
+});
+
+test('drawer saves every new manual icon key and router through the picker', async () => {
+	const rt = runtime(), root = new Element('div'), saved = [];
+	const drawer = rt.load('drawer').createDeviceDrawer(root, {
+		deviceSave: async (...args) => { saved.push(args); return { ok: true }; }
+	}, helpers(rt), {});
+	drawer.open(device());
+	const picker = byClass(root, 'mf-icon-picker');
+	assert.equal(picker.children.length, 16);
+	for (const [key, label] of Object.entries({ desktop: '台式机', appliance: '白电家电', camera: '摄像头', printer: '打印机', docker: '容器/虚机', router: '路由/AP' })) {
+		byClass(root, 'mf-dr-edit-btn').onclick();
+		const choice = picker.children.find(n => n.children.some(child => child.textContent === label));
+		choice.onclick();
+		assert.equal(choice.attributes['aria-pressed'], 'true');
+		await button(root, '保存').onclick();
+		assert.equal(saved.at(-1)[2], key);
+	}
+	drawer.close();
+});
+
 test('line charts reuse static nodes, skip identical data, batch hover and survive view switches', () => {
 	const rt = runtime(), container = new Element('div');
 	const chart = rt.load('charts').createTrafficChart(container);

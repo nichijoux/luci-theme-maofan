@@ -23,6 +23,8 @@
 .mf-dev-cell { gap: 10px; min-width: 135px; }
 .mf-dev-ico-box { width: 32px; height: 32px; border-radius: 9px; justify-content: center; flex: none; }
 .mf-dev-ico { width: 16px; height: 16px; opacity: 0.82; }
+.mf-dev-ico-box.has-oui-logo, .mf-dr-big-ico.has-oui-logo { background: #f4f5f7; }
+.mf-oui-logo { display: block; width: 22px; height: 22px; object-fit: contain; }
 .mf-dev-meta { min-width: 0; }
 .mf-dev-meta small { display: block; font-size: 11px; }
 .mf-dev-name { display: block; font-size: 13px; font-weight: 600; max-width: 170px; }

@@ -6,10 +6,12 @@ local common = require "common"
 local wan_mod = require "wan"
 local hardware_ports = require "hardware_ports"
 local clients = require "clients"
+local oui = require "oui"
 
 local HISTORY_PATH = "/tmp/maofan-history.json"
 local bus = common.ubus_connect()
 local cfg = common.uci_cursor()
+local oui_index = oui.load(cfg)
 
 local function call(obj, method, args)
 	return common.ubus_call(bus, obj, method, args)
@@ -19,6 +21,7 @@ local req = common.read_stdin_json(4096)
 local include_history = (type(req) == "table" and req.history) and true or false
 
 local now = os.time()
+-- Read mutable system and client data on every request so changes appear on the next poll.
 local board = call("system", "board")
 local info = call("system", "info")
 
@@ -124,8 +127,9 @@ local neigh_clients = clients.neighbors(lan.l3_device)
 for mac, entry in pairs(neigh_clients) do entry.name = (names[mac] and names[mac].name) or mac end
 local custom_devices = clients.custom(cfg)
 
+local lease_data = call("luci-rpc", "getDHCPLeases")
 local dhcp_leases_map = {}
-for _, lease in ipairs((call("luci-rpc", "getDHCPLeases")).dhcp_leases or {}) do
+for _, lease in ipairs(lease_data.dhcp_leases or {}) do
 	if type(lease) == "table" and lease.macaddr then
 		dhcp_leases_map[lease.macaddr:lower()] = lease
 	end
@@ -527,6 +531,18 @@ table.sort(offline_list, function(a, b)
 	return ta > tb
 end)
 
+-- Resolve both active and historical clients through the same cached OUI index.
+for _, list in ipairs({ client_list, offline_list }) do
+	for _, client in ipairs(list) do
+		local hint = names[client.mac]
+		local brand = oui.lookup(oui_index, client.mac, hint and hint.vendor)
+		if brand then
+			client.oui_icon = brand.icon
+			client.oui_vendor = brand.vendor
+		end
+	end
+end
+
 local stun_host = (cfg and cfg:get("maofan", "main", "stun_host")) or "stun6.gou.fan"
 local raw_nat = common.json_parse(common.readfile("/tmp/maofan-nat.json") or "")
 local function match_wan_nat(raw_n, w, shost)
@@ -734,6 +750,8 @@ local response = common.obj({
 		temp_layout = (cfg_temp == "stack") and "stack" or "grid",
 		brand_title = cfg_brand,
 		wallpaper_mode = cfg_wp,
+		oui_icons = ((cfg and cfg:get("maofan", "main", "oui_icons")) or "1") ~= "0",
+		oui_available = oui_index.available == true,
 		update_check = cfg_upd,
 		interfaces = interfaces_out
 	})

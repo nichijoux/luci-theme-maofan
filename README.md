@@ -17,6 +17,8 @@
   - 针对 21.02 固件补充了 `df` 磁盘容量回退、21.02 版 TurboACC 参数识别、传统 `ifname` 网口识别、`/proc/net/arp` 邻居回退以及纯 Lua `nixio` UDP STUN 探测回退。
 - **仪表盘应用（`luci-app-maofan`）**
   - 原生兼容 OpenWrt / ImmortalWrt 21.02 的 LuCI Client-Side JS View（`menu.d`、`acl.d`、`view/maofan/overview.js`），软件管理快捷跳转优先适配 `admin/system/opkg`。
+  - 终端图标选择器提供 16 项（含自动），新增台式机、白电家电、摄像头、打印机与容器/虚拟机，并支持手动选择路由/AP。
+  - 可选使用固件自带的 `/www/luci-static/resources/oui/` 品牌 SVG/PNG，兼容 `/etc/config/oui` 的 UCI 映射与 JSON/文本索引；手动图标优先，未命中或加载失败时自动回退到内置品类图标。资源检测与映射缓存 5 分钟。
 - 登录页和管理界面的外观开关支持浅色、深色和跟随系统。管理界面页脚可查看已安装的主题版本和随安装包提供的更新日志。
 
 ---
@@ -166,12 +168,15 @@ make package/maofan/luci-app-maofan/compile V=s
 ### 本地测试与校验
 
 ```sh
+python3 scripts/check-js.py
 python3 tests/validate_lua.py
+python3 tests/check_source_size.py
+node --test tests/*.test.mjs
 python3 scripts/build-ipk.py
 python3 tests/check_packages.py
-python3 scripts/check-js.py
-node --test tests/core.test.mjs
 ```
+
+后端单元测试会执行真实 Lua 5.1。请将 `lua5.1` / LuaJIT 加入 PATH，或通过 `LUA51` 指定解释器；也可安装包含 `lupa.lua51` 的 Python 包（`python3 -m pip install lupa`）。
 
 ---
 
@@ -191,6 +196,7 @@ config main 'main'
 	option history_minutes '15'                                 # 实时曲线缓存时长（分钟）
 	option wallpaper_mode 'bing'                                # 登录页壁纸：bing / local / gradient / custom
 	option wallpaper_url ''                                     # wallpaper_mode='custom' 时的图片 API 地址
+	option oui_icons '1'                                        # 自动模式优先显示系统 OUI 品牌图标（无资源时自动回退）
 	option update_check '1'                                     # 浏览器端 24h 更新检查（设为 0 关闭）
 	option update_url 'https://mao.fan/openwrt/theme/latest.json'
 ```
