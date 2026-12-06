@@ -1,30 +1,23 @@
 function initThemePageRuntime(observeLuciContainers, version) {
-	var mounts = Object.create(null);
-	var mounted = Object.create(null);
-	var loads = Object.create(null);
-	var runtime = {
-		normalizeText: normalizeText, setAttrIfChanged: setAttrIfChanged,
-		removeAttrIfPresent: removeAttrIfPresent, setTextIfChanged: setTextIfChanged,
-		setStatusCardCollapsed: setStatusCardCollapsed,
-		createSvgEl: createSvgEl, createSvgIcon: createSvgIcon, THEME_ICON_PATHS: THEME_ICON_PATHS,
-		formatFileSize: formatFileSize, normalizePath: normalizePath, createDragDepth: createDragDepth,
-		observeLuciContainers: observeLuciContainers,
-		resolvePage: function() {
-			var page = (document.body && (document.body.getAttribute('data-page') || document.body.dataset.page)) || '';
-			var path = (window.location && window.location.pathname) || '';
-			var match = path.match(/\/admin\/(system|status)\/(crontab|iptables|nftables|routes|processes|opkg|packages|package-manager)\/?$/);
-			return match ? 'admin-' + match[1] + '-' + match[2] : page;
+	const mounts = Object.create(null), mounted = Object.create(null), loads = Object.create(null);
+	const runtime = {
+		normalizeText, setAttrIfChanged, removeAttrIfPresent, setTextIfChanged, setStatusCardCollapsed,
+		createSvgEl, createSvgIcon, THEME_ICON_PATHS, formatFileSize, normalizePath, createDragDepth, observeLuciContainers,
+		resolvePage() {
+			const page = document.body?.getAttribute('data-page') || document.body?.dataset.page || '';
+			const m = (window.location?.pathname || '')
+				.match(/\/admin\/(system|status)\/(crontab|iptables|nftables|routes|processes|opkg|packages|package-manager)\/?$/);
+			return m ? `admin-${m[1]}-${m[2]}` : page;
 		},
-		registerPage: function(key, mount) {
+		registerPage(key, mount) {
 			if (mounted[key] || typeof mount !== 'function') return;
-			mounts[key] = mount;
-			mounted[key] = true;
+			mounts[key] = mount; mounted[key] = true;
 			try { mount(observeLuciContainers, createSvgEl); }
-			catch (error) { delete mounted[key]; delete mounts[key]; throw error; }
+			catch (err) { delete mounted[key]; delete mounts[key]; throw err; }
 		},
-		loadPage: function() {
-			var page = runtime.resolvePage();
-			var key = page === 'admin-system-crontab' ? 'crontab'
+		loadPage() {
+			const page = runtime.resolvePage();
+			const key = page === 'admin-system-crontab' ? 'crontab'
 				: /^admin-status-(iptables|nftables)$/.test(page) ? 'firewall-status'
 				: /^admin-status-(routes|processes)$/.test(page) ? 'routes-processes'
 				: /^admin-system-(opkg|packages|package-manager)$/.test(page) ? 'package-upload' : null;
@@ -33,68 +26,55 @@ function initThemePageRuntime(observeLuciContainers, version) {
 				return Promise.resolve();
 			if (loads[key]) return loads[key];
 			if (mounted[key]) return Promise.resolve();
-			var base = '/luci-static/maofan';
-			var scripts = document.getElementsByTagName('script');
-			for (var i = scripts.length - 1; i >= 0; i--) {
-				var match = (scripts[i].getAttribute('src') || '').match(/^(.*)\/theme\.js(?:[?#].*)?$/);
-				if (match) { base = match[1]; break; }
+			let base = '/luci-static/maofan';
+			const scripts = document.getElementsByTagName('script');
+			for (let i = scripts.length - 1; i >= 0; i--) {
+				const m = (scripts[i].getAttribute('src') || '').match(/^(.*)\/theme\.js(?:[?#].*)?$/);
+				if (m) { base = m[1]; break; }
 			}
-			loads[key] = new Promise(function(resolve, reject) {
-				var script = document.createElement('script');
-				script.src = base + '/pages/' + key + '.js?v=' + version;
-				script.async = true;
-				script.onload = function() {
-					if (mounted[key]) resolve();
-					else { script.remove(); reject(new Error('Page bundle did not register: ' + key)); }
-				};
-				script.onerror = function() { script.remove(); reject(new Error('Unable to load ' + script.src)); };
-				document.head.appendChild(script);
-			}).catch(function(error) { delete loads[key]; throw error; });
+			loads[key] = new Promise((resolve, reject) => {
+				const s = document.createElement('script');
+				s.src = `${base}/pages/${key}.js?v=${version}`;
+				s.async = true;
+				s.onload = () => mounted[key] ? resolve() : (s.remove(), reject(new Error(`Page bundle did not register: ${key}`)));
+				s.onerror = () => { s.remove(); reject(new Error(`Unable to load ${s.src}`)); };
+				document.head.appendChild(s);
+			}).catch(err => { delete loads[key]; throw err; });
 			return loads[key];
 		}
 	};
 	window.__mfThemeRuntime = runtime;
-	function discover() { runtime.loadPage().catch(function() {}); }
+	const discover = () => runtime.loadPage().catch(() => {});
 	document.addEventListener('mf:luci-mutations', discover);
 	discover();
 	return runtime;
 }
 
 function mountTheme() {
-	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.4.1-r3';
+	const THEME_VER = '1.4.1-r3';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
 			localStorage.setItem('maofan-menu-ver', THEME_VER);
 		}
-	} catch (e) {}
+	} catch {}
 
-	var root = document.documentElement;
-	var collapseBtn = document.getElementById('mf-sidebar-toggle');
-	var settingsTrigger = document.getElementById('mf-settings-trigger');
-	var nav = document.getElementById('topmenu');
-	var mobile = document.getElementById('mf-menu-toggle');
+	const root = document.documentElement;
+	const collapseBtn = document.getElementById('mf-sidebar-toggle');
+	const settingsTrigger = document.getElementById('mf-settings-trigger');
+	const nav = document.getElementById('topmenu');
+	const mobile = document.getElementById('mf-menu-toggle');
 	mountThemeChangelog();
 	mountThemeGuide();
 
-	function isTopNav() {
-		return root.getAttribute('data-nav') === 'top' && window.innerWidth > 800;
-	}
-
-	function isCollapsed() {
-		return !isTopNav() && root.getAttribute('data-sidebar') === 'collapsed';
-	}
+	const isTopNav = () => root.getAttribute('data-nav') === 'top' && window.innerWidth > 800;
+	const isCollapsed = () => !isTopNav() && root.getAttribute('data-sidebar') === 'collapsed';
+	const setSidebarPref = collapsed => { try { localStorage.setItem('maofan-sidebar', collapsed ? 'collapsed' : 'expanded'); } catch {} };
 
 	function applySidebar(collapsed) {
 		if (collapsed) {
 			root.setAttribute('data-sidebar', 'collapsed');
-			if (nav) {
-				Array.from(nav.querySelectorAll('.dropdown-menu')).forEach(function(ul) {
-					ul.style.height = '';
-					ul.style.transition = '';
-				});
-			}
+			nav?.querySelectorAll('.dropdown-menu').forEach(ul => { ul.style.height = ul.style.transition = ''; });
 		} else {
 			root.removeAttribute('data-sidebar');
 		}
@@ -105,164 +85,101 @@ function mountTheme() {
 		}
 	}
 
-	var initCollapsed = false;
-	try {
-		initCollapsed = localStorage.getItem('maofan-sidebar') === 'collapsed';
-	} catch (e) {}
+	let initCollapsed = false;
+	try { initCollapsed = localStorage.getItem('maofan-sidebar') === 'collapsed'; } catch {}
 	applySidebar(initCollapsed);
+	collapseBtn?.addEventListener('click', () => { const next = !isCollapsed(); applySidebar(next); setSidebarPref(next); });
 
-	if (collapseBtn) {
-		collapseBtn.addEventListener('click', function() {
-			var next = !isCollapsed();
-			applySidebar(next);
-			try {
-				localStorage.setItem('maofan-sidebar', next ? 'collapsed' : 'expanded');
-			} catch (e) {}
-		});
-	}
+	settingsTrigger?.addEventListener('click', () => {
+		let ev;
+		try { ev = new CustomEvent('maofan-open-settings', { cancelable: true }); }
+		catch { ev = document.createEvent('Event'); ev.initEvent('maofan-open-settings', true, true); }
+		if (window.dispatchEvent(ev))
+			window.location.href = (settingsTrigger.getAttribute('data-home-url') || '/cgi-bin/luci/admin/dashboard') + '#settings';
+	});
 
-	if (settingsTrigger) {
-		settingsTrigger.addEventListener('click', function() {
-			var ev;
-			try {
-				ev = new CustomEvent('maofan-open-settings', { cancelable: true });
-			} catch (e) {
-				ev = document.createEvent('Event');
-				ev.initEvent('maofan-open-settings', true, true);
-			}
-			var handled = !window.dispatchEvent(ev);
-			if (!handled) {
-				var homeUrl = settingsTrigger.getAttribute('data-home-url') || '/cgi-bin/luci/admin/dashboard';
-				window.location.href = homeUrl + '#settings';
-			}
-		});
-	}
-
-	var scrollLockCount = 0;
-
-	function applyScrollLock(locked) {
-		if (locked) {
-			var sbw = Math.max(0, window.innerWidth - root.clientWidth);
-			root.style.setProperty('--mf-scrollbar-comp', sbw + 'px');
+	let scrollLockCount = 0;
+	function syncScrollLock() {
+		const shouldLock = scrollLockCount > 0 || !!document.body?.classList.contains('modal-overlay-active');
+		if (shouldLock === root.classList.contains('mf-scroll-lock')) return;
+		if (shouldLock) {
+			root.style.setProperty('--mf-scrollbar-comp', `${Math.max(0, window.innerWidth - root.clientWidth)}px`);
 			root.classList.add('mf-scroll-lock');
 		} else {
 			root.classList.remove('mf-scroll-lock');
 			root.style.removeProperty('--mf-scrollbar-comp');
 		}
 	}
-
-	function syncScrollLock() {
-		var luciModal = document.body && document.body.classList.contains('modal-overlay-active');
-		var shouldLock = scrollLockCount > 0 || !!luciModal;
-		var isLocked = root.classList.contains('mf-scroll-lock');
-		if (shouldLock !== isLocked)
-			applyScrollLock(shouldLock);
-	}
-
 	window.mfScrollLock = {
-		lock: function() {
-			scrollLockCount++;
-			syncScrollLock();
-		},
-		unlock: function() {
-			scrollLockCount = Math.max(0, scrollLockCount - 1);
-			syncScrollLock();
-		},
+		lock() { scrollLockCount++; syncScrollLock(); },
+		unlock() { scrollLockCount = Math.max(0, scrollLockCount - 1); syncScrollLock(); },
 		sync: syncScrollLock
 	};
-
 	if (document.body && typeof MutationObserver === 'function') {
-		new MutationObserver(syncScrollLock).observe(document.body, {
-			attributes: true,
-			attributeFilter: ['class']
-		});
+		new MutationObserver(syncScrollLock).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 		syncScrollLock();
 	}
 
-	/* ============================================================================
-	 * Shared LuCI Container Observer (#maincontent + dynamically created #modal_overlay)
-	 * ============================================================================ */
+	/* Shared LuCI Container Observer (#maincontent + dynamically created #modal_overlay) */
 	var luciContainerListeners = [];
-	var luciContainers = new Map();
-	var pendingLuciRoots = new Set();
-	var pendingLuciMutations = [];
-	var luciFrame = null;
+	const luciContainers = new Map();
+	const pendingLuciRoots = new Set();
+	let pendingLuciMutations = [];
+	let luciFrame = null;
 
 	function flushLuciMutations() {
 		luciFrame = null;
-		var roots = Array.from(pendingLuciRoots).filter(function(root, i, all) {
-			return root.isConnected !== false && !all.some(function(other) {
-				return other !== root && other.contains(root);
-			});
-		});
-		var records = pendingLuciMutations;
+		const roots = [...pendingLuciRoots].filter((r, i, all) => r.isConnected !== false && !all.some(o => o !== r && o.contains(r)));
+		const records = pendingLuciMutations;
 		pendingLuciRoots.clear();
 		pendingLuciMutations = [];
-		luciContainerListeners.slice().forEach(function(listener) {
-			roots.forEach(listener.scan);
-			if (listener.batch)
-				listener.batch(records, roots);
+		luciContainerListeners.slice().forEach(l => {
+			roots.forEach(l.scan);
+			if (l.batch) l.batch(records, roots);
 		});
-		document.dispatchEvent(new CustomEvent('mf:luci-mutations', { detail: { roots: roots, mutations: records } }));
+		document.dispatchEvent(new CustomEvent('mf:luci-mutations', { detail: { roots, mutations: records } }));
 	}
 
 	function queueLuciMutations(records) {
-		records.forEach(function(record) {
-			var target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
-			if (!target)
-				return;
-			var context = target.closest('.table, table, .cbi-value, .zonebadge, .ifacebox-head, .zone-forwards');
-			if (context)
-				pendingLuciRoots.add(context);
-			else if (record.type !== 'childList' || !record.addedNodes.length)
-				pendingLuciRoots.add(target);
-			Array.from(record.addedNodes || []).forEach(function(node) {
-				if (node.nodeType === 1)
-					pendingLuciRoots.add(node);
-				else
-					pendingLuciRoots.add(target);
-			});
-		});
-		pendingLuciMutations.push.apply(pendingLuciMutations, records);
-		if (luciFrame === null)
-			luciFrame = requestAnimationFrame(flushLuciMutations);
+		for (const rec of records) {
+			const target = rec.target.nodeType === 1 ? rec.target : rec.target.parentElement;
+			if (!target) continue;
+			const ctx = target.closest('.table, table, .cbi-value, .zonebadge, .ifacebox-head, .zone-forwards');
+			if (ctx) pendingLuciRoots.add(ctx);
+			else if (rec.type !== 'childList' || !rec.addedNodes.length) pendingLuciRoots.add(target);
+			for (const n of (rec.addedNodes || [])) pendingLuciRoots.add(n.nodeType === 1 ? n : target);
+		}
+		pendingLuciMutations.push(...records);
+		if (luciFrame === null) luciFrame = requestAnimationFrame(flushLuciMutations);
 	}
 
 	function attachLuciContainer(container) {
-		if (!container || luciContainers.has(container))
-			return;
-		var observer = null;
-		if (typeof MutationObserver === 'function') {
-			observer = new MutationObserver(queueLuciMutations);
-			observer.observe(container, {
-				childList: true, subtree: true, characterData: true,
-				attributes: true, attributeFilter: ['src', 'style', 'title', 'data-tab-active', 'data-hide-empty']
-			});
-		}
-		luciContainers.set(container, observer);
-		luciContainerListeners.slice().forEach(function(listener) { listener.scan(container); });
+		if (!container || luciContainers.has(container)) return;
+		const obs = typeof MutationObserver === 'function' ? new MutationObserver(queueLuciMutations) : null;
+		obs?.observe(container, {
+			childList: true, subtree: true, characterData: true,
+			attributes: true, attributeFilter: ['src', 'style', 'title', 'data-tab-active', 'data-hide-empty']
+		});
+		luciContainers.set(container, obs);
+		luciContainerListeners.slice().forEach(l => l.scan(container));
 	}
 
 	function observeLuciContainers(scan, batch) {
-		var listener = { scan: scan, batch: batch };
+		const listener = { scan, batch };
 		luciContainerListeners.push(listener);
-		luciContainers.forEach(function(observer, container) { scan(container); });
-		return function() {
-			var index = luciContainerListeners.indexOf(listener);
-			if (index !== -1)
-				luciContainerListeners.splice(index, 1);
+		luciContainers.forEach((_, c) => scan(c));
+		return () => {
+			const idx = luciContainerListeners.indexOf(listener);
+			if (idx !== -1) luciContainerListeners.splice(idx, 1);
 		};
 	}
 
 	attachLuciContainer(document.getElementById('maincontent'));
 	attachLuciContainer(document.getElementById('modal_overlay'));
 	if (document.body && typeof MutationObserver === 'function') {
-		new MutationObserver(function(records) {
-			luciContainers.forEach(function(observer, container) {
-				if (!container.isConnected) {
-					if (observer) observer.disconnect();
-					luciContainers.delete(container);
-				}
+		new MutationObserver(() => {
+			luciContainers.forEach((obs, c) => {
+				if (!c.isConnected) { obs?.disconnect(); luciContainers.delete(c); }
 			});
 			attachLuciContainer(document.getElementById('maincontent'));
 			attachLuciContainer(document.getElementById('modal_overlay'));
@@ -272,772 +189,375 @@ function mountTheme() {
 	mountThemeLegacyIcons(observeLuciContainers, createSvgEl);
 	initThemePageRuntime(observeLuciContainers, THEME_VER);
 
-	/* ============================================================================
-	 * Firewall Zone Badges, Forwarding Arrows & Sortable Drag-Handle Modernizer
-	 * Harmonizes inline legacy zone colors (#90f090/#f09090/etc.) in Light & Dark
-	 * ============================================================================ */
+	/* Firewall Zone Badges, Forwarding Arrows & Sortable Drag-Handle Modernizer */
 	function parseZoneRgb(el) {
-		if (!el || !el.style)
-			return null;
-		var varVal = el.style.getPropertyValue('--zone-color-rgb');
-		if (varVal) {
-			var vm = varVal.match(/(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/);
-			if (vm)
-				return [Number(vm[1]), Number(vm[2]), Number(vm[3])];
-		}
-		var bg = el.style.backgroundColor || '';
-		if (!bg) {
-			var rawStyle = el.getAttribute('style') || '';
-			var sm = rawStyle.match(/background(?:-color)?\s*:\s*([^;]+)/i);
-			if (sm)
-				bg = sm[1].trim();
-		}
-		if (!bg)
-			return null;
-		var rgbm = bg.match(/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i);
-		if (rgbm)
-			return [Number(rgbm[1]), Number(rgbm[2]), Number(rgbm[3])];
-		var hexm = bg.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-		if (hexm) {
-			var h = hexm[1];
-			if (h.length === 3)
-				return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
-			return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-		}
-		return null;
+		if (!el?.style) return null;
+		const vm = el.style.getPropertyValue('--zone-color-rgb')?.match(/(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/);
+		if (vm) return [+vm[1], +vm[2], +vm[3]];
+		const bg = el.style.backgroundColor || (el.getAttribute('style') || '').match(/background(?:-color)?\s*:\s*([^;]+)/i)?.[1]?.trim() || '';
+		if (!bg) return null;
+		const rgbm = bg.match(/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i);
+		if (rgbm) return [+rgbm[1], +rgbm[2], +rgbm[3]];
+		const hexm = bg.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+		if (!hexm) return null;
+		const h = hexm[1].length === 3 ? hexm[1].replace(/./g, '$&$&') : hexm[1];
+		return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 	}
 
 	function harmonizeZoneElement(el) {
-		if (!el || el.nodeType !== 1)
-			return;
-		if (el.classList.contains('zonebadge-empty')) {
-			el.setAttribute('data-mf-zone', 'muted');
-			return;
-		}
-		var rgb = parseZoneRgb(el);
-		if (!rgb)
-			return;
-		var r = rgb[0];
-		var g = rgb[1];
-		var b = rgb[2];
-		var spread = Math.max(r, g, b) - Math.min(r, g, b);
-		var tone = 'custom';
-		if (spread <= 18) {
-			tone = 'muted';
-		} else if (g >= r + 35 && g >= b + 35) {
-			tone = 'ok';
-		} else if (r >= g + 35 && r >= b + 35) {
-			tone = 'danger';
-		}
+		if (!el || el.nodeType !== 1) return;
+		if (el.classList.contains('zonebadge-empty')) { el.setAttribute('data-mf-zone', 'muted'); return; }
+		const rgb = parseZoneRgb(el);
+		if (!rgb) return;
+		const [r, g, b] = rgb;
+		const tone = (Math.max(r, g, b) - Math.min(r, g, b)) <= 18 ? 'muted'
+			: (g >= r + 35 && g >= b + 35) ? 'ok'
+			: (r >= g + 35 && r >= b + 35) ? 'danger' : 'custom';
 		setAttrIfChanged(el, 'data-mf-zone', tone);
 		if (tone === 'custom') {
-			var rgbValue = r + ', ' + g + ', ' + b;
-			if (el.style.getPropertyValue('--mf-zone-rgb') !== rgbValue)
-				el.style.setProperty('--mf-zone-rgb', rgbValue);
-			// Deepen pastel custom RGB slightly for crisp readable foreground text in light mode
-			var fgR = Math.max(20, Math.round(r * 0.56));
-			var fgG = Math.max(20, Math.round(g * 0.56));
-			var fgB = Math.max(20, Math.round(b * 0.56));
-			var fgValue = fgR + ', ' + fgG + ', ' + fgB;
-			if (el.style.getPropertyValue('--mf-zone-fg-rgb') !== fgValue)
-				el.style.setProperty('--mf-zone-fg-rgb', fgValue);
+			const rgbVal = `${r}, ${g}, ${b}`;
+			const fgVal = rgb.map(c => Math.max(20, Math.round(c * 0.56))).join(', ');
+			if (el.style.getPropertyValue('--mf-zone-rgb') !== rgbVal) el.style.setProperty('--mf-zone-rgb', rgbVal);
+			if (el.style.getPropertyValue('--mf-zone-fg-rgb') !== fgVal) el.style.setProperty('--mf-zone-fg-rgb', fgVal);
 		}
 	}
 
 	function upgradeZoneArrow(span) {
-		if (!span || span.nodeType !== 1 || span.dataset.mfArrow)
-			return;
-		var txt = (span.textContent || '').trim();
-		if (txt !== '⇒' && txt !== '=>' && txt !== '→' && txt !== '->')
-			return;
+		if (!span || span.nodeType !== 1 || span.dataset.mfArrow) return;
+		if (!/^(?:⇒|=>|→|->)$/.test((span.textContent || '').trim())) return;
 		span.dataset.mfArrow = '1';
 		span.classList.add('mf-zone-arrow');
 		span.setAttribute('aria-label', '转发至');
-		var svg = createSvgEl('svg', {
-			viewBox: '0 0 24 24',
-			'aria-hidden': 'true',
-			'class': 'mf-zone-arrow-svg'
-		});
-		svg.appendChild(createSvgEl('path', { d: 'M5 12h14' }));
-		svg.appendChild(createSvgEl('path', { d: 'M13 6l6 6-6 6' }));
 		span.textContent = '';
-		span.appendChild(svg);
+		span.appendChild(createSvgIcon(['M5 12h14', 'M13 6l6 6-6 6'], {
+			viewBox: '0 0 24 24', 'aria-hidden': 'true', 'class': 'mf-zone-arrow-svg'
+		}));
 	}
 
 	function upgradeDragHandle(handle) {
-		if (!handle || handle.nodeType !== 1 || handle.dataset.mfGrip)
-			return;
+		if (!handle || handle.nodeType !== 1 || handle.dataset.mfGrip) return;
 		handle.dataset.mfGrip = '1';
 		handle.classList.add('mf-drag-handle');
-		if (!handle.getAttribute('title'))
-			handle.setAttribute('title', '拖拽排序');
-		var svg = createSvgEl('svg', {
-			viewBox: '0 0 24 24',
-			'aria-hidden': 'true',
-			'class': 'mf-grip-svg'
-		});
-		[
-			{ cx: 9, cy: 6, r: 1.45 },
-			{ cx: 15, cy: 6, r: 1.45 },
-			{ cx: 9, cy: 12, r: 1.45 },
-			{ cx: 15, cy: 12, r: 1.45 },
-			{ cx: 9, cy: 18, r: 1.45 },
-			{ cx: 15, cy: 18, r: 1.45 }
-		].forEach(function(c) {
-			svg.appendChild(createSvgEl('circle', {
-				cx: c.cx,
-				cy: c.cy,
-				r: c.r,
-				fill: 'currentColor',
-				stroke: 'none'
-			}));
-		});
+		if (!handle.getAttribute('title')) handle.setAttribute('title', '拖拽排序');
+		const svg = createSvgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', 'class': 'mf-grip-svg' });
+		for (const cy of [6, 12, 18])
+			for (const cx of [9, 15])
+				svg.appendChild(createSvgEl('circle', { cx, cy, r: 1.45, fill: 'currentColor', stroke: 'none' }));
 		handle.textContent = '';
 		handle.appendChild(svg);
 	}
 
-	function enhanceFirewallUiIn(container) {
-		if (!container || container.nodeType !== 1)
-			return;
-		if (container.classList && (container.classList.contains('zonebadge') || container.classList.contains('ifacebox-head')))
-			harmonizeZoneElement(container);
-		if (container.classList && container.classList.contains('drag-handle'))
-			upgradeDragHandle(container);
+	observeLuciContainers(c => {
+		if (!c || c.nodeType !== 1) return;
+		if (c.classList?.contains('zonebadge') || c.classList?.contains('ifacebox-head')) harmonizeZoneElement(c);
+		if (c.classList?.contains('drag-handle')) upgradeDragHandle(c);
+		c.querySelectorAll('.zonebadge, .ifacebox-head[style]').forEach(harmonizeZoneElement);
+		c.querySelectorAll('.zone-forwards > span').forEach(upgradeZoneArrow);
+		c.querySelectorAll('.drag-handle').forEach(upgradeDragHandle);
+	});
 
-		var zones = container.querySelectorAll('.zonebadge, .ifacebox-head[style]');
-		for (var i = 0; i < zones.length; i++)
-			harmonizeZoneElement(zones[i]);
+	const themeSelects = mountThemeSelects(observeLuciContainers, createSvgEl);
 
-		var arrows = container.querySelectorAll('.zone-forwards > span');
-		for (var j = 0; j < arrows.length; j++)
-			upgradeZoneArrow(arrows[j]);
+	/* Smooth Page Navigation Transitions (View Transitions + Fallback + Progress Bar) */
+	(() => {
+		const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+		const supportsVT = ('onpageswap' in window) && !!window.CSS?.supports?.('view-transition-name: mf-header');
+		let progressWrap = null, progressGuard = null, navigating = false;
 
-		var handles = container.querySelectorAll('.drag-handle');
-		for (var k = 0; k < handles.length; k++)
-			upgradeDragHandle(handles[k]);
-	}
-
-	function initFirewallUiEnhancer() {
-		observeLuciContainers(enhanceFirewallUiIn);
-	}
-
-	initFirewallUiEnhancer();
-
-	var themeSelects = mountThemeSelects(observeLuciContainers, createSvgEl);
-
-	/* ============================================================================
-	 * Smooth Page Navigation Transitions (View Transitions + Fallback + Progress Bar)
-	 * ============================================================================ */
-	function initPageTransitions() {
-		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		var supportsVT = ('onpageswap' in window)
-			&& window.CSS && typeof window.CSS.supports === 'function'
-			&& window.CSS.supports('view-transition-name: mf-header');
-
-		var progressWrap = null;
-		var progressBar = null;
-		var progressGuard = null;
-		var navigating = false;
-
-		function ensureProgress() {
-			if (progressWrap)
-				return;
-			progressWrap = document.createElement('div');
-			progressWrap.className = 'mf-page-progress';
-			progressWrap.setAttribute('aria-hidden', 'true');
-			progressBar = document.createElement('div');
-			progressBar.className = 'mf-page-progress-bar';
-			progressWrap.appendChild(progressBar);
-			if (document.body)
-				document.body.appendChild(progressWrap);
+		function onceAnim(target, cls, host) {
+			let done = false;
+			const clear = () => { if (!done) { done = true; (host || target).classList.remove(cls); } };
+			target?.addEventListener('animationend', clear, { once: true });
+			setTimeout(clear, 320);
 		}
-
+		function resetProgress() {
+			navigating = false;
+			clearTimeout(progressGuard); progressGuard = null;
+			root.classList.remove('mf-page-leaving');
+			progressWrap?.classList.remove('is-active', 'is-done');
+		}
 		function startProgress() {
-			ensureProgress();
-			if (!progressWrap)
-				return;
-			if (progressGuard) {
-				clearTimeout(progressGuard);
-				progressGuard = null;
+			if (!progressWrap) {
+				progressWrap = mfEl('div', 'mf-page-progress', null, { 'aria-hidden': 'true' }, [mfEl('div', 'mf-page-progress-bar')]);
+				document.body?.appendChild(progressWrap);
 			}
-			progressWrap.classList.remove('is-done');
-			progressWrap.classList.remove('is-active');
+			clearTimeout(progressGuard);
+			progressWrap.classList.remove('is-done', 'is-active');
 			void progressWrap.offsetWidth;
 			progressWrap.classList.add('is-active');
 			progressGuard = setTimeout(resetProgress, 8000);
 		}
 
-		function resetProgress() {
-			navigating = false;
-			if (progressGuard) {
-				clearTimeout(progressGuard);
-				progressGuard = null;
-			}
-			root.classList.remove('mf-page-leaving');
-			if (progressWrap) {
-				progressWrap.classList.remove('is-active');
-				progressWrap.classList.remove('is-done');
-			}
-		}
-
-		// Clean enter animation on browsers without native Cross-Document View Transitions
 		if (!supportsVT && !reduced) {
 			root.classList.add('mf-page-entering');
-			var mc = document.getElementById('maincontent');
-			var enterDone = false;
-			var clearEnter = function() {
-				if (enterDone)
-					return;
-				enterDone = true;
-				root.classList.remove('mf-page-entering');
-			};
-			if (mc)
-				mc.addEventListener('animationend', clearEnter, { once: true });
-			setTimeout(clearEnter, 320);
+			onceAnim(document.getElementById('maincontent'), 'mf-page-entering', root);
 		}
 
-		// Smooth reveal when LuCI async JS views (#view) replace initial .spinning loader
-		var viewEl = document.getElementById('view');
+		const viewEl = document.getElementById('view');
 		if (viewEl && !reduced && typeof MutationObserver === 'function') {
-			var hasRealContent = function(node) {
-				if (!node)
-					return false;
-				for (var i = 0; i < node.children.length; i++) {
-					if (!node.children[i].classList.contains('spinning'))
-						return true;
-				}
-				return false;
-			};
-			if (!hasRealContent(viewEl)) {
-				var viewObserver = new MutationObserver(function() {
-					if (!hasRealContent(viewEl))
-						return;
-					viewObserver.disconnect();
+			const hasReal = () => [...viewEl.children].some(ch => !ch.classList.contains('spinning'));
+			if (!hasReal()) {
+				const vo = new MutationObserver(() => {
+					if (!hasReal()) return;
+					vo.disconnect();
 					viewEl.classList.add('mf-view-enter');
-					var cleared = false;
-					var clearViewAnim = function() {
-						if (cleared)
-							return;
-						cleared = true;
-						viewEl.classList.remove('mf-view-enter');
-					};
-					viewEl.addEventListener('animationend', clearViewAnim, { once: true });
-					setTimeout(clearViewAnim, 320);
+					onceAnim(viewEl, 'mf-view-enter');
 				});
-				viewObserver.observe(viewEl, { childList: true });
+				vo.observe(viewEl, { childList: true });
 			}
 		}
 
-		// Intercept standard same-origin link clicks for progress feedback & fallback exit animation
-		document.addEventListener('click', function(ev) {
-			if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)
-				return;
-			var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
-			if (!a)
-				return;
-			var rawHref = a.getAttribute('href') || '';
-			if (!rawHref || rawHref.charAt(0) === '#' || /^(?:javascript|mailto|tel):/i.test(rawHref))
-				return;
-			if (a.hasAttribute('download') || (a.target && a.target !== '_self'))
-				return;
-			var url;
+		document.addEventListener('click', ev => {
+			if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+			const a = ev.target?.closest?.('a[href]');
+			if (!a) return;
+			const raw = a.getAttribute('href') || '';
+			if (!raw || raw[0] === '#' || /^(?:javascript|mailto|tel):/i.test(raw)
+				|| a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+			let url;
+			try { url = new URL(a.href, window.location.href); } catch { return; }
+			if (url.origin !== window.location.origin
+				|| (url.pathname === window.location.pathname && url.search === window.location.search)
+				|| /\.(?:bin|img|gz|tar|ipk|zip|tgz|conf|log)$/i.test(url.pathname)) return;
 			try {
-				url = new URL(a.href, window.location.href);
-			} catch (e) {
-				return;
-			}
-			if (url.origin !== window.location.origin)
-				return;
-			if (url.pathname === window.location.pathname && url.search === window.location.search)
-				return;
-			if (/\.(?:bin|img|gz|tar|ipk|zip|tgz|conf|log)$/i.test(url.pathname))
-				return;
-
-			try {
-				var navHdr = document.querySelector('body > header');
-				if (navHdr && window.innerWidth > 800)
-					sessionStorage.setItem('mf-sidebar-scroll', String(Math.round(navHdr.scrollTop)));
-			} catch (e) {}
-
+				const hdr = document.querySelector('body > header');
+				if (hdr && window.innerWidth > 800) sessionStorage.setItem('mf-sidebar-scroll', String(Math.round(hdr.scrollTop)));
+			} catch {}
 			themeSelects.closeAll();
 			startProgress();
-
-			if (supportsVT || reduced || navigating)
-				return;
-
+			if (supportsVT || reduced || navigating) return;
 			navigating = true;
 			ev.preventDefault();
 			root.classList.add('mf-page-leaving');
-			setTimeout(function() {
-				window.location.href = url.href;
-			}, 110);
+			setTimeout(() => { window.location.href = url.href; }, 110);
 		}, false);
-
 		window.addEventListener('pageshow', resetProgress);
-	}
+	})();
 
-	initPageTransitions();
-
-	/* ============================================================================
-	 * Lazy-load Chart.js + Realtime Graph Enhancer on LuCI Realtime Graph Pages
-	 * Zero network overhead on non-chart pages
-	 * ============================================================================ */
+	/* Lazy-load Chart.js + Realtime Graph Enhancer on LuCI Realtime Graph Pages */
 	function initRealtimeChartsLoader() {
-		var loadPromise = null;
-		var pages = ['admin-status-realtime', 'admin-status-realtime-load', 'admin-status-realtime-traffic',
+		let loadPromise = null;
+		const pages = ['admin-status-realtime', 'admin-status-realtime-load', 'admin-status-realtime-traffic',
 			'admin-status-realtime-wireless', 'admin-status-realtime-connections'];
 		function getMediaBase() {
-			var scripts = document.getElementsByTagName('script');
-			for (var i = scripts.length - 1; i >= 0; i--) {
-				var match = (scripts[i].getAttribute('src') || '').match(/^(.*)\/theme\.js(?:[?#].*)?$/);
-				if (match) return match[1];
+			const scripts = document.getElementsByTagName('script');
+			for (let i = scripts.length - 1; i >= 0; i--) {
+				const m = (scripts[i].getAttribute('src') || '').match(/^(.*)\/theme\.js(?:[?#].*)?$/);
+				if (m) return m[1];
 			}
 			return '/luci-static/maofan';
 		}
 		function loadScript(src) {
-			return new Promise(function(resolve, reject) {
-				var script = document.createElement('script');
-				script.src = src;
-				script.async = false;
-				script.onload = resolve;
-				script.onerror = function() {
-					script.remove();
-					reject(new Error('Unable to load ' + src));
-				};
-				document.head.appendChild(script);
+			return new Promise((resolve, reject) => {
+				const s = document.createElement('script');
+				s.src = src; s.async = false; s.onload = resolve;
+				s.onerror = () => { s.remove(); reject(new Error(`Unable to load ${src}`)); };
+				document.head.appendChild(s);
 			});
 		}
 		function triggerLoad() {
 			if (loadPromise) return loadPromise;
-			var base = getMediaBase();
-			loadPromise = (window.Chart ? Promise.resolve() : loadScript(base + '/vendor/chart.umd.min.js?v=4.4.7'))
-				.then(function() { return loadScript(base + '/realtime-charts.js?v=' + THEME_VER); })
-				.then(function() { document.removeEventListener('mf:luci-mutations', discover); })
-				.catch(function() { loadPromise = null; });
+			const base = getMediaBase();
+			loadPromise = (window.Chart ? Promise.resolve() : loadScript(`${base}/vendor/chart.umd.min.js?v=4.4.7`))
+				.then(() => loadScript(`${base}/realtime-charts.js?v=${THEME_VER}`))
+				.then(() => document.removeEventListener('mf:luci-mutations', discover))
+				.catch(() => { loadPromise = null; });
 			return loadPromise;
 		}
-		function discover(event) {
+		function discover(ev) {
 			if (loadPromise) return;
-			var records = event.detail.mutations || [];
-			var found = records.some(function(record) {
-				return Array.from(record.addedNodes || []).some(function(node) {
-					return node.nodeType === 1 && ((node.matches && node.matches('svg polyline[id]'))
-						|| !!node.querySelector('svg polyline[id]'));
-				});
-			});
+			const found = (ev.detail.mutations || []).some(rec =>
+				Array.from(rec.addedNodes || []).some(n =>
+					n.nodeType === 1 && ((n.matches && n.matches('svg polyline[id]')) || !!n.querySelector('svg polyline[id]'))));
 			if (found) triggerLoad();
 		}
 		document.addEventListener('mf:luci-mutations', discover);
-		var page = (document.body && document.body.getAttribute('data-page')) || '';
-		var main = document.getElementById('maincontent');
-		if (pages.indexOf(page) !== -1 || (main && main.querySelector('svg polyline[id]')))
-			triggerLoad();
+		const page = document.body?.getAttribute('data-page') || '';
+		if (pages.includes(page) || document.getElementById('maincontent')?.querySelector('svg polyline[id]')) triggerLoad();
 	}
 
 	initRealtimeChartsLoader();
-
 	mountThemeMobileTables(observeLuciContainers);
-
 	mountThemeFileUploads(observeLuciContainers, createSvgEl);
 	mountThemeLuciModalDismiss(observeLuciContainers);
 
-	/* ============================================================================
-	 * Semantic Progress Bar Levels (cbi-progressbar: ok / warn / danger)
-	 * Mirrors the dashboard "router status" accent -> amber -> red hierarchy
-	 * ============================================================================ */
-	function progressInnerDiv(bar) {
-		var kids = bar.children || [];
-		for (var i = 0; i < kids.length; i++) {
-			if (kids[i].tagName === 'DIV')
-				return kids[i];
-		}
-		return null;
-	}
-
-	function parseProgressPercent(bar) {
-		var pct = null;
-		var inner = progressInnerDiv(bar);
-		if (inner && inner.style && inner.style.width) {
-			var m = String(inner.style.width).match(/(\d+(?:\.\d+)?)\s*%/);
-			if (m)
-				pct = parseFloat(m[1]);
-		}
-		if (pct === null) {
-			var tm = String(bar.getAttribute('title') || '').match(/(\d+(?:\.\d+)?)\s*%/);
-			if (tm)
-				pct = parseFloat(tm[1]);
-		}
-		return pct;
-	}
-
+	/* Semantic Progress Bar Levels (cbi-progressbar: ok / warn / danger) */
 	function applyProgressLevel(bar) {
-		if (!bar || !bar.classList || !bar.classList.contains('cbi-progressbar'))
-			return;
-		var pct = parseProgressPercent(bar);
-		var level = 'ok';
-		if (pct !== null && pct >= 90)
-			level = 'danger';
-		else if (pct !== null && pct >= 75)
-			level = 'warn';
-		/* Only write on change to avoid observer feedback loops */
-		if (bar.getAttribute('data-mf-level') !== level)
-			bar.setAttribute('data-mf-level', level);
+		if (!bar?.classList?.contains('cbi-progressbar')) return;
+		const inner = [...(bar.children || [])].find(c => c.tagName === 'DIV');
+		const m = String(inner?.style?.width || '').match(/(\d+(?:\.\d+)?)\s*%/)
+			|| String(bar.getAttribute('title') || '').match(/(\d+(?:\.\d+)?)\s*%/);
+		const pct = m ? parseFloat(m[1]) : null;
+		setAttrIfChanged(bar, 'data-mf-level', pct !== null && pct >= 90 ? 'danger' : (pct !== null && pct >= 75 ? 'warn' : 'ok'));
 	}
-
-	function enhanceProgressBarsIn(container) {
-		if (!container || container.nodeType !== 1)
-			return;
-		applyProgressLevel(container);
-		if (!container.querySelectorAll)
-			return;
-		var list = container.querySelectorAll('.cbi-progressbar');
-		for (var i = 0; i < list.length; i++)
-			applyProgressLevel(list[i]);
+	function enhanceProgressBarsIn(c) {
+		if (!c || c.nodeType !== 1) return;
+		applyProgressLevel(c);
+		c.querySelectorAll?.('.cbi-progressbar').forEach(applyProgressLevel);
 	}
-
-	function initProgressBarLevels() {
-		observeLuciContainers(enhanceProgressBarsIn, function(records, roots) {
-			roots.forEach(function(root) {
-				var bar = root.closest('.cbi-progressbar');
-				if (bar) applyProgressLevel(bar);
-				enhanceProgressBarsIn(root);
-			});
-		});
-	}
-
-	initProgressBarLevels();
+	observeLuciContainers(enhanceProgressBarsIn, (_, roots) => {
+		roots.forEach(r => { applyProgressLevel(r.closest('.cbi-progressbar')); enhanceProgressBarsIn(r); });
+	});
 
 	mountThemeStatusPages(observeLuciContainers);
+	if (!nav) return;
 
-	if (!nav)
-		return;
-
-	var icons = {
-		home: 'M3 10l9-7 9 7M5 9v12h14V9M9 21v-7h6v7',
-		status: 'M3 12h4l3-7 4 14 3-7h4',
-		system: 'M5 4h14v5H5zM5 15h14v5H5zM8 6.5h.1M8 17.5h.1',
-		services: 'M12 3l3 5 6 1-4 5 1 7-6-3-6 3 1-7-4-5 6-1z',
+	const icons = {
+		home: 'M3 10l9-7 9 7M5 9v12h14V9M9 21v-7h6v7', status: 'M3 12h4l3-7 4 14 3-7h4',
+		system: 'M5 4h14v5H5zM5 15h14v5H5zM8 6.5h.1M8 17.5h.1', services: 'M12 3l3 5 6 1-4 5 1 7-6-3-6 3 1-7-4-5 6-1z',
 		network: 'M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3',
 		nas: 'M4 3h16v18H4zM4 9h16M4 15h16M8 6h.1M8 12h.1M8 18h.1',
-		vpn: 'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM9 12l2 2 4-4',
-		store: 'M3 8h18l-2 5H5zM5 13v8h14v-8M7 3h10l4 5',
-		logout: 'M9 4H4v16h5M10 12h11M17 8l4 4-4 4',
-		generic: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'
+		vpn: 'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM9 12l2 2 4-4', store: 'M3 8h18l-2 5H5zM5 13v8h14v-8M7 3h10l4 5',
+		logout: 'M9 4H4v16h5M10 12h11M17 8l4 4-4 4', generic: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'
 	};
-
-	function direct(li, tag) {
-		return Array.from(li.children).find(function(n) { return n.tagName === tag; });
-	}
-
-	function createIcon(path) {
-		var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-		svg.setAttribute('viewBox', '0 0 24 24');
-		svg.setAttribute('aria-hidden', 'true');
-		svg.setAttribute('class', 'mf-nav-icon');
-		var p = document.createElementNS(svg.namespaceURI, 'path');
-		p.setAttribute('d', path);
-		svg.appendChild(p);
-		return svg;
-	}
-
-	function identify(a) {
-		var href = a.getAttribute('href') || '';
-		var label = a.textContent.trim();
-		if (label === '退出' || /logout/.test(href))
-			return 'logout';
-		if (/maofan|dashboard/.test(href))
-			return 'home';
-		return ['status', 'system', 'services', 'network', 'nas', 'vpn', 'store'].find(function(k) {
-			return href.indexOf('/' + k) !== -1;
-		}) || ({
-			状态: 'status',
-			系统: 'system',
-			服务: 'services',
-			网络: 'network',
-			NAS: 'nas',
-			VPN: 'vpn',
-			iStore: 'store'
-		}[label]) || 'generic';
-	}
+	const labelIcons = { 总览: 'home', 主页: 'home', 状态: 'status', 系统: 'system', 服务: 'services', 网络: 'network', NAS: 'nas', VPN: 'vpn', iStore: 'store', 退出: 'logout' };
+	const direct = (li, tag) => [...li.children].find(n => n.tagName === tag);
 
 	function identifyLabel(a, label) {
-		return ({
-			总览: 'home',
-			主页: 'home',
-			状态: 'status',
-			系统: 'system',
-			服务: 'services',
-			网络: 'network',
-			NAS: 'nas',
-			VPN: 'vpn',
-			iStore: 'store',
-			退出: 'logout'
-		}[label]) || identify(a);
+		if (labelIcons[label]) return labelIcons[label];
+		const href = a.getAttribute('href') || '';
+		if (/logout/.test(href)) return 'logout';
+		if (/maofan|dashboard/.test(href)) return 'home';
+		return ['status', 'system', 'services', 'network', 'nas', 'vpn', 'store'].find(k => href.includes('/' + k)) || 'generic';
 	}
 
 	function dedupeTopMenu() {
-		var topItems = Array.from(nav.children).filter(function(n) { return n.tagName === 'LI'; });
-		if (topItems.length < 2)
-			return;
-
-		// Guard against an older browser-cached menu-maofan.js appending a duplicate
-		// copy of the menu below the SSR items rendered by header.htm.
-		if (nav.getAttribute('data-mf-ssr') === '1' && nav.getAttribute('data-mf-rebuilt') !== '1') {
-			var hasSsrItem = topItems.some(function(li) {
-				return li.getAttribute('data-mf-ssr-item') === '1';
-			});
-			if (hasSsrItem) {
-				topItems.forEach(function(li) {
-					if (li.getAttribute('data-mf-ssr-item') !== '1' && li.parentNode === nav)
-						nav.removeChild(li);
-				});
-				topItems = Array.from(nav.children).filter(function(n) { return n.tagName === 'LI'; });
-			}
+		let topItems = [...nav.children].filter(n => n.tagName === 'LI');
+		if (topItems.length < 2) return;
+		if (nav.getAttribute('data-mf-ssr') === '1' && nav.getAttribute('data-mf-rebuilt') !== '1'
+			&& topItems.some(li => li.getAttribute('data-mf-ssr-item') === '1')) {
+			topItems.forEach(li => { if (li.getAttribute('data-mf-ssr-item') !== '1' && li.parentNode === nav) nav.removeChild(li); });
+			topItems = [...nav.children].filter(n => n.tagName === 'LI');
 		}
-
-		var seen = {};
-		topItems.forEach(function(li) {
-			var a = direct(li, 'A');
-			if (!a)
-				return;
-			var sub = direct(li, 'UL');
-			var lblNode = a.querySelector('.mf-nav-label');
-			var lbl = (lblNode ? lblNode.textContent : a.textContent).replace(/&darr;|↓/g, '').replace(/\s+/g, ' ').trim();
-			var href = sub ? '#' : normalizePath(a.getAttribute('href'));
-			var key = (sub ? 'B:' : 'L:' + href + ':') + lbl;
-			if (!lbl)
-				return;
-			if (seen[key]) {
-				if (li.parentNode === nav)
-					nav.removeChild(li);
-			} else {
-				seen[key] = true;
-			}
-		});
+		const seen = new Set();
+		for (const li of topItems) {
+			const a = direct(li, 'A');
+			if (!a) continue;
+			const lbl = (a.querySelector('.mf-nav-label') || a).textContent.replace(/&darr;|↓/g, '').replace(/\s+/g, ' ').trim();
+			if (!lbl) continue;
+			const key = (direct(li, 'UL') ? 'B:' : `L:${normalizePath(a.getAttribute('href'))}:`) + lbl;
+			if (seen.has(key)) { if (li.parentNode === nav) nav.removeChild(li); }
+			else seen.add(key);
+		}
 	}
 
 	function decorate() {
 		dedupeTopMenu();
-		Array.from(nav.querySelectorAll('li')).forEach(function(li, index) {
-			var a = direct(li, 'A');
-			var list = direct(li, 'UL');
-			if (!a || a.dataset.mfNav)
-				return;
+		const curPath = normalizePath(location.pathname);
+		nav.querySelectorAll('li').forEach((li, idx) => {
+			const a = direct(li, 'A'), list = direct(li, 'UL');
+			if (!a || a.dataset.mfNav) return;
 			a.dataset.mfNav = '1';
-			var label = a.textContent.replace(/&darr;|↓/g, '').trim();
+			const label = a.textContent.replace(/&darr;|↓/g, '').trim();
 			a.textContent = '';
 			if (li.parentElement === nav) {
-				a.appendChild(createIcon(icons[identifyLabel(a, label)] || icons.generic));
-				if (label)
-					a.setAttribute('title', label);
+				a.appendChild(createSvgIcon(icons[identifyLabel(a, label)] || icons.generic, {
+					viewBox: '0 0 24 24', 'aria-hidden': 'true', 'class': 'mf-nav-icon'
+				}));
+				if (label) a.setAttribute('title', label);
 			}
-			var text = document.createElement('span');
-			text.className = 'mf-nav-label';
-			text.textContent = label;
-			a.appendChild(text);
+			a.appendChild(mfEl('span', 'mf-nav-label', label));
 			if (list) {
 				li.classList.add('mf-branch');
-				list.id = list.id || ('mf-submenu-' + index);
+				list.id = list.id || `mf-submenu-${idx}`;
 				a.setAttribute('role', 'button');
 				a.setAttribute('aria-controls', list.id);
-				var arrow = document.createElement('span');
-				arrow.className = 'mf-nav-chevron';
-				arrow.textContent = '›';
-				arrow.setAttribute('aria-hidden', 'true');
-				a.appendChild(arrow);
-				var current = Array.from(list.querySelectorAll('a[href]')).some(function(child) {
-					try {
-						var childPath = normalizePath(new URL(child.href).pathname);
-						var nowPath = normalizePath(location.pathname);
-						return childPath === nowPath || (childPath && nowPath.indexOf(childPath + '/') === 0);
-					} catch (e) {
-						return false;
-					}
+				a.appendChild(mfEl('span', 'mf-nav-chevron', '›', { 'aria-hidden': 'true' }));
+				const current = [...list.querySelectorAll('a[href]')].some(ch => {
+					try { const p = normalizePath(new URL(ch.href).pathname); return p === curPath || (p && curPath.startsWith(p + '/')); }
+					catch { return false; }
 				});
+				const autoOpen = current && !isTopNav();
 				li.classList.toggle('mf-current-branch', current);
-				var autoOpen = current && !isTopNav();
 				li.classList.toggle('mf-open', autoOpen);
 				a.setAttribute('aria-expanded', String(autoOpen));
 			} else {
 				try {
-					var targetPath = normalizePath(new URL(a.href).pathname);
-					var curPath = normalizePath(location.pathname);
-					var isHomeRoot = /\/dashboard$/.test(targetPath) && (curPath === '' || /\/cgi-bin\/luci(\/admin)?$/.test(curPath));
-					var isSubPath = targetPath && curPath.indexOf(targetPath + '/') === 0;
-					if (targetPath === curPath || isHomeRoot || isSubPath) {
+					const target = normalizePath(new URL(a.href).pathname);
+					const isHomeRoot = /\/dashboard$/.test(target) && (curPath === '' || /\/cgi-bin\/luci(\/admin)?$/.test(curPath));
+					if (target === curPath || isHomeRoot || (target && curPath.startsWith(target + '/'))) {
 						li.classList.add('mf-current');
 						a.setAttribute('aria-current', 'page');
 					}
-				} catch (e) {}
+				} catch {}
 			}
 		});
 	}
 
 	function setBranchOpen(li, open, animate) {
-		var link = direct(li, 'A');
-		var list = direct(li, 'UL');
-		if (link && li.classList.contains('mf-branch'))
-			link.setAttribute('aria-expanded', String(!!open));
-		if (!list) {
+		const link = direct(li, 'A'), list = direct(li, 'UL');
+		if (link && li.classList.contains('mf-branch')) link.setAttribute('aria-expanded', String(!!open));
+		if (!list) { li.classList.toggle('mf-open', !!open); return; }
+		const clearAnim = () => {
+			clearTimeout(list._mfAnimTimer); list._mfAnimTimer = null;
+			if (list._mfAnimEnd) { list.removeEventListener('transitionend', list._mfAnimEnd); list._mfAnimEnd = null; }
+		};
+		clearAnim();
+		if (!animate || isTopNav() || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+			list.style.transition = list.style.height = '';
 			li.classList.toggle('mf-open', !!open);
 			return;
 		}
-		if (list._mfAnimTimer) {
-			clearTimeout(list._mfAnimTimer);
-			list._mfAnimTimer = null;
-		}
-		if (list._mfAnimEnd) {
-			list.removeEventListener('transitionend', list._mfAnimEnd);
-			list._mfAnimEnd = null;
-		}
-
-		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (!animate || isTopNav() || reduced) {
-			list.style.transition = '';
-			list.style.height = '';
-			li.classList.toggle('mf-open', !!open);
+		const isOpen = li.classList.contains('mf-open'), curH = list.getBoundingClientRect().height;
+		if ((open && isOpen && !list.style.height) || (!open && !isOpen && curH === 0)) {
+			if (!open) list.style.transition = list.style.height = '';
 			return;
 		}
+		list.style.transition = 'none';
+		let targetH = 0;
+		if (open) { list.style.height = 'auto'; targetH = list.scrollHeight; }
+		list.style.height = `${curH}px`;
+		void list.offsetHeight;
+		list.style.transition = '';
+		li.classList.toggle('mf-open', !!open);
+		list.style.height = `${targetH}px`;
 
-		var isCurrentlyOpen = li.classList.contains('mf-open');
-		var curH = list.getBoundingClientRect().height;
-
-		if (open) {
-			if (isCurrentlyOpen && !list.style.height)
-				return;
-			list.style.transition = 'none';
-			list.style.height = 'auto';
-			var targetH = list.scrollHeight;
-			list.style.height = curH + 'px';
-			void list.offsetHeight;
-			list.style.transition = '';
-			li.classList.add('mf-open');
-			list.style.height = targetH + 'px';
-
-			var onOpenEnd = function(ev) {
-				if (ev && (ev.target !== list || (ev.propertyName && ev.propertyName !== 'height')))
-					return;
-				if (list._mfAnimTimer) {
-					clearTimeout(list._mfAnimTimer);
-					list._mfAnimTimer = null;
-				}
-				if (list._mfAnimEnd) {
-					list.removeEventListener('transitionend', list._mfAnimEnd);
-					list._mfAnimEnd = null;
-				}
-				if (li.classList.contains('mf-open'))
-					list.style.height = '';
-			};
-			list._mfAnimEnd = onOpenEnd;
-			list.addEventListener('transitionend', onOpenEnd);
-			list._mfAnimTimer = setTimeout(onOpenEnd, 280);
-		} else {
-			if (!isCurrentlyOpen && curH === 0) {
-				list.style.transition = '';
-				list.style.height = '';
-				return;
-			}
-			list.style.transition = 'none';
-			list.style.height = curH + 'px';
-			void list.offsetHeight;
-			list.style.transition = '';
-			li.classList.remove('mf-open');
-			list.style.height = '0px';
-
-			var onCloseEnd = function(ev) {
-				if (ev && (ev.target !== list || (ev.propertyName && ev.propertyName !== 'height')))
-					return;
-				if (list._mfAnimTimer) {
-					clearTimeout(list._mfAnimTimer);
-					list._mfAnimTimer = null;
-				}
-				if (list._mfAnimEnd) {
-					list.removeEventListener('transitionend', list._mfAnimEnd);
-					list._mfAnimEnd = null;
-				}
-				if (!li.classList.contains('mf-open'))
-					list.style.height = '';
-			};
-			list._mfAnimEnd = onCloseEnd;
-			list.addEventListener('transitionend', onCloseEnd);
-			list._mfAnimTimer = setTimeout(onCloseEnd, 280);
-		}
+		const onEnd = ev => {
+			if (ev && (ev.target !== list || (ev.propertyName && ev.propertyName !== 'height'))) return;
+			clearAnim();
+			if (li.classList.contains('mf-open') === !!open) list.style.height = '';
+		};
+		list._mfAnimEnd = onEnd;
+		list.addEventListener('transitionend', onEnd);
+		list._mfAnimTimer = setTimeout(onEnd, 280);
 	}
 
-	nav.addEventListener('click', function(event) {
-		var a = event.target.closest('a');
-		if (!a || !nav.contains(a))
-			return;
-		var li = a.parentElement;
-		if (!li.classList.contains('mf-branch'))
-			return;
-		event.preventDefault();
-		event.stopImmediatePropagation();
-		if (isCollapsed() && window.innerWidth > 800) {
-			applySidebar(false);
-			try { localStorage.setItem('maofan-sidebar', 'expanded'); } catch (e) {}
-			Array.from(li.parentElement.children).forEach(function(sibling) {
-				if (sibling !== li && sibling.classList.contains('mf-branch'))
-					setBranchOpen(sibling, false, false);
-			});
-			setBranchOpen(li, true, true);
-			return;
-		}
-		var open = !li.classList.contains('mf-open');
-		Array.from(li.parentElement.children).forEach(function(sibling) {
-			if (sibling !== li && sibling.classList.contains('mf-branch'))
-				setBranchOpen(sibling, false, true);
-		});
+	nav.addEventListener('click', ev => {
+		const a = ev.target.closest('a');
+		if (!a || !nav.contains(a)) return;
+		const li = a.parentElement;
+		if (!li.classList.contains('mf-branch')) return;
+		ev.preventDefault(); ev.stopImmediatePropagation();
+		const expanding = isCollapsed() && window.innerWidth > 800;
+		if (expanding) { applySidebar(false); setSidebarPref(false); }
+		const open = expanding || !li.classList.contains('mf-open');
+		for (const sib of li.parentElement.children)
+			if (sib !== li && sib.classList.contains('mf-branch')) setBranchOpen(sib, false, !expanding);
 		setBranchOpen(li, open, true);
 	}, true);
 
-	// Close open top-nav dropdown menus when clicking outside the nav bar
-	document.addEventListener('click', function(event) {
-		if (!isTopNav() || nav.contains(event.target))
-			return;
-		Array.from(nav.querySelectorAll('li.mf-branch.mf-open')).forEach(function(branch) {
-			setBranchOpen(branch, false, true);
-		});
+	document.addEventListener('click', ev => {
+		if (isTopNav() && !nav.contains(ev.target))
+			nav.querySelectorAll('li.mf-branch.mf-open').forEach(b => setBranchOpen(b, false, true));
 	});
 
-	mountThemeMenuKeyboard(nav, {
-		isTopNav: isTopNav,
-		isCollapsed: isCollapsed,
-		setBranchOpen: setBranchOpen,
-		expandSidebar: function() {
-			applySidebar(false);
-			try { localStorage.setItem('maofan-sidebar', 'expanded'); } catch (e) {}
-		}
-	});
-
+	mountThemeMenuKeyboard(nav, { isTopNav, isCollapsed, setBranchOpen, expandSidebar: () => { applySidebar(false); setSidebarPref(false); } });
 	mountMobileMenu(nav, mobile);
 
-	var sidebarHeader = document.querySelector('body > header');
+	const sidebarHeader = document.querySelector('body > header');
 	if (sidebarHeader) {
-		var saveSidebarScroll = function() {
-			try {
-				if (window.innerWidth > 800)
-					sessionStorage.setItem('mf-sidebar-scroll', String(Math.round(sidebarHeader.scrollTop)));
-			} catch (e) {}
-		};
-		var scrollTimer = null;
-		sidebarHeader.addEventListener('scroll', function() {
-			if (scrollTimer)
-				return;
-			scrollTimer = setTimeout(function() {
-				scrollTimer = null;
-				saveSidebarScroll();
-			}, 120);
+		const saveScroll = () => { try { if (window.innerWidth > 800) sessionStorage.setItem('mf-sidebar-scroll', String(Math.round(sidebarHeader.scrollTop))); } catch {} };
+		let scrollTimer = null;
+		sidebarHeader.addEventListener('scroll', () => {
+			if (!scrollTimer) scrollTimer = setTimeout(() => { scrollTimer = null; saveScroll(); }, 120);
 		}, { passive: true });
-		window.addEventListener('pagehide', saveSidebarScroll);
+		window.addEventListener('pagehide', saveScroll);
 	}
 
 	decorate();
-	document.addEventListener('mf:menu-rebuilt', function(event) {
-		if (event.detail.menu !== nav)
-			return;
+	document.addEventListener('mf:menu-rebuilt', ev => {
+		if (ev.detail.menu !== nav) return;
 		decorate();
-		if (sidebarHeader && window.innerWidth > 800)
-			sidebarHeader.scrollTop = event.detail.scrollTop;
+		if (sidebarHeader && window.innerWidth > 800) sidebarHeader.scrollTop = ev.detail.scrollTop;
 	});
 }

@@ -1,985 +1,496 @@
 (function() {
 	'use strict';
-
-	if (window.__mfRealtimeChartsInit)
-		return;
+	if (window.__mfRealtimeChartsInit) return;
 	window.__mfRealtimeChartsInit = true;
 
-	var root = document.documentElement;
-	var instances = [];
-
-	function isDark() {
-		return root.getAttribute('data-darkmode') === 'true';
-	}
-
-	function cssVar(name, fallback) {
-		try {
-			var v = getComputedStyle(root).getPropertyValue(name);
-			return (v && v.trim()) || fallback;
-		} catch (e) {
-			return fallback;
-		}
-	}
-
-	function getPalette(dark) {
-		return {
-			red: dark ? '#f87171' : '#ef4444',
-			orange: dark ? '#f39c4b' : '#e67e22',
-			amber: dark ? '#fbbf24' : '#f59e0b',
-			cyan: dark ? '#3ccae0' : '#18a3ba',
-			green: dark ? '#52dc8b' : '#1d8f4c',
-			purple: dark ? '#a78bfa' : '#7c3aed',
-			blue: dark ? '#60a5fa' : '#2563eb'
-		};
-	}
-
-	function hexToRgba(hex, alpha) {
-		var h = String(hex || '#18a3ba').replace('#', '').trim();
-		if (h.length === 3)
-			h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-		var r = parseInt(h.slice(0, 2), 16) || 24;
-		var g = parseInt(h.slice(2, 4), 16) || 163;
-		var b = parseInt(h.slice(4, 6), 16) || 186;
-		return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
-	}
-
-	var SERIES_META = {
-		load01: { colorKey: 'red', fallbackLabel: '1 分钟负载' },
-		load05: { colorKey: 'amber', fallbackLabel: '5 分钟负载' },
-		load15: { colorKey: 'cyan', fallbackLabel: '15 分钟负载' },
-		rx: { colorKey: 'orange', fallbackLabel: '入站' },
-		tx: { colorKey: 'cyan', fallbackLabel: '出站' },
-		rssi: { colorKey: 'cyan', fallbackLabel: '信号' },
-		noise: { colorKey: 'red', fallbackLabel: '噪声' },
-		rate: { colorKey: 'green', fallbackLabel: 'PHY 速率' },
-		tcp: { colorKey: 'cyan', fallbackLabel: 'TCP' },
-		udp: { colorKey: 'green', fallbackLabel: 'UDP' },
-		other: { colorKey: 'amber', fallbackLabel: '其他' }
+	const root = document.documentElement;
+	const instances = [];
+	const PALETTES = {
+		light: { red: '#ef4444', orange: '#e67e22', amber: '#f59e0b', cyan: '#18a3ba', green: '#1d8f4c', purple: '#7c3aed', blue: '#2563eb' },
+		dark:  { red: '#f87171', orange: '#f39c4b', amber: '#fbbf24', cyan: '#3ccae0', green: '#52dc8b', purple: '#a78bfa', blue: '#60a5fa' }
+	};
+	const FALLBACK_KEYS = ['cyan', 'orange', 'green', 'red', 'purple', 'blue'];
+	const SERIES_META = {
+		load01: ['red', '1 分钟负载'], load05: ['amber', '5 分钟负载'], load15: ['cyan', '15 分钟负载'],
+		rx: ['orange', '入站'], tx: ['cyan', '出站'],
+		rssi: ['cyan', '信号'], noise: ['red', '噪声'], rate: ['green', 'PHY 速率'],
+		tcp: ['cyan', 'TCP'], udp: ['green', 'UDP'], other: ['amber', '其他']
+	};
+	const RATE_TIERS = {
+		bitrate:  [[1e9, 2, ' Gbit/s'], [1e6, 2, ' Mbit/s'], [1e3, 1, ' kbit/s'], [1, 0, ' bit/s']],
+		byterate: [[1e9, 2, ' GB/s'],   [1e6, 2, ' MB/s'],   [1e3, 1, ' KB/s'],   [1, 0, ' B/s']]
+	};
+	const TICK_TIERS = {
+		bitrate:  [[1e9, 1, 'G'], [1e6, 1, 'M'], [1e3, 0, 'k'], [1, 0, 'b']],
+		byterate: [[1e6, 1, 'MB'], [1e3, 0, 'KB'], [1, 0, 'B']]
 	};
 
-	function getSeriesColor(id, index, dark) {
-		var pal = getPalette(dark);
-		var meta = SERIES_META[id];
-		if (meta && pal[meta.colorKey])
-			return pal[meta.colorKey];
-		var fallbackOrder = [pal.cyan, pal.orange, pal.green, pal.red, pal.purple, pal.blue];
-		return fallbackOrder[index % fallbackOrder.length];
-	}
+	const isDark = () => root.getAttribute('data-darkmode') === 'true';
+	const cssVar = (name, fb) => { try { return getComputedStyle(root).getPropertyValue(name).trim() || fb; } catch { return fb; } };
+	const mkEl = (tag, cls, text, children) => {
+		const n = document.createElement(tag);
+		if (cls) n.className = cls;
+		if (text != null) n.textContent = text;
+		if (children) children.forEach(c => { if (c) n.appendChild(c); });
+		return n;
+	};
+	const hexToRgba = (hex, a) => {
+		let h = String(hex || '#18a3ba').replace('#', '').trim();
+		if (h.length === 3) h = h.replace(/./g, '$&$&');
+		return `rgba(${parseInt(h.slice(0, 2), 16) || 24}, ${parseInt(h.slice(2, 4), 16) || 163}, ${parseInt(h.slice(4, 6), 16) || 186}, ${a})`;
+	};
+	const getSeriesColor = (id, idx, dark) => {
+		const pal = PALETTES[dark ? 'dark' : 'light'];
+		return pal[SERIES_META[id]?.[0]] || pal[FALLBACK_KEYS[idx % FALLBACK_KEYS.length]];
+	};
+	const makeFill = (color, dark) => ctx => {
+		const area = ctx.chart.chartArea;
+		if (!area) return hexToRgba(color, 0.14);
+		const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+		g.addColorStop(0, hexToRgba(color, dark ? 0.26 : 0.20));
+		g.addColorStop(1, hexToRgba(color, 0.01));
+		return g;
+	};
 
-	// Parse LuCI Y-axis label text into { value, unitKind, baseUnit, raw }
 	function parseLabelValue(text) {
-		var s = String(text || '').trim();
-		if (!s)
-			return null;
-		// Strip secondary unit in parentheses, e.g. "75.00 kbit/s (9.38 kB/s)"
-		s = s.replace(/\s*\([^)]*\)\s*$/, '').trim();
-		var m = s.match(/^([+-]?\d+(?:\.\d+)?)\s*(.*)$/);
-		if (!m)
-			return null;
-		var num = parseFloat(m[1]);
-		if (!Number.isFinite(num))
-			return null;
-		var unit = (m[2] || '').trim();
-
-		// Prefix spelling may vary, but B (bytes) and b (bits) stay distinct.
-		var rate = unit.match(/^([kKmMgGtT]?)(i?)(B|b|bit)(?:\/s|ps)$/);
+		const s = String(text || '').trim().replace(/\s*\([^)]*\)\s*$/, '').trim();
+		const m = s && s.match(/^([+-]?\d+(?:\.\d+)?)\s*(.*)$/);
+		if (!m) return null;
+		const num = parseFloat(m[1]);
+		if (!Number.isFinite(num)) return null;
+		const unit = (m[2] || '').trim();
+		const rate = unit.match(/^([kKmMgGtT]?)(i?)(B|b|bit)(?:\/s|ps)$/);
 		if (rate) {
-			var power = rate[1] ? 'kmgt'.indexOf(rate[1].toLowerCase()) + 1 : 0;
-			return { value: num * Math.pow(rate[2] ? 1024 : 1000, power), kind: rate[3] === 'B' ? 'byterate' : 'bitrate', unit: unit, decimals: 2 };
+			const power = rate[1] ? 'kmgt'.indexOf(rate[1].toLowerCase()) + 1 : 0;
+			return { value: num * Math.pow(rate[2] ? 1024 : 1000, power), kind: rate[3] === 'B' ? 'byterate' : 'bitrate', unit, decimals: 2 };
 		}
-		if (/^dBm$/i.test(unit))
-			return { value: num, kind: 'dbm', unit: 'dBm', decimals: 0 };
-
-		var dec = m[1].indexOf('.') !== -1 ? (m[1].length - m[1].indexOf('.') - 1) : 0;
-		return { value: num, kind: unit ? 'unit' : 'number', unit: unit, decimals: dec };
+		if (/^dBm$/i.test(unit)) return { value: num, kind: 'dbm', unit: 'dBm', decimals: 0 };
+		const dot = m[1].indexOf('.');
+		return { value: num, kind: unit ? 'unit' : 'number', unit, decimals: dot !== -1 ? m[1].length - dot - 1 : 0 };
 	}
 
-	function formatValue(val, scaleInfo) {
-		if (val == null || !Number.isFinite(val))
-			return '—';
-		var kind = scaleInfo ? scaleInfo.kind : 'number';
-		if (kind === 'bitrate') {
-			var a = Math.abs(val);
-			if (a >= 1e9) return (val / 1e9).toFixed(2) + ' Gbit/s';
-			if (a >= 1e6) return (val / 1e6).toFixed(2) + ' Mbit/s';
-			if (a >= 1e3) return (val / 1e3).toFixed(1) + ' kbit/s';
-			return Math.round(val) + ' bit/s';
+	function formatScalar(val, scaleInfo, isTick) {
+		if (val == null || !Number.isFinite(val)) return isTick ? '' : '—';
+		const kind = scaleInfo?.kind || 'number';
+		const tiers = (isTick ? TICK_TIERS : RATE_TIERS)[kind];
+		if (tiers) {
+			const abs = Math.abs(val);
+			if (isTick && abs === 0) return '0';
+			const [div, dec, suf] = tiers.find(([d], i) => abs >= d || i === tiers.length - 1);
+			return (dec ? (val / div).toFixed(dec) : Math.round(val / div)) + suf;
 		}
-		if (kind === 'byterate') {
-			var b = Math.abs(val);
-			if (b >= 1e9) return (val / 1e9).toFixed(2) + ' GB/s';
-			if (b >= 1e6) return (val / 1e6).toFixed(2) + ' MB/s';
-			if (b >= 1e3) return (val / 1e3).toFixed(1) + ' KB/s';
-			return Math.round(val) + ' B/s';
-		}
-		if (kind === 'dbm')
-			return Math.round(val) + ' dBm';
-
-		var dec = (scaleInfo && scaleInfo.decimals > 0) ? Math.min(2, scaleInfo.decimals) : 0;
-		var txt = dec > 0 ? val.toFixed(dec) : String(Math.round(val));
-		return scaleInfo && scaleInfo.unit ? (txt + ' ' + scaleInfo.unit) : txt;
+		if (kind === 'dbm') return `${Math.round(val)} dBm`;
+		const dec = scaleInfo?.decimals > 0 ? Math.min(2, scaleInfo.decimals) : 0;
+		const txt = dec > 0 ? val.toFixed(dec) : String(Math.round(val));
+		return scaleInfo?.unit ? `${txt} ${scaleInfo.unit}` : txt;
 	}
+	const formatValue = (val, scaleInfo) => formatScalar(val, scaleInfo, false);
+	const formatAxisTick = (val, scaleInfo) => formatScalar(val, scaleInfo, true);
 
-	function formatAxisTick(val, scaleInfo) {
-		if (val == null || !Number.isFinite(val))
-			return '';
-		var kind = scaleInfo ? scaleInfo.kind : 'number';
-		if (kind === 'bitrate') {
-			var a = Math.abs(val);
-			if (a === 0) return '0';
-			if (a >= 1e9) return (val / 1e9).toFixed(1) + 'G';
-			if (a >= 1e6) return (val / 1e6).toFixed(1) + 'M';
-			if (a >= 1e3) return Math.round(val / 1e3) + 'k';
-			return Math.round(val) + 'b';
-		}
-		if (kind === 'byterate') {
-			var b = Math.abs(val);
-			if (b === 0) return '0';
-			if (b >= 1e6) return (val / 1e6).toFixed(1) + 'MB';
-			if (b >= 1e3) return Math.round(val / 1e3) + 'KB';
-			return Math.round(val) + 'B';
-		}
-		if (kind === 'dbm')
-			return Math.round(val) + ' dBm';
-		var dec = (scaleInfo && scaleInfo.decimals > 0) ? Math.min(2, scaleInfo.decimals) : 0;
-		var txt = dec > 0 ? val.toFixed(dec) : String(Math.round(val));
-		return scaleInfo && scaleInfo.unit ? (txt + ' ' + scaleInfo.unit) : txt;
-	}
-
-	function formatTimeAgo(sec) {
-		var s = Math.max(0, Math.round(sec));
-		if (s <= 2)
-			return '刚刚';
-		if (s < 60)
-			return s + ' 秒前';
-		var m = Math.floor(s / 60);
-		var rem = s % 60;
-		return rem === 0 ? (m + ' 分钟前') : (m + ' 分 ' + rem + ' 秒前');
-	}
-
-	function formatTimeAxis(sec) {
-		var s = Math.max(0, Math.round(sec));
-		if (s <= 2)
-			return '现在';
-		if (s < 60)
-			return '-' + s + 's';
-		var m = Math.round(s / 60);
-		return '-' + m + 'm';
-	}
+	const formatTimeAgo = sec => {
+		const s = Math.max(0, Math.round(sec));
+		if (s <= 2) return '刚刚';
+		if (s < 60) return `${s} 秒前`;
+		const m = Math.floor(s / 60), rem = s % 60;
+		return rem === 0 ? `${m} 分钟前` : `${m} 分 ${rem} 秒前`;
+	};
+	const formatTimeAxis = sec => {
+		const s = Math.max(0, Math.round(sec));
+		return s <= 2 ? '现在' : (s < 60 ? `-${s}s` : `-${Math.round(s / 60)}m`);
+	};
 
 	function parsePolylinePoints(str, svgHeight) {
-		if (!str)
-			return [];
-		var tokens = String(str).trim().split(/\s+/);
-		var pts = [];
-		var prevX = -Infinity;
-		for (var i = 0; i < tokens.length; i++) {
-			var parts = tokens[i].split(',');
-			if (parts.length < 2)
-				continue;
-			var x = parseFloat(parts[0]);
-			var y = parseFloat(parts[1]);
-			if (!Number.isFinite(x) || !Number.isFinite(y))
-				continue;
-			// Stop when LuCI appends closing polygon corner back to x=0
-			if (x < prevX - 0.5)
-				break;
+		if (!str) return [];
+		const pts = [];
+		let prevX = -Infinity;
+		for (const tok of String(str).trim().split(/\s+/)) {
+			const [sx, sy] = tok.split(',');
+			const x = parseFloat(sx), y = parseFloat(sy);
+			if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+			if (x < prevX - 0.5) break;
 			prevX = x;
-			pts.push({ x: x, y: y });
+			pts.push({ x, y });
 		}
-		// Strip closing vertical drop corner at right edge (width, height)
-		if (pts.length >= 2) {
-			var last = pts[pts.length - 1];
-			var prev = pts[pts.length - 2];
-			if (Math.abs(last.x - prev.x) < 1 && last.y >= svgHeight - 3)
-				pts.pop();
-		}
-		// Strip opening baseline corner at left edge (0, height) if duplicated x
-		if (pts.length >= 2 && Math.abs(pts[0].x - pts[1].x) < 1 && pts[0].y >= svgHeight - 3)
-			pts.shift();
+		if (pts.length >= 2 && Math.abs(pts[pts.length - 1].x - pts[pts.length - 2].x) < 1 && pts[pts.length - 1].y >= svgHeight - 3) pts.pop();
+		if (pts.length >= 2 && Math.abs(pts[0].x - pts[1].x) < 1 && pts[0].y >= svgHeight - 3) pts.shift();
 		return pts;
 	}
 
 	function detectScale(svg, svgHeight) {
-		var t75 = svg.querySelector('#label_75');
-		var t50 = svg.querySelector('#label_50');
-		var t25 = svg.querySelector('#label_25');
-
-		var p75 = parseLabelValue(t75 ? t75.textContent : '');
-		var p50 = parseLabelValue(t50 ? t50.textContent : '');
-		var p25 = parseLabelValue(t25 ? t25.textContent : '');
-
-		var ref = p75 || p50 || p25;
-		if (!ref) {
-			return {
-				kind: 'number',
-				unit: '',
-				decimals: 2,
-				isDbm: false,
-				minVal: 0,
-				maxVal: 1,
-				yToValue: function(y) { return Math.max(0, 1 - y / Math.max(1, svgHeight)); }
-			};
-		}
-
-		// Negative / dBm scale (e.g., wireless RSSI/noise: -40 dBm .. -100 dBm)
-		if (ref.kind === 'dbm' || (p75 && p75.value < 0) || (p25 && p25.value < 0)) {
-			var vTop = -20;
-			var vBot = -100;
+		const [p75, p50, p25] = ['#label_75', '#label_50', '#label_25'].map(id => parseLabelValue(svg.querySelector(id)?.textContent || ''));
+		const ref = p75 || p50 || p25, h = Math.max(1, svgHeight);
+		if (!ref) return { kind: 'number', unit: '', decimals: 2, isDbm: false, minVal: 0, maxVal: 1, yToValue: y => Math.max(0, 1 - y / h) };
+		if (ref.kind === 'dbm' || p75?.value < 0 || p25?.value < 0) {
 			if (p75 && p25 && p75.value !== p25.value) {
-				var slope = (p25.value - p75.value) / (0.5 * svgHeight);
-				vTop = p75.value - slope * (0.25 * svgHeight);
-				vBot = p75.value + slope * (0.75 * svgHeight);
-				return {
-					kind: 'dbm',
-					unit: 'dBm',
-					decimals: 0,
-					isDbm: true,
-					minVal: Math.min(vTop, vBot),
-					maxVal: Math.max(vTop, vBot),
-					yToValue: function(y) {
-						return p75.value + slope * (y - 0.25 * svgHeight);
-					}
-				};
+				const slope = (p25.value - p75.value) / (0.5 * svgHeight);
+				const vTop = p75.value - slope * (0.25 * svgHeight), vBot = p75.value + slope * (0.75 * svgHeight);
+				return { kind: 'dbm', unit: 'dBm', decimals: 0, isDbm: true,
+					minVal: Math.min(vTop, vBot), maxVal: Math.max(vTop, vBot),
+					yToValue: y => p75.value + slope * (y - 0.25 * svgHeight) };
 			}
-			return {
-				kind: 'dbm',
-				unit: 'dBm',
-				decimals: 0,
-				isDbm: true,
-				minVal: vBot,
-				maxVal: vTop,
-				yToValue: function(y) {
-					return vTop + (vBot - vTop) * (y / Math.max(1, svgHeight));
-				}
-			};
+			return { kind: 'dbm', unit: 'dBm', decimals: 0, isDbm: true, minVal: -100, maxVal: -20, yToValue: y => -20 - 80 * (y / h) };
 		}
-
-		// Zero-based positive scale (Load, Bandwidth, Rate, Connections)
-		var yTop = 0;
-		if (p75 && p75.value > 0)
-			yTop = p75.value / 0.75;
-		else if (p50 && p50.value > 0)
-			yTop = p50.value / 0.50;
-		else if (p25 && p25.value > 0)
-			yTop = p25.value / 0.25;
-		else
-			yTop = 1;
-
-		return {
-			kind: ref.kind,
-			unit: ref.unit,
-			decimals: ref.decimals,
-			isDbm: false,
-			minVal: 0,
-			maxVal: yTop,
-			yToValue: function(y) {
-				var v = yTop * (1 - y / Math.max(1, svgHeight));
-				return v < 0 ? 0 : v;
-			}
-		};
+		const yTop = p75?.value > 0 ? p75.value / 0.75 : p50?.value > 0 ? p50.value / 0.50 : p25?.value > 0 ? p25.value / 0.25 : 1;
+		return { kind: ref.kind, unit: ref.unit, decimals: ref.decimals, isDbm: false, minVal: 0, maxVal: yTop,
+			yToValue: y => Math.max(0, yTop * (1 - y / h)) };
 	}
 
 	function detectTimeWindowSec(svg, scaleCaption) {
-		var maxMin = 0;
-		var texts = svg.querySelectorAll('text');
-		for (var i = 0; i < texts.length; i++) {
-			var id = texts[i].id || '';
-			if (id.indexOf('label_') === 0)
-				continue;
-			var m = (texts[i].textContent || '').trim().match(/^(\d+)\s*m$/i);
-			if (m) {
-				var mins = parseInt(m[1], 10);
-				if (mins > maxMin)
-					maxMin = mins;
-			}
-		}
-		if (maxMin > 0)
-			return maxMin * 60;
-		if (scaleCaption) {
-			var cm = scaleCaption.match(/(\d+)\s*(?:分钟|minute)/i);
-			if (cm)
-				return parseInt(cm[1], 10) * 60;
-		}
-		return 180;
+		let maxMin = 0;
+		svg.querySelectorAll('text').forEach(t => {
+			if ((t.id || '').startsWith('label_')) return;
+			const m = (t.textContent || '').trim().match(/^(\d+)\s*m$/i);
+			if (m) maxMin = Math.max(maxMin, parseInt(m[1], 10));
+		});
+		if (maxMin > 0) return maxMin * 60;
+		const cm = scaleCaption?.match(/(\d+)\s*(?:分钟|minute)/i);
+		return cm ? parseInt(cm[1], 10) * 60 : 180;
 	}
 
-	function findSiblingStatsTable(box) {
-		var cur = box.nextElementSibling;
-		var hops = 0;
-		while (cur && hops < 4) {
-			if (cur.classList && cur.classList.contains('table') || cur.tagName === 'TABLE')
-				return cur;
-			cur = cur.nextElementSibling;
-			hops++;
-		}
-		return null;
-	}
-
-	function findScaleNote(box) {
-		var cur = box.nextElementSibling;
-		var hops = 0;
-		while (cur && hops < 3) {
-			var small = cur.querySelector ? cur.querySelector('#scale, small') : null;
-			if (small && small.textContent.trim())
-				return { wrap: cur, el: small };
-			if (cur.tagName === 'SMALL' && cur.textContent.trim())
-				return { wrap: cur, el: cur };
-			cur = cur.nextElementSibling;
-			hops++;
+	function findSibling(box, maxHops, test) {
+		for (let cur = box.nextElementSibling, h = 0; cur && h < maxHops; cur = cur.nextElementSibling, h++) {
+			const hit = test(cur);
+			if (hit) return hit;
 		}
 		return null;
 	}
 
 	function extractLabelsAndStyleTable(table, seriesIds, dark) {
-		var labels = {};
-		if (!table)
-			return labels;
+		const labels = {};
+		if (!table) return labels;
 		table.classList.add('mf-rt-stats');
-
-		var rows = table.querySelectorAll('.tr, tr');
-		var seriesIdx = 0;
-		for (var r = 0; r < rows.length; r++) {
-			var strong = rows[r].querySelector('strong[style*="border"], strong');
-			if (!strong)
-				continue;
-			var rawText = (strong.textContent || '').replace(/[:：]\s*$/, '').trim();
-			var sid = seriesIds[seriesIdx];
-			if (sid && rawText) {
-				labels[sid] = rawText;
-				var color = getSeriesColor(sid, seriesIdx, dark);
+		let idx = 0;
+		table.querySelectorAll('.tr, tr').forEach(row => {
+			const strong = row.querySelector('strong[style*="border"], strong');
+			if (!strong) return;
+			const raw = (strong.textContent || '').replace(/[:：]\s*$/, '').trim(), sid = seriesIds[idx];
+			if (sid && raw) {
+				labels[sid] = raw;
 				strong.classList.add('mf-rt-stat-label');
-				strong.style.setProperty('--mf-rt-dot', color);
+				strong.style.setProperty('--mf-rt-dot', getSeriesColor(sid, idx, dark));
 				strong.dataset.mfSeriesId = sid;
-				strong.dataset.mfSeriesIdx = String(seriesIdx);
+				strong.dataset.mfSeriesIdx = String(idx);
 			}
-			seriesIdx++;
-		}
+			idx++;
+		});
 		return labels;
 	}
 
-	function updateTableDotColors(table, dark) {
-		if (!table)
-			return;
-		var strongs = table.querySelectorAll('.mf-rt-stat-label[data-mf-series-id]');
-		for (var i = 0; i < strongs.length; i++) {
-			var sid = strongs[i].dataset.mfSeriesId;
-			var sidx = parseInt(strongs[i].dataset.mfSeriesIdx || '0', 10);
-			strongs[i].style.setProperty('--mf-rt-dot', getSeriesColor(sid, sidx, dark));
-		}
-	}
-
-	// Custom Chart.js vertical hover crosshair plugin
-	var crosshairPlugin = {
+	const crosshairPlugin = {
 		id: 'mfCrosshair',
-		afterDatasetsDraw: function(chart) {
-			var active = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
-			if (!active || !active.length)
-				return;
-			var x = active[0].element.x;
-			var area = chart.chartArea;
-			if (!area || x < area.left || x > area.right)
-				return;
-			var ctx = chart.ctx;
-			ctx.save();
-			ctx.beginPath();
-			ctx.setLineDash([3, 3]);
-			ctx.lineWidth = 1;
+		afterDatasetsDraw(chart) {
+			const active = chart.tooltip?.getActiveElements?.() || [], area = chart.chartArea;
+			if (!active.length || !area) return;
+			const x = active[0].element.x;
+			if (x < area.left || x > area.right) return;
+			const ctx = chart.ctx;
+			ctx.save(); ctx.beginPath(); ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
 			ctx.strokeStyle = isDark() ? 'rgba(152, 162, 179, 0.42)' : 'rgba(110, 119, 129, 0.36)';
-			ctx.moveTo(x, area.top);
-			ctx.lineTo(x, area.bottom);
-			ctx.stroke();
-			ctx.restore();
+			ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke(); ctx.restore();
 		}
 	};
 
-	function createVerticalGradient(ctx, chartArea, color, topAlpha) {
-		if (!chartArea)
-			return hexToRgba(color, 0.14);
-		var grad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-		grad.addColorStop(0, hexToRgba(color, topAlpha));
-		grad.addColorStop(1, hexToRgba(color, 0.01));
-		return grad;
-	}
-
-	function isRealtimeGraphSvg(svg) {
-		if (!svg || svg.tagName.toLowerCase() !== 'svg')
-			return false;
-		if (svg._mfChartBound || svg.closest('.mf-dashboard') || svg.closest('.mf-luci-ico') || svg.closest('.mf-select'))
-			return false;
-		return !!(svg.querySelector('polyline[id]') && (svg.querySelector('#label_75') || svg.querySelector('#label_50') || svg.querySelector('#label_25')));
-	}
+	const isRealtimeGraphSvg = svg =>
+		svg && svg.tagName.toLowerCase() === 'svg' && !svg._mfChartBound
+		&& !svg.closest('.mf-dashboard') && !svg.closest('.mf-luci-ico') && !svg.closest('.mf-select')
+		&& !!(svg.querySelector('polyline[id]') && (svg.querySelector('#label_75') || svg.querySelector('#label_50') || svg.querySelector('#label_25')));
 
 	function enhanceRealtimeSvg(svg) {
-		if (!window.Chart || !isRealtimeGraphSvg(svg))
-			return;
-		var box = svg.parentElement;
-		if (!box)
-			return;
-
+		if (!window.Chart || !isRealtimeGraphSvg(svg) || !svg.parentElement) return;
+		const box = svg.parentElement;
 		svg._mfChartBound = true;
-		var polylines = Array.from(svg.querySelectorAll('polyline[id]'));
-		if (!polylines.length)
-			return;
+		const polylines = [...svg.querySelectorAll('polyline[id]')];
+		if (!polylines.length) return;
 
-		var seriesIds = polylines.map(function(p) { return p.id; });
-		var statsTable = findSiblingStatsTable(box);
-		var scaleNote = findScaleNote(box);
+		const seriesIds = polylines.map(p => p.id);
+		const statsTable = findSibling(box, 4, n => (n.classList?.contains('table') || n.tagName === 'TABLE') ? n : null);
+		const scaleNote = findSibling(box, 3, n => {
+			const s = n.querySelector?.('#scale, small');
+			if (s?.textContent.trim()) return { wrap: n, el: s };
+			return n.tagName === 'SMALL' && n.textContent.trim() ? { wrap: n, el: n } : null;
+		});
 
-		// Keep ALL LuCI DOM invariants 100% intact:
-		// - box stays unmoved (tab.firstElementChild / nextElementSibling untouched)
-		// - svg stays in-place as box.firstChild & box.firstElementChild (svg.parentNode === box)
-		// - overlay (header + Chart.js canvas) is appended AFTER svg inside box
+		// Preserve LuCI DOM invariants: box stays unmoved, svg stays box.firstChild, overlay appends after svg.
 		box.classList.add('mf-rt-stage-box');
 		svg.classList.add('mf-rt-svg-live');
 
-		var overlay = document.createElement('div');
-		overlay.className = 'mf-rt-overlay';
-
-		var canvasWrap = document.createElement('div');
-		canvasWrap.className = 'mf-rt-canvas-wrap';
-		var canvas = document.createElement('canvas');
-		canvasWrap.appendChild(canvas);
-
-		// Card header with interactive legend chips + live badge
-		var head = document.createElement('div');
-		head.className = 'mf-rt-head';
-		var legendWrap = document.createElement('div');
-		legendWrap.className = 'mf-rt-legend';
-		var metaRight = document.createElement('div');
-		metaRight.className = 'mf-rt-meta';
-		var liveDot = document.createElement('span');
-		liveDot.className = 'mf-rt-live-dot';
-		var liveText = document.createElement('span');
-		liveText.className = 'mf-rt-live-text';
-		liveText.textContent = scaleNote ? scaleNote.el.textContent.replace(/^\(|\)$/g, '').trim() : '实时刷新';
-		metaRight.appendChild(liveDot);
-		metaRight.appendChild(liveText);
-		head.appendChild(legendWrap);
-		head.appendChild(metaRight);
-
-		if (scaleNote && scaleNote.wrap)
-			scaleNote.wrap.classList.add('mf-rt-scale-hidden');
-
-		overlay.appendChild(head);
-		overlay.appendChild(canvasWrap);
+		const canvas = mkEl('canvas');
+		const legendWrap = mkEl('div', 'mf-rt-legend');
+		const liveText = mkEl('span', 'mf-rt-live-text', scaleNote ? scaleNote.el.textContent.replace(/^\(|\)$/g, '').trim() : '实时刷新');
+		const overlay = mkEl('div', 'mf-rt-overlay', null, [
+			mkEl('div', 'mf-rt-head', null, [legendWrap, mkEl('div', 'mf-rt-meta', null, [mkEl('span', 'mf-rt-live-dot'), liveText])]),
+			mkEl('div', 'mf-rt-canvas-wrap', null, [canvas])
+		]);
+		scaleNote?.wrap?.classList.add('mf-rt-scale-hidden');
 		box.appendChild(overlay);
 
-		var dark = isDark();
-		var labelMap = extractLabelsAndStyleTable(statsTable, seriesIds, dark);
-		var currentScale = detectScale(svg, 298);
-		var currentTimeSec = 180;
-		var hiddenState = {};
-		var legendButtons = [];
+		const labelMap = extractLabelsAndStyleTable(statsTable, seriesIds, isDark());
+		let currentScale = detectScale(svg, 298), currentTimeSec = 180;
+		const hiddenState = {};
+		let legendButtons = [];
+		const getSeriesLabel = id => labelMap[id] || SERIES_META[id]?.[1] || id.toUpperCase();
 
-		function getSeriesLabel(id) {
-			return labelMap[id] || (SERIES_META[id] && SERIES_META[id].fallbackLabel) || id.toUpperCase();
-		}
-
-		function buildDatasets() {
-			var curDark = isDark();
-			return seriesIds.map(function(id, idx) {
-				var color = getSeriesColor(id, idx, curDark);
-				return {
-					mfId: id,
-					label: getSeriesLabel(id),
-					data: [],
-					hidden: !!hiddenState[id],
-					borderColor: color,
-					backgroundColor: function(context) {
-						var c = context.chart;
-						return createVerticalGradient(c.ctx, c.chartArea, color, curDark ? 0.26 : 0.20);
-					},
-					borderWidth: 2.1,
-					fill: true,
-					tension: 0.32,
-					cubicInterpolationMode: 'monotone',
-					pointRadius: 0,
-					pointHoverRadius: 4.5,
-					pointHoverBorderWidth: 2,
-					pointHoverBackgroundColor: curDark ? '#1d2025' : '#ffffff',
-					pointHoverBorderColor: color,
-					spanGaps: true
-				};
-			});
-		}
-
-		function getChartThemeOptions() {
-			var curDark = isDark();
+		const getThemeOpts = () => {
+			const d = isDark(), muted = cssVar('--mf-muted', d ? '#98a2b3' : '#6e7781');
 			return {
-				gridColor: curDark ? 'rgba(152, 162, 179, 0.12)' : 'rgba(15, 23, 42, 0.07)',
-				tickColor: cssVar('--mf-muted', curDark ? '#98a2b3' : '#6e7781'),
-				tooltipBg: curDark ? 'rgba(29, 32, 37, 0.96)' : 'rgba(255, 255, 255, 0.97)',
-				tooltipBorder: cssVar('--mf-border', curDark ? '#2c313b' : '#e6eaf0'),
-				tooltipTitle: cssVar('--mf-muted', curDark ? '#98a2b3' : '#6e7781'),
-				tooltipBody: cssVar('--mf-ink', curDark ? '#eef1f5' : '#1f2328')
+				grid: d ? 'rgba(152, 162, 179, 0.12)' : 'rgba(15, 23, 42, 0.07)', tick: muted,
+				tipBg: d ? 'rgba(29, 32, 37, 0.96)' : 'rgba(255, 255, 255, 0.97)',
+				tipBorder: cssVar('--mf-border', d ? '#2c313b' : '#e6eaf0'),
+				tipTitle: muted, tipBody: cssVar('--mf-ink', d ? '#eef1f5' : '#1f2328')
 			};
-		}
+		};
 
-		var themeOpts = getChartThemeOptions();
-		var chart = new window.Chart(canvas.getContext('2d'), {
-			type: 'line',
-			plugins: [crosshairPlugin],
+		const t0 = getThemeOpts(), dark0 = isDark();
+		const chart = new window.Chart(canvas.getContext('2d'), {
+			type: 'line', plugins: [crosshairPlugin],
 			data: {
 				labels: [],
-				datasets: buildDatasets()
+				datasets: seriesIds.map((id, idx) => {
+					const color = getSeriesColor(id, idx, dark0);
+					return {
+						mfId: id, label: getSeriesLabel(id), data: [], hidden: !!hiddenState[id],
+						borderColor: color, backgroundColor: makeFill(color, dark0),
+						borderWidth: 2.1, fill: true, tension: 0.32, cubicInterpolationMode: 'monotone',
+						pointRadius: 0, pointHoverRadius: 4.5, pointHoverBorderWidth: 2,
+						pointHoverBackgroundColor: dark0 ? '#1d2025' : '#ffffff', pointHoverBorderColor: color, spanGaps: true
+					};
+				})
 			},
 			options: {
-				responsive: true,
-				maintainAspectRatio: false,
-				animation: false,
+				responsive: true, maintainAspectRatio: false, animation: false,
 				interaction: { mode: 'index', intersect: false },
 				layout: { padding: { top: 6, right: 6, bottom: 0, left: 0 } },
 				plugins: {
 					legend: { display: false },
 					tooltip: {
-						enabled: true,
-						backgroundColor: themeOpts.tooltipBg,
-						borderColor: themeOpts.tooltipBorder,
-						borderWidth: 1,
-						titleColor: themeOpts.tooltipTitle,
-						bodyColor: themeOpts.tooltipBody,
-						titleFont: { size: 11, weight: '600' },
-						bodyFont: { size: 12, weight: '600' },
-						padding: { top: 8, right: 11, bottom: 8, left: 11 },
-						cornerRadius: 10,
-						boxPadding: 5,
-						usePointStyle: true,
+						enabled: true, backgroundColor: t0.tipBg, borderColor: t0.tipBorder, borderWidth: 1,
+						titleColor: t0.tipTitle, bodyColor: t0.tipBody,
+						titleFont: { size: 11, weight: '600' }, bodyFont: { size: 12, weight: '600' },
+						padding: { top: 8, right: 11, bottom: 8, left: 11 }, cornerRadius: 10, boxPadding: 5, usePointStyle: true,
 						callbacks: {
-							title: function(items) {
-								if (!items || !items.length)
-									return '';
-								var sec = items[0].parsed ? items[0].parsed.x : null;
-								if (sec != null && Number.isFinite(sec))
-									return formatTimeAgo(-sec);
-								return items[0].label || '';
+							title: items => {
+								if (!items?.length) return '';
+								const sec = items[0].parsed?.x;
+								return (sec != null && Number.isFinite(sec)) ? formatTimeAgo(-sec) : (items[0].label || '');
 							},
-							label: function(ctx) {
-								var val = ctx.parsed ? ctx.parsed.y : null;
-								return ' ' + ctx.dataset.label + '：' + formatValue(val, currentScale);
-							}
+							label: ctx => ` ${ctx.dataset.label}：${formatValue(ctx.parsed?.y, currentScale)}`
 						}
 					}
 				},
 				scales: {
 					x: {
-						type: 'linear',
-						min: -180,
-						max: 0,
-						grid: {
-							display: true,
-							color: themeOpts.gridColor,
-							drawTicks: false
-						},
-						border: { display: false },
-						ticks: {
-							color: themeOpts.tickColor,
-							font: { size: 11 },
-							padding: 8,
-							stepSize: 60,
-							callback: function(value) {
-								return formatTimeAxis(-value);
-							}
-						}
+						type: 'linear', min: -180, max: 0,
+						grid: { display: true, color: t0.grid, drawTicks: false }, border: { display: false },
+						ticks: { color: t0.tick, font: { size: 11 }, padding: 8, stepSize: 60, callback: v => formatTimeAxis(-v) }
 					},
 					y: {
-						min: 0,
-						suggestedMax: 1,
-						grid: {
-							color: themeOpts.gridColor,
-							drawTicks: false
-						},
-						border: { display: false },
-						ticks: {
-							color: themeOpts.tickColor,
-							font: { size: 11 },
-							padding: 8,
-							maxTicksLimit: 5,
-							callback: function(value) {
-								return formatAxisTick(value, currentScale);
-							}
-						}
+						min: 0, suggestedMax: 1,
+						grid: { color: t0.grid, drawTicks: false }, border: { display: false },
+						ticks: { color: t0.tick, font: { size: 11 }, padding: 8, maxTicksLimit: 5, callback: v => formatAxisTick(v, currentScale) }
 					}
 				}
 			}
 		});
 
 		function renderLegendButtons() {
-			var curDark = isDark();
+			const d = isDark();
 			legendWrap.textContent = '';
-			legendButtons = [];
-			seriesIds.forEach(function(id, idx) {
-				var color = getSeriesColor(id, idx, curDark);
-				var btn = document.createElement('button');
-				btn.type = 'button';
-				btn.className = 'mf-rt-leg-btn' + (hiddenState[id] ? ' is-off' : '');
-				btn.title = '点击切换显示/隐藏';
-
-				var dot = document.createElement('span');
-				dot.className = 'mf-rt-leg-dot';
-				dot.style.background = color;
-
-				var lbl = document.createElement('span');
-				lbl.textContent = getSeriesLabel(id);
-
-				btn.appendChild(dot);
-				btn.appendChild(lbl);
-				btn.addEventListener('click', function() {
-					if (destroyed)
-						return;
+			legendButtons = seriesIds.map((id, idx) => {
+				const dot = mkEl('span', 'mf-rt-leg-dot');
+				dot.style.background = getSeriesColor(id, idx, d);
+				const btn = mkEl('button', 'mf-rt-leg-btn' + (hiddenState[id] ? ' is-off' : ''), null, [dot, mkEl('span', null, getSeriesLabel(id))]);
+				btn.type = 'button'; btn.title = '点击切换显示/隐藏';
+				btn.addEventListener('click', () => {
+					if (destroyed) return;
 					hiddenState[id] = !hiddenState[id];
 					btn.classList.toggle('is-off', !!hiddenState[id]);
 					chart.setDatasetVisibility(idx, !hiddenState[id]);
-					if (isVisible()) chart.update('none');
-					else dirty = true;
+					if (isVisible()) chart.update('none'); else dirty = true;
 				});
 				legendWrap.appendChild(btn);
-				legendButtons.push({ btn: btn, dot: dot, id: id, idx: idx });
+				return { btn, dot, id, idx };
 			});
 		}
-
 		renderLegendButtons();
 
-		var destroyed = false;
-		var dirty = true;
-		var themeDirty = false;
-		var intersecting = true;
-		var observers = [];
-		var pendingFrame = null;
-		var lastSvgSig = '';
+		let destroyed = false, dirty = true, themeDirty = false, intersecting = true, pendingFrame = null, lastSvgSig = '';
+		const observers = [];
 
-		function getSvgSignature() {
-			var parts = [];
-			for (var i = 0; i < polylines.length; i++)
-				parts.push(polylines[i].getAttribute('points') || '');
-			var l75 = svg.querySelector('#label_75');
-			var l50 = svg.querySelector('#label_50');
-			var l25 = svg.querySelector('#label_25');
-			parts.push(l75 ? l75.textContent : '');
-			parts.push(l50 ? l50.textContent : '');
-			parts.push(l25 ? l25.textContent : '');
-			if (scaleNote && scaleNote.el)
-				parts.push(scaleNote.el.textContent || '');
-			return parts.join('|');
+		const getSvgSignature = () => [
+			...polylines.map(p => p.getAttribute('points') || ''),
+			...['#label_75', '#label_50', '#label_25'].map(id => svg.querySelector(id)?.textContent || ''),
+			...(scaleNote?.el ? [scaleNote.el.textContent || ''] : [])
+		].join('|');
+
+		function detectBaselineHeight(fb) {
+			for (const pl of polylines) {
+				const [sx, sy] = ((pl.getAttribute('points') || '').trim().split(/\s+/, 1)[0] || '').split(',');
+				const y0 = parseFloat(sy);
+				if (parseFloat(sx) === 0 && Number.isFinite(y0) && y0 >= 100 && y0 <= 1000) return y0;
+			}
+			return fb;
 		}
 
-		function detectBaselineHeight(fallbackH) {
-			for (var i = 0; i < polylines.length; i++) {
-				var s = (polylines[i].getAttribute('points') || '').trim();
-				if (!s)
-					continue;
-				var first = s.split(/\s+/, 1)[0];
-				var parts = first ? first.split(',') : [];
-				if (parts.length >= 2) {
-					var x0 = parseFloat(parts[0]);
-					var y0 = parseFloat(parts[1]);
-					if (x0 === 0 && Number.isFinite(y0) && y0 >= 100 && y0 <= 1000)
-						return y0;
-				}
-			}
-			return fallbackH;
+		function isVisible() {
+			if (document.hidden || !intersecting || box.offsetWidth <= 0 || !box.getClientRects().length) return false;
+			const s = getComputedStyle(box);
+			return s.visibility !== 'hidden' && s.visibility !== 'collapse' && s.display !== 'none';
+		}
+
+		function applyTheme() {
+			if (destroyed) return;
+			if (!isVisible()) { themeDirty = dirty = true; return; }
+			const d = isDark(), t = getThemeOpts(), sc = chart.options.scales, tip = chart.options.plugins.tooltip;
+			sc.x.grid.color = sc.y.grid.color = t.grid;
+			sc.x.ticks.color = sc.y.ticks.color = t.tick;
+			Object.assign(tip, { backgroundColor: t.tipBg, borderColor: t.tipBorder, titleColor: t.tipTitle, bodyColor: t.tipBody });
+			chart.data.datasets.forEach((ds, idx) => {
+				const color = getSeriesColor(ds.mfId, idx, d);
+				ds.borderColor = ds.pointHoverBorderColor = color;
+				ds.pointHoverBackgroundColor = d ? '#1d2025' : '#ffffff';
+				ds.backgroundColor = makeFill(color, d);
+			});
+			legendButtons.forEach(it => { it.dot.style.background = getSeriesColor(it.id, it.idx, d); });
+			statsTable?.querySelectorAll('.mf-rt-stat-label[data-mf-series-id]').forEach(el => {
+				el.style.setProperty('--mf-rt-dot', getSeriesColor(el.dataset.mfSeriesId, parseInt(el.dataset.mfSeriesIdx || '0', 10), d));
+			});
+			chart.update('none');
 		}
 
 		function syncFromSvg() {
 			pendingFrame = null;
-			if (destroyed)
-				return;
-			if (!document.body.contains(svg)) {
-				destroy();
-				return;
-			}
-			if (!isVisible())
-				return;
+			if (destroyed) return;
+			if (!document.body.contains(svg)) { destroy(); return; }
+			if (!isVisible()) return;
 			dirty = false;
-			if (themeDirty) {
-				themeDirty = false;
-				applyTheme();
-			}
+			if (themeDirty) { themeDirty = false; applyTheme(); }
 			chart.resize();
-			var rect = svg.getBoundingClientRect();
-			var svgW = Math.max(100, (box.offsetWidth || rect.width || svg.clientWidth || 600) - 2);
-			var svgH = detectBaselineHeight(298);
+
+			const svgW = Math.max(100, (box.offsetWidth || svg.getBoundingClientRect().width || svg.clientWidth || 600) - 2);
+			const svgH = detectBaselineHeight(298);
 			lastSvgSig = getSvgSignature();
-
-			var captionTxt = scaleNote ? scaleNote.el.textContent.trim() : '';
-			if (captionTxt)
-				liveText.textContent = captionTxt.replace(/^\(|\)$/g, '').trim();
-
+			const captionTxt = scaleNote ? scaleNote.el.textContent.trim() : '';
+			if (captionTxt) liveText.textContent = captionTxt.replace(/^\(|\)$/g, '').trim();
 			currentScale = detectScale(svg, svgH);
 			currentTimeSec = detectTimeWindowSec(svg, captionTxt);
 
-			// Refresh labels once LuCI populates stats table
-			var freshLabels = extractLabelsAndStyleTable(statsTable, seriesIds, isDark());
-			var labelsChanged = false;
-			seriesIds.forEach(function(id, idx) {
+			const freshLabels = extractLabelsAndStyleTable(statsTable, seriesIds, isDark());
+			let labelsChanged = false;
+			seriesIds.forEach((id, idx) => {
 				if (freshLabels[id] && freshLabels[id] !== labelMap[id]) {
-					labelMap[id] = freshLabels[id];
-					chart.data.datasets[idx].label = freshLabels[id];
+					labelMap[id] = chart.data.datasets[idx].label = freshLabels[id];
 					labelsChanged = true;
 				}
 			});
-			if (labelsChanged)
-				renderLegendButtons();
+			if (labelsChanged) renderLegendButtons();
 
-			// Update X-axis bounds & step size
-			var step = currentTimeSec >= 300 ? 60 : (currentTimeSec >= 120 ? 60 : 30);
 			chart.options.scales.x.min = -currentTimeSec;
 			chart.options.scales.x.max = 0;
-			chart.options.scales.x.ticks.stepSize = step;
+			chart.options.scales.x.ticks.stepSize = currentTimeSec >= 120 ? 60 : 30;
+			chart.options.scales.y.min = currentScale.isDbm ? Math.floor(currentScale.minVal / 10) * 10 : 0;
+			chart.options.scales.y.max = currentScale.isDbm ? Math.ceil(currentScale.maxVal / 10) * 10 : (currentScale.maxVal > 0 ? currentScale.maxVal : 1);
 
-			// Update Y-axis bounds
-			if (currentScale.isDbm) {
-				chart.options.scales.y.min = Math.floor(currentScale.minVal / 10) * 10;
-				chart.options.scales.y.max = Math.ceil(currentScale.maxVal / 10) * 10;
-			} else {
-				chart.options.scales.y.min = 0;
-				chart.options.scales.y.max = currentScale.maxVal > 0 ? currentScale.maxVal : 1;
-			}
-
-			var parsedSeries = polylines.map(function(pl) {
-				return parsePolylinePoints(pl.getAttribute('points'), svgH);
-			});
-			var maxPointX = svgW;
-			parsedSeries.forEach(function(pts) {
-				if (pts.length && pts[pts.length - 1].x > maxPointX)
-					maxPointX = pts[pts.length - 1].x;
-			});
-
-			parsedSeries.forEach(function(rawPts, idx) {
-				var mapped = [];
-				for (var i = 0; i < rawPts.length; i++) {
-					var ratio = Math.min(1, Math.max(0, rawPts[i].x / Math.max(1, maxPointX)));
-					var secAgo = (1 - ratio) * currentTimeSec;
-					var val = currentScale.yToValue(rawPts[i].y);
-					mapped.push({ x: -secAgo, y: val });
-				}
+			const parsed = polylines.map(pl => parsePolylinePoints(pl.getAttribute('points'), svgH));
+			const denom = Math.max(1, parsed.reduce((acc, pts) => (pts.length && pts[pts.length - 1].x > acc ? pts[pts.length - 1].x : acc), svgW));
+			parsed.forEach((pts, idx) => {
+				const mapped = pts.map(p => ({ x: -(1 - Math.min(1, Math.max(0, p.x / denom))) * currentTimeSec, y: currentScale.yToValue(p.y) }));
 				chart.data.datasets[idx].data = mapped;
 				chart.data.datasets[idx].pointRadius = mapped.length <= 2 ? 3 : 0;
 			});
-
 			chart.update('none');
 		}
 
-		function isVisible() {
-			if (document.hidden || !intersecting || box.offsetWidth <= 0 || !box.getClientRects().length)
-				return false;
-			var style = getComputedStyle(box);
-			return style.visibility !== 'hidden' && style.visibility !== 'collapse' && style.display !== 'none';
-		}
-
-		function scheduleSync() {
-			if (destroyed)
-				return;
+		const scheduleSync = () => {
+			if (destroyed) return;
 			dirty = true;
-			if (pendingFrame !== null || !isVisible())
-				return;
-			pendingFrame = requestAnimationFrame(syncFromSvg);
+			if (pendingFrame === null && isVisible()) pendingFrame = requestAnimationFrame(syncFromSvg);
+		};
+		const watch = (obs, target, opts) => { observers.push(obs); obs.observe(target, opts); };
+		watch(new MutationObserver(scheduleSync), svg, { attributes: true, attributeFilter: ['points', 'd'], childList: true, characterData: true, subtree: true });
+		if (scaleNote?.el) watch(new MutationObserver(scheduleSync), scaleNote.el, { childList: true, characterData: true, subtree: true });
+		if (typeof ResizeObserver === 'function') watch(new ResizeObserver(scheduleSync), box);
+		if (typeof IntersectionObserver === 'function') {
+			watch(new IntersectionObserver(entries => {
+				if (destroyed) return;
+				intersecting = entries[entries.length - 1].isIntersecting;
+				if (intersecting) scheduleSync();
+			}), box);
 		}
-
-		var svgObserver = new MutationObserver(scheduleSync);
-		observers.push(svgObserver);
-		svgObserver.observe(svg, {
-			attributes: true,
-			attributeFilter: ['points', 'd'],
-			childList: true,
-			characterData: true,
-			subtree: true
-		});
-
-		// Lightweight fallback poll in case any browser/LuCI update bypasses MutationObserver
-		var fallbackTimer = setInterval(function() {
-			if (!document.body.contains(svg)) {
-				destroy();
-				return;
-			}
-			if (!isVisible())
-				return;
-			if (dirty || getSvgSignature() !== lastSvgSig)
-				scheduleSync();
+		const fallbackTimer = setInterval(() => {
+			if (!document.body.contains(svg)) { destroy(); return; }
+			if (isVisible() && (dirty || getSvgSignature() !== lastSvgSig)) scheduleSync();
 		}, 1500);
 
-		if (scaleNote && scaleNote.el) {
-			var noteObserver = new MutationObserver(scheduleSync);
-			observers.push(noteObserver);
-			noteObserver.observe(scaleNote.el, {
-				childList: true,
-				characterData: true,
-				subtree: true
-			});
-		}
-
-		function applyTheme() {
-			if (destroyed)
-				return;
-			if (!isVisible()) {
-				themeDirty = true;
-				dirty = true;
-				return;
-			}
-			var curDark = isDark();
-			var t = getChartThemeOptions();
-			chart.options.scales.x.grid.color = t.gridColor;
-			chart.options.scales.x.ticks.color = t.tickColor;
-			chart.options.scales.y.grid.color = t.gridColor;
-			chart.options.scales.y.ticks.color = t.tickColor;
-			chart.options.plugins.tooltip.backgroundColor = t.tooltipBg;
-			chart.options.plugins.tooltip.borderColor = t.tooltipBorder;
-			chart.options.plugins.tooltip.titleColor = t.tooltipTitle;
-			chart.options.plugins.tooltip.bodyColor = t.tooltipBody;
-
-			chart.data.datasets.forEach(function(ds, idx) {
-				var color = getSeriesColor(ds.mfId, idx, curDark);
-				ds.borderColor = color;
-				ds.pointHoverBorderColor = color;
-				ds.pointHoverBackgroundColor = curDark ? '#1d2025' : '#ffffff';
-				ds.backgroundColor = function(context) {
-					var c = context.chart;
-					return createVerticalGradient(c.ctx, c.chartArea, color, curDark ? 0.26 : 0.20);
-				};
-			});
-
-			legendButtons.forEach(function(item) {
-				item.dot.style.background = getSeriesColor(item.id, item.idx, curDark);
-			});
-			updateTableDotColors(statsTable, curDark);
-			chart.update('none');
-		}
-
-		// Re-resize cleanly when hidden cbi-tabmenu tab becomes visible
-		if (typeof ResizeObserver === 'function') {
-			var resizeObserver = new ResizeObserver(scheduleSync);
-			observers.push(resizeObserver);
-			resizeObserver.observe(box);
-		}
-		if (typeof IntersectionObserver === 'function') {
-			var intersectionObserver = new IntersectionObserver(function(entries) {
-				if (destroyed)
-					return;
-				intersecting = entries[entries.length - 1].isIntersecting;
-				if (intersecting)
-					scheduleSync();
-			});
-			observers.push(intersectionObserver);
-			intersectionObserver.observe(box);
-		}
-
 		function destroy() {
-			if (destroyed)
-				return;
+			if (destroyed) return;
 			destroyed = true;
-			observers.forEach(function(observer) { observer.disconnect(); });
+			observers.forEach(o => o.disconnect());
 			clearInterval(fallbackTimer);
-			if (pendingFrame !== null)
-				cancelAnimationFrame(pendingFrame);
-			pendingFrame = null;
+			if (pendingFrame !== null) { cancelAnimationFrame(pendingFrame); pendingFrame = null; }
 			chart.destroy();
-			if (overlay.parentNode)
-				overlay.parentNode.removeChild(overlay);
+			overlay.parentNode?.removeChild(overlay);
 			svg.classList.remove('mf-rt-svg-live');
 			box.classList.remove('mf-rt-stage-box');
-			if (scaleNote && scaleNote.wrap)
-				scaleNote.wrap.classList.remove('mf-rt-scale-hidden');
+			scaleNote?.wrap?.classList.remove('mf-rt-scale-hidden');
 			delete svg._mfChartBound;
-			var index = instances.indexOf(instance);
-			if (index !== -1)
-				instances.splice(index, 1);
+			const idx = instances.indexOf(instance);
+			if (idx !== -1) instances.splice(idx, 1);
 		}
 
-		var instance = {
-			svg: svg,
-			chart: chart,
-			applyTheme: applyTheme,
-			sync: scheduleSync,
-			affectedBy: function(node) {
-				if (node && node.nodeType !== 1) node = node.parentElement;
-				return node && (node.contains(box) || svg.contains(node) ||
-					(statsTable && statsTable.contains(node)) ||
-					(scaleNote && scaleNote.el.contains(node)));
-			},
-			destroy: destroy
+		const instance = {
+			svg, chart, applyTheme, sync: scheduleSync, destroy,
+			affectedBy: n => {
+				if (n && n.nodeType !== 1) n = n.parentElement;
+				return n && (n.contains(box) || svg.contains(n) || statsTable?.contains(n) || scaleNote?.el.contains(n));
+			}
 		};
 		instances.push(instance);
-
 		scheduleSync();
 	}
 
 	function discover(node) {
-		if (!node || node.nodeType !== 1 || !document.body.contains(node) || node.closest('.mf-rt-overlay'))
-			return;
-		var ownerSvg = node.closest('svg');
-		if (ownerSvg)
-			enhanceRealtimeSvg(ownerSvg);
-		var svgs = node.querySelectorAll('svg');
-		for (var i = 0; i < svgs.length; i++)
-			enhanceRealtimeSvg(svgs[i]);
+		if (!node || node.nodeType !== 1 || !document.body.contains(node) || node.closest('.mf-rt-overlay')) return;
+		const owner = node.closest('svg');
+		if (owner) enhanceRealtimeSvg(owner);
+		node.querySelectorAll('svg').forEach(enhanceRealtimeSvg);
 	}
 
 	function handleMutations(mutations, roots) {
-		instances.slice().forEach(function(inst) {
-			if (!document.body.contains(inst.svg))
-				inst.destroy();
-		});
-		var candidates = [];
-		function add(node) {
-			if (node && node.nodeType === 1 && candidates.indexOf(node) === -1)
-				candidates.push(node);
-		}
-		mutations.forEach(function(mutation) {
-			if (mutation.type === 'childList') {
-				Array.from(mutation.addedNodes || []).forEach(add);
-				// A graph can become eligible when labels/polylines arrive later.
-				var target = mutation.target;
-				if (target && target.nodeType === 1)
-					add(target.closest('svg'));
+		instances.slice().forEach(inst => { if (!document.body.contains(inst.svg)) inst.destroy(); });
+		const candidates = [];
+		const add = n => { if (n && n.nodeType === 1 && !candidates.includes(n)) candidates.push(n); };
+		mutations.forEach(m => {
+			if (m.type === 'childList') {
+				Array.from(m.addedNodes || []).forEach(add);
+				if (m.target?.nodeType === 1) add(m.target.closest('svg'));
 			} else {
-				var element = mutation.target && (mutation.target.nodeType === 1 ? mutation.target : mutation.target.parentElement);
-				if (element)
-					add(element.closest('svg'));
+				const el = m.target && (m.target.nodeType === 1 ? m.target : m.target.parentElement);
+				if (el) add(el.closest('svg'));
 			}
 		});
-		// Records identify narrower subtrees than dispatcher roots (often maincontent).
-		if (!mutations.length)
-			(roots || []).forEach(add);
-		candidates.filter(function(node) {
-			return !candidates.some(function(other) { return other !== node && other.contains(node); });
-		}).forEach(discover);
-		instances.forEach(function(inst) {
-			var affected = mutations.length ? mutations.some(function(mutation) {
-				return inst.affectedBy(mutation.target);
-			}) : (roots || []).some(inst.affectedBy);
-			if (affected) inst.sync();
+		if (!mutations.length) (roots || []).forEach(add);
+		candidates.filter(n => !candidates.some(o => o !== n && o.contains(n))).forEach(discover);
+		instances.forEach(inst => {
+			const hit = mutations.length ? mutations.some(m => inst.affectedBy(m.target)) : (roots || []).some(inst.affectedBy);
+			if (hit) inst.sync();
 		});
 	}
 
-	var discoveryObserver = null;
-	document.addEventListener('mf:luci-mutations', function(event) {
-		if (discoveryObserver) {
-			discoveryObserver.disconnect();
-			discoveryObserver = null;
-		}
-		var detail = event.detail || {};
-		handleMutations(Array.from(detail.mutations || []), detail.roots || []);
+	let discoveryObserver = null;
+	document.addEventListener('mf:luci-mutations', ev => {
+		if (discoveryObserver) { discoveryObserver.disconnect(); discoveryObserver = null; }
+		const d = ev.detail || {};
+		handleMutations(Array.from(d.mutations || []), d.roots || []);
 	});
-	document.addEventListener('visibilitychange', function() {
-		if (!document.hidden)
-			instances.slice().forEach(function(inst) {
-				if (document.body.contains(inst.svg)) inst.sync();
-				else inst.destroy();
-			});
+	document.addEventListener('visibilitychange', () => {
+		if (!document.hidden) instances.slice().forEach(i => document.body.contains(i.svg) ? i.sync() : i.destroy());
 	});
-
-	// Standalone fallback; retire it as soon as the shell dispatcher is seen.
 	if (typeof MutationObserver === 'function') {
-		new MutationObserver(function() {
-			instances.forEach(function(inst) { inst.applyTheme(); });
-		}).observe(root, { attributes: true, attributeFilter: ['data-darkmode'] });
+		new MutationObserver(() => instances.forEach(i => i.applyTheme())).observe(root, { attributes: true, attributeFilter: ['data-darkmode'] });
 		if (document.body) {
-			discoveryObserver = new MutationObserver(function(mutations) {
-				handleMutations(mutations, []);
-			});
+			discoveryObserver = new MutationObserver(m => handleMutations(m, []));
 			discoveryObserver.observe(document.body, { childList: true, subtree: true });
 		}
 	}
-
 	discover(document.getElementById('maincontent') || document.body);
 })();

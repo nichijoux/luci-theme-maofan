@@ -1,579 +1,274 @@
 function mountThemeMobileTables(observeLuciContainers) {
-	/* ============================================================================
-	 * Mobile Card-Table Annotator for Native LuCI Tables (Zero Horizontal Scroll)
-	 * Auto-hydrates data-title, data-mf-table="cards|kv", data-mf-span, and
-	 * action-cell metadata while preventing orphan half-row blanks & overflows.
-	 * Supports div.table, HTML table > tbody > tr, and JS E('table') direct table > tr.
-	 * ============================================================================ */
-	var INTERACTIVE_OR_MEDIA_SELECTOR = 'input, select, textarea, button, .btn, .cbi-button, img, svg, .mf-luci-ico, .ifacebadge, .zonebadge, .cbi-progressbar, .cbi-dropdown, .mf-select, a';
-	var BUTTON_SELECTOR = 'button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]';
-	var COMPLEX_WIDGET_SELECTOR = '.ifacebox, .zone-forwards, .cbi-progressbar, input[type="text"], input[type="password"], input[type="number"], input[type="search"], select, .mf-select, .cbi-dropdown:not(.btn):not(.cbi-button), .cbi-dynlist, textarea';
-	var NON_BUTTON_INPUT_SELECTOR = 'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]), select, textarea, .mf-select, .cbi-dropdown:not(.btn):not(.cbi-button)';
-	var FLOW_SKIP_CONTAINER_SELECTOR = '.ifacebadge, .ifacebox, .zonebadge, .cbi-progressbar, .cbi-dropdown, .mf-select, .cbi-tooltip, pre, textarea, table, ul, ol';
-	var FLOW_BLOCK_DESCENDANT_SELECTOR = 'pre, textarea, table, ul, ol, ' + COMPLEX_WIDGET_SELECTOR + ', ' + BUTTON_SELECTOR;
+	/* Mobile Card-Table Annotator for Native LuCI Tables (div.table, table > tbody > tr, table > tr) */
+	const INTERACTIVE_SEL = 'input, select, textarea, button, .btn, .cbi-button, img, svg, .mf-luci-ico, .ifacebadge, .zonebadge, .cbi-progressbar, .cbi-dropdown, .mf-select, a';
+	const BUTTON_SEL = 'button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]';
+	const COMPLEX_SEL = '.ifacebox, .zone-forwards, .cbi-progressbar, input[type="text"], input[type="password"], input[type="number"], input[type="search"], select, .mf-select, .cbi-dropdown:not(.btn):not(.cbi-button), .cbi-dynlist, textarea';
+	const NON_BTN_INPUT_SEL = 'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]), select, textarea, .mf-select, .cbi-dropdown:not(.btn):not(.cbi-button)';
+	const FLOW_SKIP_SEL = '.ifacebadge, .ifacebox, .zonebadge, .cbi-progressbar, .cbi-dropdown, .mf-select, .cbi-tooltip, pre, textarea, table, ul, ol';
+	const FLOW_BLOCK_SEL = `pre, textarea, table, ul, ol, ${COMPLEX_SEL}, ${BUTTON_SEL}`;
+	const ITEMLIST_SEL = '.network-status-table .ifacebox-body > span, .network-status-table .ifacebadge.large > span, '
+		+ ['#cbi-network-interface .td[data-name="_ifacestat"]', '#cbi-network-interface .td[data-name="_stat"]',
+			'#cbi-wireless-wifi-device .td[data-name="_stat"]'].map(p => `${p}, ${p} > span, ${p} > div`).join(', ');
 
-	function visualLen(str) {
-		var s = normalizeText(str);
-		var len = 0;
-		for (var i = 0; i < s.length; i++)
-			len += s.charCodeAt(i) > 255 ? 2 : 1;
+	const visualLen = str => {
+		const s = normalizeText(str);
+		let len = 0;
+		for (let i = 0; i < s.length; i++) len += s.charCodeAt(i) > 255 ? 2 : 1;
 		return len;
-	}
+	};
+	const meaningfulChildren = el => [...(el.childNodes || [])].filter(n => n.nodeType === 1 || (n.nodeType === 3 && normalizeText(n.textContent).length > 0));
+	const hasVisibleBr = cell => [...cell.querySelectorAll('br')].some(br => !br.closest?.('.ifacebadge'));
 
-	function getMeaningfulChildNodes(el) {
-		var out = [];
-		var nodes = el.childNodes || [];
-		for (var i = 0; i < nodes.length; i++) {
-			var n = nodes[i];
-			if (n.nodeType === 1)
-				out.push(n);
-			else if (n.nodeType === 3 && normalizeText(n.textContent).length > 0)
-				out.push(n);
-		}
-		return out;
-	}
-
-	function hasSingleInlineValue(el, txt) {
-		var meaningful = getMeaningfulChildNodes(el);
-		if (meaningful.length === 1)
-			return true;
-		return meaningful.length === 0 && txt.length > 0;
-	}
-
-	function buttonText(btn) {
-		if (!btn)
-			return '';
-		return normalizeText(btn.textContent || btn.value || btn.getAttribute('title') || '');
-	}
-
-	function hasVisibleLineBreak(cell) {
-		var brs = cell.querySelectorAll('br');
-		for (var i = 0; i < brs.length; i++) {
-			if (!brs[i].closest || !brs[i].closest('.ifacebadge'))
-				return true;
-		}
-		return false;
-	}
-
-	function isVisuallyEmptyCell(cell, txt) {
-		if (txt)
-			return false;
-		return !cell.querySelector(INTERACTIVE_OR_MEDIA_SELECTOR);
-	}
-
-	function isTableHeaderRow(row) {
-		if (!row || !row.children || !row.children.length)
-			return false;
-		if (row.classList.contains('table-titles') || row.classList.contains('cbi-section-table-titles'))
-			return true;
-		var hasTh = false;
-		for (var i = 0; i < row.children.length; i++) {
-			var c = row.children[i];
-			if (c.tagName === 'TH' || (c.classList && c.classList.contains('th'))) {
-				hasTh = true;
-			} else if (c.tagName === 'TD' || (c.classList && c.classList.contains('td'))) {
-				return false;
-			}
+	function isHeaderRow(row) {
+		if (!row?.children?.length) return false;
+		if (row.classList.contains('table-titles') || row.classList.contains('cbi-section-table-titles')) return true;
+		let hasTh = false;
+		for (const c of row.children) {
+			if (c.tagName === 'TH' || c.classList?.contains('th')) hasTh = true;
+			else if (c.tagName === 'TD' || c.classList?.contains('td')) return false;
 		}
 		return hasTh;
 	}
 
 	function promoteOrphanHalfCells(items, isDense) {
 		if (isDense) {
-			var halves = [];
-			for (var i = 0; i < items.length; i++) {
-				if (items[i].span === 'half')
-					halves.push(items[i]);
-			}
-			if (halves.length % 2 === 1)
-				halves[halves.length - 1].span = 'full';
+			const halves = items.filter(it => it.span === 'half');
+			if (halves.length % 2 === 1) halves[halves.length - 1].span = 'full';
 			return;
 		}
-
-		var run = [];
-		function flushRun() {
-			if (run.length % 2 === 1)
-				run[run.length - 1].span = 'full';
-			run = [];
-		}
-
-		for (var j = 0; j < items.length; j++) {
-			if (items[j].span === 'half')
-				run.push(items[j]);
-			else
-				flushRun();
-		}
-		flushRun();
+		let run = [];
+		const flush = () => { if (run.length % 2 === 1) run[run.length - 1].span = 'full'; run = []; };
+		items.forEach(it => it.span === 'half' ? run.push(it) : flush());
+		flush();
 	}
 
-	function assignButtonTileRuns(items, hideButtonTitles) {
-		var run = [];
-		function flushRun() {
-			var len = run.length;
-			if (!len)
-				return;
-			var span = 'full';
-			var tileMode = 'single';
-			if (len === 2) {
-				span = 'half';
-				tileMode = '1';
-			} else if (len === 3) {
-				span = 'third';
-				tileMode = '1';
-			} else if (len === 4) {
-				span = 'quarter';
-				tileMode = '1';
-			} else if (len >= 5) {
-				span = 'half';
-				tileMode = '1';
-			}
-			for (var k = 0; k < len; k++) {
-				var it = run[k];
+	function assignButtonTileRuns(items, hideTitles) {
+		const spanMap = { 1: 'full', 2: 'half', 3: 'third', 4: 'quarter' };
+		let run = [];
+		const flush = () => {
+			const len = run.length;
+			if (!len) return;
+			const span = spanMap[len] || 'half', tile = len === 1 ? 'single' : '1';
+			run.forEach((it, k) => {
 				it.span = (len >= 5 && len % 2 === 1 && k === len - 1) ? 'full' : span;
-				it.btnTile = tileMode;
-				if (hideButtonTitles || (it.hdr && it.btnLabel && it.hdr.toLowerCase() === it.btnLabel.toLowerCase()))
-					it.hideTitle = true;
-			}
+				it.btnTile = tile;
+				if (hideTitles || (it.hdr && it.btnLabel && it.hdr.toLowerCase() === it.btnLabel.toLowerCase())) it.hideTitle = true;
+			});
 			run = [];
-		}
-
-		for (var i = 0; i < items.length; i++) {
-			if (items[i].kind === 'btn')
-				run.push(items[i]);
-			else
-				flushRun();
-		}
-		flushRun();
+		};
+		items.forEach(it => it.kind === 'btn' ? run.push(it) : flush());
+		flush();
 	}
 
 	function getBrGroups(container) {
-		var nodes = Array.from(container.childNodes || []);
-		var groups = [];
-		var cur = [];
-		function pushGroup() {
-			var hasContent = cur.some(function(n) {
-				if (n.nodeType === 1)
-					return true;
-				return n.nodeType === 3 && normalizeText(n.textContent).length > 0;
-			});
-			if (hasContent)
-				groups.push(cur);
+		const groups = [];
+		let cur = [];
+		const push = () => {
+			if (cur.some(n => n.nodeType === 1 || (n.nodeType === 3 && normalizeText(n.textContent).length > 0))) groups.push(cur);
 			cur = [];
+		};
+		for (const n of (container.childNodes || [])) {
+			if (n.nodeType === 1 && n.tagName === 'BR') push(); else cur.push(n);
 		}
-		for (var i = 0; i < nodes.length; i++) {
-			var n = nodes[i];
-			if (n.nodeType === 1 && n.tagName === 'BR')
-				pushGroup();
-			else
-				cur.push(n);
-		}
-		pushGroup();
+		push();
 		return groups;
 	}
 
 	function groupBrNodes(container, wrapInChild, flowClass, isRatePair) {
-		var groups = getBrGroups(container);
-		if (!groups.length)
-			return false;
-
-		var flow = wrapInChild ? document.createElement('span') : container;
+		const groups = getBrGroups(container);
+		if (!groups.length) return false;
+		const flow = wrapInChild ? mfEl('span') : container;
 		flow.setAttribute('data-mf-rule-flow', '1');
 		if (flow.classList) {
 			flow.classList.add('mf-rule-flow');
-			if (flowClass)
-				flow.classList.add(flowClass);
-			if (isRatePair && groups.length === 2)
-				flow.classList.add('mf-rate-pair');
-			else
-				flow.classList.remove('mf-rate-pair');
+			if (flowClass) flow.classList.add(flowClass);
+			if (isRatePair && groups.length === 2) flow.classList.add('mf-rate-pair');
+			else flow.classList.remove('mf-rate-pair');
 		}
-		while (container.firstChild)
-			container.removeChild(container.firstChild);
-		groups.forEach(function(group) {
-			var span = document.createElement('span');
-			span.className = 'mf-rule-part';
-			group.forEach(function(child) {
-				span.appendChild(child);
-			});
-			flow.appendChild(span);
-		});
-		if (wrapInChild)
-			container.appendChild(flow);
+		while (container.firstChild) container.removeChild(container.firstChild);
+		groups.forEach(g => flow.appendChild(mfEl('span', 'mf-rule-part', null, null, g)));
+		if (wrapInChild) container.appendChild(flow);
 		return true;
 	}
 
 	function groupInterfaceStatus(container) {
-		var groups = getBrGroups(container);
-		var labels = {
-			connection: ['Protocol', 'Uptime', 'MAC'],
-			traffic: ['RX', 'TX'],
-			address: ['IPv4', 'IPv6', 'IPv6-PD']
-		};
-		var headings = { connection: '连接', traffic: '流量', address: '地址' };
-		var sections = { connection: [], traffic: [], address: [], notes: [] };
-		var types = Object.keys(labels);
-		var labelTypes = new Map();
-		types.forEach(function(type) {
-			labels[type].forEach(function(label) {
-				labelTypes.set(label, type);
-				if (typeof window._ === 'function')
-					labelTypes.set(window._(label), type);
-			});
-		});
-		groups.forEach(function(nodes) {
-			var first = nodes.find(function(node) { return node.nodeType === 1; });
-			var label = first && first.tagName === 'STRONG' ? first : null;
-			if (first && first.tagName === 'SPAN' && !first.querySelector(':scope > br'))
-				label = first.querySelector(':scope > strong');
-			var type = label && labelTypes.get(normalizeText(label.textContent).replace(/\s*[:：]$/, ''));
-			sections[type || 'notes'].push(nodes);
-		});
-		if (!types.some(function(type) { return sections[type].length; }))
-			return;
-
-		var layout = document.createElement('span');
-		layout.className = 'mf-interface-status';
-		types.concat('notes').forEach(function(type) {
-			if (!sections[type].length)
-				return;
-			var section = document.createElement('span');
-			section.className = 'mf-interface-status-group';
-			section.setAttribute('data-group', type);
-			if (headings[type]) {
-				var heading = document.createElement('span');
-				heading.className = 'mf-interface-status-label';
-				heading.textContent = headings[type];
-				section.appendChild(heading);
+		const labels = { connection: ['Protocol', 'Uptime', 'MAC'], traffic: ['RX', 'TX'], address: ['IPv4', 'IPv6', 'IPv6-PD'] };
+		const headings = { connection: '连接', traffic: '流量', address: '地址' };
+		const sections = { connection: [], traffic: [], address: [], notes: [] };
+		const types = Object.keys(labels), labelTypes = new Map();
+		for (const type of types) {
+			for (const lbl of labels[type]) {
+				labelTypes.set(lbl, type);
+				if (typeof window._ === 'function') labelTypes.set(window._(lbl), type);
 			}
-			sections[type].forEach(function(nodes) {
-				var row = document.createElement('span');
-				row.className = 'mf-interface-status-row';
-				nodes.forEach(function(node) { row.appendChild(node); });
-				section.appendChild(row);
-			});
-			layout.appendChild(section);
-		});
+		}
+		for (const nodes of getBrGroups(container)) {
+			const first = nodes.find(n => n.nodeType === 1);
+			const label = first?.tagName === 'STRONG' ? first
+				: (first?.tagName === 'SPAN' && !first.querySelector(':scope > br') ? first.querySelector(':scope > strong') : null);
+			const type = label && labelTypes.get(normalizeText(label.textContent).replace(/\s*[:：]$/, ''));
+			sections[type || 'notes'].push(nodes);
+		}
+		if (!types.some(t => sections[t].length)) return;
+		const layout = mfEl('span', 'mf-interface-status');
+		for (const type of [...types, 'notes']) {
+			if (!sections[type].length) continue;
+			const sec = mfEl('span', 'mf-interface-status-group', null, { 'data-group': type });
+			if (headings[type]) sec.appendChild(mfEl('span', 'mf-interface-status-label', headings[type]));
+			sections[type].forEach(nodes => sec.appendChild(mfEl('span', 'mf-interface-status-row', null, null, nodes)));
+			layout.appendChild(sec);
+		}
 		container.textContent = '';
 		container.appendChild(layout);
 	}
 
-	function enhanceCellBrFlow(cell, isCombinedAssocRate) {
-		if (!cell || cell.classList.contains('cbi-section-actions'))
-			return;
-		if (cell.querySelector(FLOW_BLOCK_DESCENDANT_SELECTOR))
-			return;
-
-		if (cell.querySelector(':scope > br')) {
-			groupBrNodes(cell, true, '', isCombinedAssocRate);
-			return;
-		}
-
-		var cur = cell;
-		for (var depth = 0; depth < 2; depth++) {
-			var meaningful = getMeaningfulChildNodes(cur);
-			if (meaningful.length !== 1 || meaningful[0].nodeType !== 1)
-				break;
-			var child = meaningful[0];
-			if (child.tagName !== 'SMALL' && child.tagName !== 'SPAN' && child.tagName !== 'DIV')
-				break;
-			if (child.matches && child.matches(FLOW_SKIP_CONTAINER_SELECTOR))
-				break;
-			if (child.querySelector(':scope > br')) {
-				groupBrNodes(child, false, '', isCombinedAssocRate);
-				return;
-			}
+	function enhanceCellBrFlow(cell, isCombinedRate) {
+		if (!cell || cell.classList.contains('cbi-section-actions') || cell.querySelector(FLOW_BLOCK_SEL)) return;
+		if (cell.querySelector(':scope > br')) { groupBrNodes(cell, true, '', isCombinedRate); return; }
+		let cur = cell;
+		for (let depth = 0; depth < 2; depth++) {
+			const kids = meaningfulChildren(cur);
+			const child = kids.length === 1 && kids[0].nodeType === 1 ? kids[0] : null;
+			if (!child || !['SMALL', 'SPAN', 'DIV'].includes(child.tagName) || child.matches?.(FLOW_SKIP_SEL)) break;
+			if (child.querySelector(':scope > br')) { groupBrNodes(child, false, '', isCombinedRate); return; }
 			cur = child;
 		}
 	}
 
 	function enhanceStatusItemLists(container) {
-		if (!container || !container.querySelectorAll)
-			return;
-		var selector = '.network-status-table .ifacebox-body > span, '
-			+ '.network-status-table .ifacebadge.large > span, '
-			+ '#cbi-network-interface .td[data-name="_ifacestat"], '
-			+ '#cbi-network-interface .td[data-name="_ifacestat"] > span, '
-			+ '#cbi-network-interface .td[data-name="_ifacestat"] > div, '
-			+ '#cbi-network-interface .td[data-name="_stat"], '
-			+ '#cbi-network-interface .td[data-name="_stat"] > span, '
-			+ '#cbi-network-interface .td[data-name="_stat"] > div, '
-			+ '#cbi-wireless-wifi-device .td[data-name="_stat"], '
-			+ '#cbi-wireless-wifi-device .td[data-name="_stat"] > span, '
-			+ '#cbi-wireless-wifi-device .td[data-name="_stat"] > div';
-		var targets = Array.from(container.querySelectorAll(selector));
-		if (container.matches && container.matches(selector))
-			targets.unshift(container);
-		for (var i = 0; i < targets.length; i++) {
-			var el = targets[i];
-			if (el.closest && el.closest('.cbi-tooltip'))
-				continue;
-			if (el.querySelector(FLOW_BLOCK_DESCENDANT_SELECTOR))
-				continue;
-			if (el.closest('[data-name="_ifacestat"]')) {
-				groupInterfaceStatus(el);
-				continue;
-			}
-			if (!el.querySelector(':scope > br'))
-				continue;
-			var isTd = el.tagName === 'TD' || (el.classList && el.classList.contains('td'));
-			groupBrNodes(el, isTd, 'mf-itemlist-flow', false);
+		if (!container?.querySelectorAll) return;
+		const targets = [...container.querySelectorAll(ITEMLIST_SEL)];
+		if (container.matches?.(ITEMLIST_SEL)) targets.unshift(container);
+		for (const el of targets) {
+			if (el.closest?.('.cbi-tooltip') || el.querySelector(FLOW_BLOCK_SEL)) continue;
+			if (el.closest('[data-name="_ifacestat"]')) { groupInterfaceStatus(el); continue; }
+			if (!el.querySelector(':scope > br')) continue;
+			groupBrNodes(el, el.tagName === 'TD' || !!el.classList?.contains('td'), 'mf-itemlist-flow', false);
 		}
 	}
 
 	function annotateLuciTable(tbl) {
-		if (!tbl || tbl.nodeType !== 1)
-			return;
-		if (tbl.classList.contains('mf-table') || (tbl.closest && tbl.closest('.mf-dashboard')))
-			return;
-		if (tbl.classList.contains('mf-rt-stats')) {
-			setAttrIfChanged(tbl, 'data-mf-table', 'rt-stats');
-			return;
-		}
+		if (!tbl || tbl.nodeType !== 1 || tbl.classList.contains('mf-table') || tbl.closest?.('.mf-dashboard')) return;
+		if (tbl.classList.contains('mf-rt-stats')) { setAttrIfChanged(tbl, 'data-mf-table', 'rt-stats'); return; }
 
-		var isHtmlTable = tbl.tagName === 'TABLE';
-		var allRows = isHtmlTable
-			? Array.from(tbl.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr'))
-			: Array.from(tbl.querySelectorAll(':scope > .tr'));
-
-		var titleRow = isHtmlTable
+		const isHtml = tbl.tagName === 'TABLE';
+		const allRows = [...tbl.querySelectorAll(isHtml ? ':scope > thead > tr, :scope > tbody > tr, :scope > tr' : ':scope > .tr')];
+		let titleRow = isHtml
 			? (tbl.querySelector(':scope > thead > tr')
 				|| tbl.querySelector(':scope > tbody > tr.table-titles, :scope > tbody > tr.cbi-section-table-titles, :scope > tr.table-titles, :scope > tr.cbi-section-table-titles'))
 			: tbl.querySelector(':scope > .tr.table-titles, :scope > .tr.cbi-section-table-titles');
+		if (!titleRow && allRows.length && isHeaderRow(allRows[0])) titleRow = allRows[0];
 
-		if (!titleRow && allRows.length && isTableHeaderRow(allRows[0]))
-			titleRow = allRows[0];
-
-		var dataRows = allRows.filter(function(r) {
-			if (r === titleRow)
-				return false;
-			if (r.parentNode && r.parentNode.tagName === 'THEAD')
-				return false;
-			return !r.classList.contains('table-titles')
-				&& !r.classList.contains('cbi-section-table-titles')
-				&& !r.classList.contains('cbi-section-table-descr');
-		});
+		const dataRows = allRows.filter(r => r !== titleRow && r.parentNode?.tagName !== 'THEAD'
+			&& !r.classList.contains('table-titles') && !r.classList.contains('cbi-section-table-titles')
+			&& !r.classList.contains('cbi-section-table-descr'));
 
 		if (titleRow) {
-			var headers = Array.from(titleRow.children).map(function(cell) {
-				return normalizeText(cell.textContent);
-			});
+			const headers = [...titleRow.children].map(c => normalizeText(c.textContent));
 			if (headers.length >= 2) {
 				setAttrIfChanged(tbl, 'data-mf-table', 'cards');
 				setAttrIfChanged(titleRow, 'data-mf-table-head', '1');
+				const page = document.body?.getAttribute('data-page') || '';
+				const isLeases6 = tbl.id === 'lease6_status_table' || tbl.id === 'leases6_status_table' || tbl.classList.contains('leases6');
+				const isLeases = isLeases6 || tbl.id === 'lease_status_table' || tbl.classList.contains('leases');
+				const isAssoc = tbl.classList.contains('assoclist') || tbl.id === 'wifi_assoclist_table';
+				const isPackages = tbl.id === 'packages', isStartup = page === 'admin-system-startup';
+				const hideBtnTitles = isStartup || page === 'admin-status-processes' || page === 'admin-system-fstab';
 
-				var page = (document.body && document.body.getAttribute('data-page')) || '';
-				var isLeases = tbl.id === 'lease_status_table'
-					|| tbl.id === 'lease6_status_table'
-					|| tbl.id === 'leases6_status_table'
-					|| tbl.classList.contains('leases')
-					|| tbl.classList.contains('leases6');
-				var isLeases6 = tbl.id === 'lease6_status_table'
-					|| tbl.id === 'leases6_status_table'
-					|| tbl.classList.contains('leases6');
-				var isAssoc = tbl.classList.contains('assoclist') || tbl.id === 'wifi_assoclist_table';
-				var isPackages = tbl.id === 'packages';
-				var isStartupPage = page === 'admin-system-startup';
-				var hideButtonTitles = page === 'admin-status-processes'
-					|| page === 'admin-system-startup'
-					|| page === 'admin-system-fstab';
-
-				dataRows.forEach(function(row) {
-					if (row.classList.contains('placeholder'))
-						return;
-					var cells = Array.from(row.children);
+				for (const row of dataRows) {
+					if (row.classList.contains('placeholder')) continue;
+					const cells = [...row.children];
 					if (cells.length === 1) {
 						removeAttrIfPresent(cells[0], 'data-mf-empty');
 						removeAttrIfPresent(cells[0], 'data-mf-inline-kv');
 						setAttrIfChanged(cells[0], 'data-mf-span', 'full');
-						return;
+						continue;
 					}
+					const visibleItems = [];
+					const startupPair = isStartup && cells.length >= 2 && !cells[0].querySelector(BUTTON_SEL) && !cells[1].querySelector(BUTTON_SEL);
 
-					var visibleItems = [];
-					var startupPair = isStartupPage && cells.length >= 2
-						&& !cells[0].querySelector(BUTTON_SELECTOR)
-						&& !cells[1].querySelector(BUTTON_SELECTOR);
-
-					cells.forEach(function(cell, idx) {
-						var hdr = headers[idx] || '';
-						if (hdr && !cell.getAttribute('data-title'))
-							cell.setAttribute('data-title', hdr);
-
-						var txt = normalizeText(cell.textContent);
-						if (isVisuallyEmptyCell(cell, txt)) {
+					cells.forEach((cell, idx) => {
+						const hdr = headers[idx] || '';
+						if (hdr && !cell.getAttribute('data-title')) cell.setAttribute('data-title', hdr);
+						const txt = normalizeText(cell.textContent);
+						if (!txt && !cell.querySelector(INTERACTIVE_SEL)) {
 							setAttrIfChanged(cell, 'data-mf-empty', '1');
-							removeAttrIfPresent(cell, 'data-mf-span');
-							removeAttrIfPresent(cell, 'data-mf-action-cell');
-							removeAttrIfPresent(cell, 'data-mf-btn-tile');
-							removeAttrIfPresent(cell, 'data-mf-hide-title');
-							removeAttrIfPresent(cell, 'data-mf-inline-kv');
+							['data-mf-span', 'data-mf-action-cell', 'data-mf-btn-tile', 'data-mf-hide-title', 'data-mf-inline-kv']
+								.forEach(a => removeAttrIfPresent(cell, a));
 							return;
 						}
 						removeAttrIfPresent(cell, 'data-mf-empty');
 
-						var buttons = cell.querySelectorAll(BUTTON_SELECTOR);
-						var btnCount = buttons.length;
-						var isSectionActions = cell.classList.contains('cbi-section-actions');
-						var hasAction = isSectionActions
-							|| cell.getAttribute('data-widget') === 'button'
-							|| btnCount > 0;
-						var isMultiBtn = !isSectionActions && btnCount >= 2;
-						var btnLabel = btnCount === 1 ? buttonText(buttons[0]) : '';
-						var isSingleBtnTile = !isSectionActions
-							&& btnCount === 1
-							&& !cell.querySelector(NON_BUTTON_INPUT_SELECTOR)
+						const buttons = cell.querySelectorAll(BUTTON_SEL), btnCount = buttons.length;
+						const isSecAct = cell.classList.contains('cbi-section-actions');
+						const hasAction = isSecAct || cell.getAttribute('data-widget') === 'button' || btnCount > 0;
+						const btnLabel = btnCount === 1 ? normalizeText(buttons[0].textContent || buttons[0].value || buttons[0].getAttribute('title') || '') : '';
+						const isSingleBtn = !isSecAct && btnCount === 1 && !cell.querySelector(NON_BTN_INPUT_SEL)
 							&& (!txt || (btnLabel && txt.length <= btnLabel.length + 2));
 
-						var hasComplexWidget = !!cell.querySelector(COMPLEX_WIDGET_SELECTOR);
-						var preRuleFlow = !!cell.querySelector('.mf-rule-flow') || (cell.classList && cell.classList.contains('mf-rule-flow'));
-						var preBreak = hasVisibleLineBreak(cell) || preRuleFlow;
-						var isCombinedAssocRate = isAssoc && (idx === 4 || idx === 5) && (preBreak || txt.length > 24 || /\//.test(hdr));
-						enhanceCellBrFlow(cell, isCombinedAssocRate);
-						var hasRuleFlow = !!cell.querySelector('.mf-rule-flow') || (cell.classList && cell.classList.contains('mf-rule-flow'));
-						var hasBreak = hasVisibleLineBreak(cell) || hasRuleFlow;
-						var isLongText = txt.length > 24 || hasBreak;
-						var hasBadge = !!cell.querySelector('.ifacebadge, .zonebadge, .mf-pill');
-						var isCheckOnly = !!cell.querySelector('input[type="checkbox"], input[type="radio"]')
-							&& !hasComplexWidget
-							&& visualLen(txt) <= 12;
+						const hasComplex = !!cell.querySelector(COMPLEX_SEL);
+						const preBreak = hasVisibleBr(cell) || !!cell.querySelector('.mf-rule-flow') || !!cell.classList?.contains('mf-rule-flow');
+						const isCombinedRate = isAssoc && (idx === 4 || idx === 5) && (preBreak || txt.length > 24 || /\//.test(hdr));
+						enhanceCellBrFlow(cell, isCombinedRate);
+						const hasBreak = hasVisibleBr(cell) || !!cell.querySelector('.mf-rule-flow') || !!cell.classList?.contains('mf-rule-flow');
 
-						var item = {
-							cell: cell,
-							idx: idx,
-							hdr: hdr,
-							txt: txt,
-							btnLabel: btnLabel,
-							kind: 'data',
-							span: 'half',
-							actionCell: '',
-							btnTile: '',
-							hideTitle: false,
-							hasAction: hasAction,
-							hasComplexWidget: hasComplexWidget,
-							hasBreak: hasBreak,
-							hasBadge: hasBadge,
-							isCheckOnly: isCheckOnly
+						const item = {
+							cell, hdr, txt, btnLabel, kind: 'data', span: 'half', actionCell: '', btnTile: '', hideTitle: false,
+							hasAction, hasComplex, hasBreak,
+							hasBadge: !!cell.querySelector('.ifacebadge, .zonebadge, .mf-pill'),
+							isCheckOnly: !!cell.querySelector('input[type="checkbox"], input[type="radio"]') && !hasComplex && visualLen(txt) <= 12
 						};
-
-						if (isSectionActions) {
-							item.kind = 'actions';
-							item.span = 'full';
-						} else if (isMultiBtn) {
-							item.kind = 'actions';
-							item.span = 'full';
-							item.actionCell = 'multi';
-						} else if (isSingleBtnTile) {
-							item.kind = 'btn';
-							item.span = 'full';
-						} else if (startupPair && idx === 0) {
-							item.span = 'narrow';
-						} else if (startupPair && idx === 1) {
-							item.span = 'wide';
-						} else {
-							var forceFull = hasAction
-								|| hasComplexWidget
-								|| isLongText
-								|| (isLeases && idx === 0)
-								|| (isLeases6 && (idx === 1 || idx === 2))
-								|| (isAssoc && (idx === 0 || idx === 2))
-								|| isCombinedAssocRate
-								|| (isPackages && (idx === 0 || idx === 3));
-							item.span = forceFull ? 'full' : 'half';
-						}
-
+						if (isSecAct) { item.kind = 'actions'; item.span = 'full'; }
+						else if (btnCount >= 2) { item.kind = 'actions'; item.span = 'full'; item.actionCell = 'multi'; }
+						else if (isSingleBtn) { item.kind = 'btn'; item.span = 'full'; }
+						else if (startupPair && idx < 2) item.span = idx === 0 ? 'narrow' : 'wide';
+						else if (hasAction || hasComplex || txt.length > 24 || hasBreak || (isLeases && idx === 0)
+							|| (isLeases6 && (idx === 1 || idx === 2)) || (isAssoc && (idx === 0 || idx === 2))
+							|| isCombinedRate || (isPackages && (idx === 0 || idx === 3))) item.span = 'full';
 						visibleItems.push(item);
 					});
 
-					assignButtonTileRuns(visibleItems, hideButtonTitles);
+					assignButtonTileRuns(visibleItems, hideBtnTitles);
 					promoteOrphanHalfCells(visibleItems, isAssoc);
 
-					visibleItems.forEach(function(item) {
-						if (item.span === 'half')
-							removeAttrIfPresent(item.cell, 'data-mf-span');
-						else
-							setAttrIfChanged(item.cell, 'data-mf-span', item.span);
-
-						if (item.actionCell)
-							setAttrIfChanged(item.cell, 'data-mf-action-cell', item.actionCell);
-						else
-							removeAttrIfPresent(item.cell, 'data-mf-action-cell');
-
-						if (item.btnTile)
-							setAttrIfChanged(item.cell, 'data-mf-btn-tile', item.btnTile);
-						else
-							removeAttrIfPresent(item.cell, 'data-mf-btn-tile');
-
-						if (item.hideTitle)
-							setAttrIfChanged(item.cell, 'data-mf-hide-title', '1');
-						else
-							removeAttrIfPresent(item.cell, 'data-mf-hide-title');
-
-						var title = item.cell.getAttribute('data-title') || '';
-						var canInlineKv = item.span === 'full'
-							&& item.kind === 'data'
-							&& title.length > 0
-							&& !item.hideTitle
-							&& !item.hasAction
-							&& !item.hasComplexWidget
-							&& !item.hasBreak
-							&& hasSingleInlineValue(item.cell, item.txt)
-							&& (
-								item.isCheckOnly
-								|| (item.hasBadge && visualLen(title) <= 16 && visualLen(item.txt) <= 38)
-								|| (item.txt.length > 0 && visualLen(title) <= 16 && visualLen(item.txt) <= 24 && (visualLen(title) + visualLen(item.txt)) <= 36)
-							);
-						if (canInlineKv)
-							setAttrIfChanged(item.cell, 'data-mf-inline-kv', '1');
-						else
-							removeAttrIfPresent(item.cell, 'data-mf-inline-kv');
-					});
-				});
+					for (const it of visibleItems) {
+						syncAttr(it.cell, 'data-mf-span', it.span === 'half' ? '' : it.span);
+						syncAttr(it.cell, 'data-mf-action-cell', it.actionCell);
+						syncAttr(it.cell, 'data-mf-btn-tile', it.btnTile);
+						syncAttr(it.cell, 'data-mf-hide-title', it.hideTitle ? '1' : '');
+						const title = it.cell.getAttribute('data-title') || '';
+						const kids = meaningfulChildren(it.cell);
+						const singleVal = kids.length === 1 || (kids.length === 0 && it.txt.length > 0);
+						const tLen = visualLen(title), vLen = visualLen(it.txt);
+						const canInline = it.span === 'full' && it.kind === 'data' && title.length > 0
+							&& !it.hideTitle && !it.hasAction && !it.hasComplex && !it.hasBreak && singleVal
+							&& (it.isCheckOnly || (it.hasBadge && tLen <= 16 && vLen <= 38)
+								|| (it.txt.length > 0 && tLen <= 16 && vLen <= 24 && (tLen + vLen) <= 36));
+						syncAttr(it.cell, 'data-mf-inline-kv', canInline ? '1' : '');
+					}
+				}
 				return;
 			}
 		}
 
 		// Headerless 2-column key-value table (System / Memory / Storage on Status Overview)
-		if (dataRows.length) {
-			var allTwoCol = dataRows.every(function(r) {
-				return r.classList.contains('placeholder') || r.children.length === 2;
-			});
-			if (allTwoCol) {
-				setAttrIfChanged(tbl, 'data-mf-table', 'kv');
-				dataRows.forEach(function(r) {
-					if (r.classList.contains('placeholder') || r.children.length !== 2) {
-						removeAttrIfPresent(r, 'data-mf-kv-inline');
-						return;
-					}
-					var kTxt = normalizeText(r.children[0].textContent);
-					var vCell = r.children[1];
-					var vTxt = normalizeText(vCell.textContent);
-					var canInline = vTxt.length > 0
-						&& !vCell.querySelector(COMPLEX_WIDGET_SELECTOR)
-						&& !vCell.querySelector(BUTTON_SELECTOR)
-						&& !hasVisibleLineBreak(vCell)
-						&& visualLen(kTxt) <= 16
-						&& visualLen(vTxt) <= 28
-						&& (visualLen(kTxt) + visualLen(vTxt)) <= 38;
-					if (canInline)
-						setAttrIfChanged(r, 'data-mf-kv-inline', '1');
-					else
-						removeAttrIfPresent(r, 'data-mf-kv-inline');
-				});
+		if (dataRows.length && dataRows.every(r => r.classList.contains('placeholder') || r.children.length === 2)) {
+			setAttrIfChanged(tbl, 'data-mf-table', 'kv');
+			for (const r of dataRows) {
+				if (r.classList.contains('placeholder') || r.children.length !== 2) { removeAttrIfPresent(r, 'data-mf-kv-inline'); continue; }
+				const kLen = visualLen(r.children[0].textContent), vCell = r.children[1], vTxt = normalizeText(vCell.textContent), vLen = visualLen(vTxt);
+				const canInline = vTxt.length > 0 && !vCell.querySelector(COMPLEX_SEL) && !vCell.querySelector(BUTTON_SEL)
+					&& !hasVisibleBr(vCell) && kLen <= 16 && vLen <= 28 && (kLen + vLen) <= 38;
+				syncAttr(r, 'data-mf-kv-inline', canInline ? '1' : '');
 			}
 		}
 	}
 
-	function annotateLuciTablesIn(container) {
-		if (!container || container.nodeType !== 1)
-			return;
-		var table = container.closest && container.closest('.table, table.table');
-		if (table)
-			annotateLuciTable(table);
-		var list = container.querySelectorAll('.table, table.table');
-		for (var i = 0; i < list.length; i++)
-			annotateLuciTable(list[i]);
-		var statusRoot = container.closest && container.closest('.ifacebox-body, .ifacebadge.large, .td[data-name="_stat"], .td[data-name="_ifacestat"]');
-		enhanceStatusItemLists(statusRoot || container);
-	}
-
-	observeLuciContainers(annotateLuciTablesIn);
+	observeLuciContainers(c => {
+		if (!c || c.nodeType !== 1) return;
+		const table = c.closest?.('.table, table.table');
+		if (table) annotateLuciTable(table);
+		c.querySelectorAll('.table, table.table').forEach(annotateLuciTable);
+		enhanceStatusItemLists(c.closest?.('.ifacebox-body, .ifacebadge.large, .td[data-name="_stat"], .td[data-name="_ifacestat"]') || c);
+	});
 }
