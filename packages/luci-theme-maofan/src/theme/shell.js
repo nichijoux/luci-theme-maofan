@@ -51,7 +51,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 }
 
 function mountTheme() {
-	const THEME_VER = '1.4.1-r3';
+	const THEME_VER = '1.4.1-r6';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');

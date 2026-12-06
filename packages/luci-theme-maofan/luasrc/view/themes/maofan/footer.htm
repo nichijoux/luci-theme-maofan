@@ -15,6 +15,19 @@
 		return
 	end
 	local releases = {
+		{ "1.4.1-r6", {
+			"修复流量曲线跨过缺失采样点连线、丢失另一方向有效采样和低于 1 B/s 时设备迷你图缩放变化的问题。",
+			"主题样式展开为普通 CSS 规则，移除对浏览器原生 CSS 嵌套的依赖。",
+			"撤销新增的板级信息、主机提示、DHCP 租约、网络功能状态和本机网卡地址快照缓存，恢复每次轮询读取。"
+		}},
+		{ "1.4.1-r5", {
+			"仪表盘默认仅选取活跃度最高的 6 个终端展示，展开时才进行完整排序；趋势图增量合并避免每次轮询全量重建时间索引。",
+			"优化曲线数据扫描与签名计算，减少周期刷新中的临时数组和排序开销。"
+		}},
+		{ "1.4.1-r4", {
+			"降低仪表盘轮询的重复工作：短时缓存主机提示、DHCP 租约和网络功能状态，并复用板级信息与本机网卡地址。",
+			"仪表盘挂载后将 DOM 观察范围收缩到所属容器，减少全页面刷新时无关的 MutationObserver 回调。"
+		}},
 		{ "1.4.1-r3", { "为侧边栏与顶部导航增加方向键、Home/End、Escape 和 Space 键盘操作，并补充键盘焦点提示。" }},
 		{ "1.4.1-r2", {
 			"修复使用引导在非对应页面时缺少高亮目标的问题，改为定位可见的导航或当前操作项。",
@@ -110,7 +123,7 @@
 				<% end %><a href="https://github.com/huladabang/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/theme.js?v=1.4.1-r3"></script>
+		<script src="<%=media%>/theme.js?v=1.4.1-r6"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

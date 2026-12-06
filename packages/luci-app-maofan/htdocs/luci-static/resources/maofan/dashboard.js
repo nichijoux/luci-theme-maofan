@@ -15,7 +15,7 @@
 
 const { el, btn, add, setText, show, copyText } = dom;
 const { formatUptime, formatWanProto, guessDeviceIcon } = format;
-const VERSION = '1.4.1-r3';
+const VERSION = '1.4.1-r6';
 const NAT_MAP = {
 	open: { text: '公网直连', cls: 'ok' }, 'full-cone': { text: 'NAT1 · 全锥形', cls: 'ok' },
 	restricted: { text: 'NAT2 · 受限锥形', cls: 'info' }, 'port-restricted': { text: 'NAT3 · 端口受限', cls: 'warn' },
