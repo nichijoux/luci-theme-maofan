@@ -81,7 +81,59 @@
 .mf-dev-ico {
 	width: 16px;
 	height: 16px;
-	opacity: 0.82;
+	opacity: 0.92;
+}
+
+/* Semantic colorful device category palette (Light & Dark) */
+.mf-dashboard [data-mf-icon="auto"]      { --mf-dev-fg: #ca8a04; --mf-dev-rgb: 202, 138, 4; }
+.mf-dashboard [data-mf-icon="phone"]     { --mf-dev-fg: #2563eb; --mf-dev-rgb: 37, 99, 235; }
+.mf-dashboard [data-mf-icon="laptop"]    { --mf-dev-fg: #4f46e5; --mf-dev-rgb: 79, 70, 229; }
+.mf-dashboard [data-mf-icon="desktop"]   { --mf-dev-fg: #0284c7; --mf-dev-rgb: 2, 132, 199; }
+.mf-dashboard [data-mf-icon="tablet"]    { --mf-dev-fg: #0891b2; --mf-dev-rgb: 8, 145, 178; }
+.mf-dashboard [data-mf-icon="tv"]        { --mf-dev-fg: #7c3aed; --mf-dev-rgb: 124, 58, 237; }
+.mf-dashboard [data-mf-icon="nas"]       { --mf-dev-fg: #059669; --mf-dev-rgb: 5, 150, 105; }
+.mf-dashboard [data-mf-icon="speaker"]   { --mf-dev-fg: #db2777; --mf-dev-rgb: 219, 39, 119; }
+.mf-dashboard [data-mf-icon="game"]      { --mf-dev-fg: #e11d48; --mf-dev-rgb: 225, 29, 72; }
+.mf-dashboard [data-mf-icon="iot"]       { --mf-dev-fg: #16a34a; --mf-dev-rgb: 22, 163, 74; }
+.mf-dashboard [data-mf-icon="router"]    { --mf-dev-fg: #18a3ba; --mf-dev-rgb: 24, 163, 186; }
+.mf-dashboard [data-mf-icon="appliance"] { --mf-dev-fg: #0d9488; --mf-dev-rgb: 13, 148, 136; }
+.mf-dashboard [data-mf-icon="camera"]    { --mf-dev-fg: #d97706; --mf-dev-rgb: 217, 119, 6; }
+.mf-dashboard [data-mf-icon="printer"]   { --mf-dev-fg: #ea580c; --mf-dev-rgb: 234, 88, 12; }
+.mf-dashboard [data-mf-icon="docker"]    { --mf-dev-fg: #0ea5e9; --mf-dev-rgb: 14, 165, 233; }
+.mf-dashboard [data-mf-icon="devices"]   { --mf-dev-fg: #64748b; --mf-dev-rgb: 100, 116, 139; }
+
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="auto"]      { --mf-dev-fg: #facc15; --mf-dev-rgb: 250, 204, 21; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="phone"]     { --mf-dev-fg: #60a5fa; --mf-dev-rgb: 96, 165, 250; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="laptop"]    { --mf-dev-fg: #818cf8; --mf-dev-rgb: 129, 140, 248; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="desktop"]   { --mf-dev-fg: #38bdf8; --mf-dev-rgb: 56, 189, 248; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="tablet"]    { --mf-dev-fg: #22d3ee; --mf-dev-rgb: 34, 211, 238; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="tv"]        { --mf-dev-fg: #a78bfa; --mf-dev-rgb: 167, 139, 250; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="nas"]       { --mf-dev-fg: #34d399; --mf-dev-rgb: 52, 211, 153; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="speaker"]   { --mf-dev-fg: #f472b6; --mf-dev-rgb: 244, 114, 182; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="game"]      { --mf-dev-fg: #fb7185; --mf-dev-rgb: 251, 113, 133; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="iot"]       { --mf-dev-fg: #4ade80; --mf-dev-rgb: 74, 222, 128; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="router"]    { --mf-dev-fg: #3ccae0; --mf-dev-rgb: 60, 202, 224; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="appliance"] { --mf-dev-fg: #2dd4bf; --mf-dev-rgb: 45, 212, 191; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="camera"]    { --mf-dev-fg: #fbbf24; --mf-dev-rgb: 251, 191, 36; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="printer"]   { --mf-dev-fg: #fb923c; --mf-dev-rgb: 251, 146, 60; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="docker"]    { --mf-dev-fg: #38bdf8; --mf-dev-rgb: 56, 189, 248; }
+html[data-darkmode="true"] .mf-dashboard [data-mf-icon="devices"]   { --mf-dev-fg: #94a3b8; --mf-dev-rgb: 148, 163, 184; }
+
+.mf-dev-ico-box[data-mf-icon]:not(.has-oui-logo),
+.mf-dr-big-ico[data-mf-icon]:not(.has-oui-logo) {
+	color: var(--mf-dev-fg, var(--mf-ink));
+	background: rgba(var(--mf-dev-rgb), 0.11);
+	border-color: rgba(var(--mf-dev-rgb), 0.22);
+}
+
+html[data-darkmode="true"] .mf-dev-ico-box[data-mf-icon]:not(.has-oui-logo),
+html[data-darkmode="true"] .mf-dr-big-ico[data-mf-icon]:not(.has-oui-logo) {
+	background: rgba(var(--mf-dev-rgb), 0.16);
+	border-color: rgba(var(--mf-dev-rgb), 0.28);
+}
+
+.mf-dev-ico-box[data-mf-icon]:not(.has-oui-logo) .mf-dev-ico {
+	opacity: 1;
 }
 
 .mf-oui-logo {
@@ -159,8 +211,16 @@
 	white-space: nowrap;
 }
 
+.mf-table-wrap.is-animating,
+.mf-devices-card.is-animating {
+	overflow: hidden;
+}
+
 .mf-more-btn {
-	display: block;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
 	width: 100%;
 	margin-top: 12px;
 	padding: 8px 12px;
@@ -172,12 +232,33 @@
 	font-size: 12px;
 	font-weight: 500;
 	cursor: pointer;
-	transition: background 0.15s ease, color 0.15s ease;
+	transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.mf-more-btn::after {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-right: 1.6px solid currentColor;
+	border-bottom: 1.6px solid currentColor;
+	transform: translateY(-2px) rotate(45deg);
+	opacity: 0.72;
+	transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mf-more-btn[aria-expanded="true"]::after {
+	transform: translateY(2px) rotate(-135deg);
 }
 
 .mf-more-btn:hover {
 	background: var(--mf-card-subtle);
 	color: var(--mf-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mf-more-btn::after {
+		transition: none;
+	}
 }
 
 .mf-empty {

@@ -80,11 +80,86 @@ function waitImages(boxes) {
 	for (const box of boxes) check(!box.querySelector('img'), 'query parameters must be rejected before requesting');
 	item.client.oui_icon = '/luci-static/resources/oui/acme.svg';
 	item.client.icon = 'desktop'; update();
-	for (const box of boxes) check(svgPath(box) === icons.icon('desktop').querySelector('path').getAttribute('d'), 'manual must beat Logo');
+	for (const box of boxes) {
+		check(svgPath(box) === icons.icon('desktop').querySelector('path').getAttribute('d'), 'manual must beat Logo');
+		check(box.getAttribute('data-mf-icon') === 'desktop', 'built-in icon sets category color key');
+		check(getComputedStyle(box).color === 'rgb(2, 132, 199)', 'desktop icon uses light-mode color');
+	}
+	document.documentElement.setAttribute('data-darkmode', 'true');
+	check(getComputedStyle(boxes[0]).color === 'rgb(56, 189, 248)', 'desktop icon adapts to dark-mode color');
+	document.documentElement.removeAttribute('data-darkmode');
+	check(root.querySelector('.mf-icon-opt[data-mf-icon="nas"] .mf-icon-opt-svg')
+		&& getComputedStyle(root.querySelector('.mf-icon-opt[data-mf-icon="nas"] .mf-icon-opt-svg')).color === 'rgb(5, 150, 105)',
+		'picker icon renders in category color');
 	delete item.client.icon; item.ouiIcons = false; update();
-	for (const box of boxes) check(!box.querySelector('img'), 'off must immediately use built-in SVG');
+	for (const box of boxes) {
+		check(!box.querySelector('img'), 'off must immediately use built-in SVG');
+		check(box.getAttribute('data-mf-icon') === 'camera', 'name fallback sets camera color key');
+	}
 	item.ouiIcons = true; delete item.client.oui_vendor; update(); await waitImages(boxes);
-	for (const box of boxes) check(box.querySelector('img')?.naturalWidth > 0 && box.title === '', 're-enable must use new metadata');
+	for (const box of boxes) {
+		check(box.querySelector('img')?.naturalWidth > 0 && box.title === '', 're-enable must use new metadata');
+		check(!box.hasAttribute('data-mf-icon'), 'OUI brand logo clears category tint');
+	}
+
+	// Verify smooth expand/collapse animation for >6 online clients
+	const listWrap = dom.el('div', 'mf-table-wrap');
+	const listTbl = dom.el('table', 'mf-table');
+	const listBody = dom.el('tbody');
+	listTbl.appendChild(listBody);
+	listWrap.appendChild(listTbl);
+	const listCard = dom.el('section', 'mf-card mf-devices-card');
+	const listBtn = dom.el('button', 'mf-more-btn');
+	listCard.appendChild(listWrap);
+	listCard.appendChild(listBtn);
+	root.appendChild(listCard);
+	const listUi = {
+		devicesCard: listCard, tableWrap: listWrap, tableBody: listBody, toggleMoreBtn: listBtn,
+		colAccessTh: dom.el('th'), colDownTh: dom.el('th'), colUpTh: dom.el('th'), colLastSeenTh: dom.el('th')
+	};
+	const many = Array.from({ length: 10 }, (_, idx) => ({
+		client: { mac: 'aa:bb:cc:00:01:' + String(idx).padStart(2, '0'), name: 'iPhone-' + idx, ip: '192.168.1.' + (10 + idx) },
+		ouiIcons: false, history: []
+	}));
+	const manyRows = new Map();
+	const manyTable = load('dashboard_devices').create(listUi, manyRows, () => {});
+	manyTable.update(many, false, 1000, false, { showAllDevices: false, trafficPeriodMode: 'today', animateToggle: false });
+	check(listBody.children.length === 6, 'collapsed starts with 6 rows');
+	check(listBtn.getAttribute('aria-expanded') === 'false', 'collapsed button aria-expanded is false');
+	const collapsedH = listWrap.getBoundingClientRect().height;
+
+	manyTable.update(many, false, 1000, false, { showAllDevices: true, trafficPeriodMode: 'today', animateToggle: true });
+	check(listBody.children.length === 10, 'expand mounts all 10 rows');
+	check(listBtn.getAttribute('aria-expanded') === 'true', 'expanded button aria-expanded is true');
+	check(listWrap.classList.contains('is-animating'), 'expand runs height animation');
+	check(listWrap.getAnimations().length > 0, 'expand starts Web Animation on tableWrap');
+	listWrap.getAnimations().forEach(a => a.finish());
+	await Promise.all(listWrap.getAnimations().map(a => a.finished.catch(() => {})));
+	await Promise.resolve();
+	check(!listWrap.classList.contains('is-animating'), 'expand clears animating class on finish');
+	const expandedH = listWrap.getBoundingClientRect().height;
+	check(expandedH > collapsedH, 'expanded tableWrap height exceeds collapsed height');
+
+	manyTable.update(many, false, 1000, false, { showAllDevices: false, trafficPeriodMode: 'today', animateToggle: true });
+	check(listWrap.classList.contains('is-animating'), 'collapse runs height animation');
+	check(listWrap.getAnimations().length > 0, 'collapse starts Web Animation on tableWrap');
+	check(listBody.children.length === 10, 'collapse keeps extra rows visible while fading out');
+	listWrap.getAnimations().forEach(a => a.finish());
+	await Promise.all(listWrap.getAnimations().map(a => a.finished.catch(() => {})));
+	await Promise.resolve();
+	check(!listWrap.classList.contains('is-animating'), 'collapse clears animating class on finish');
+	check(listBody.children.length === 6 && manyRows.size === 6, 'collapse prunes extra rows after animation');
+	check(Math.abs(listWrap.getBoundingClientRect().height - collapsedH) <= 1, 'collapse returns to collapsed height');
+
+	// Rapid reversal: expand -> start collapse -> immediately re-expand before collapse completes
+	manyTable.update(many, false, 1000, false, { showAllDevices: true, trafficPeriodMode: 'today', animateToggle: true });
+	manyTable.update(many, false, 1000, false, { showAllDevices: false, trafficPeriodMode: 'today', animateToggle: true });
+	manyTable.update(many, false, 1000, false, { showAllDevices: true, trafficPeriodMode: 'today', animateToggle: true });
+	listWrap.getAnimations().forEach(a => a.finish());
+	await Promise.all(listWrap.getAnimations().map(a => a.finished.catch(() => {})));
+	await Promise.resolve();
+	check(!listWrap.classList.contains('is-animating') && listBody.children.length === 10 && manyRows.size === 10, 'rapid reversal settles cleanly on expanded state');
+
 	document.getElementById('result').textContent = JSON.stringify({ ok: true });
 })().catch(error => { document.getElementById('result').textContent = JSON.stringify({ error: error.stack }); });
 `;

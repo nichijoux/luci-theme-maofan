@@ -13,6 +13,48 @@ var svgNode = dom.svgNode;
 var icon = icons.icon;
 var DEFAULT_VISIBLE_DEVICES = 6;
 function create(ui, rowMap, onOpen) {
+	var animGen = 0;
+	var activeAnims = [];
+	var collapsingMacs = new Set();
+	var pendingPrune = null;
+
+	function prefersReducedMotion() {
+		return typeof window !== 'undefined' && window.matchMedia
+			&& window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	}
+
+	function onAnimDone(anim, cb) {
+		if (anim && anim.finished && typeof anim.finished.then === 'function') {
+			anim.finished.then(cb, cb);
+		} else if (anim) {
+			anim.onfinish = cb;
+			anim.oncancel = cb;
+		}
+	}
+
+	function clearAnimations(runPrune) {
+		animGen++;
+		if (activeAnims.length) {
+			var list = activeAnims;
+			activeAnims = [];
+			list.forEach(function(a) {
+				if (a && typeof a.cancel === 'function')
+					a.cancel();
+			});
+		}
+		collapsingMacs.clear();
+		if (ui.tableWrap)
+			ui.tableWrap.classList.remove('is-animating');
+		if (ui.devicesCard)
+			ui.devicesCard.classList.remove('is-animating');
+		if (pendingPrune) {
+			var fn = pendingPrune;
+			pendingPrune = null;
+			if (runPrune)
+				fn();
+		}
+	}
+
 	function createDeviceRow(mac) {
 		var tr = el('tr');
 
@@ -74,11 +116,27 @@ function create(ui, rowMap, onOpen) {
 		var showAllDevices = options.showAllDevices;
 		var selectedMac = options.selectedMac;
 		var trafficPeriodMode = options.trafficPeriodMode;
+		var animateToggle = !!options.animateToggle;
 		var tbody = ui.tableBody;
+		var wrap = ui.tableWrap;
+		var card = ui.devicesCard;
+		var canAnimate = animateToggle && wrap
+			&& typeof wrap.animate === 'function'
+			&& typeof wrap.getBoundingClientRect === 'function'
+			&& !prefersReducedMotion();
+		var fromWrapH = canAnimate ? wrap.getBoundingClientRect().height : 0;
+		var fromCardH = (canAnimate && card
+			&& typeof card.animate === 'function'
+			&& typeof card.getBoundingClientRect === 'function')
+			? card.getBoundingClientRect().height : 0;
+		var prevCollapsing = new Set(collapsingMacs);
+		clearAnimations(false);
+
 		var limit = showAllDevices ? list.length : DEFAULT_VISIBLE_DEVICES;
 		var visible = list.slice(0, limit);
 		var activeMacs = new Set();
 		var desiredNodes = [];
+		var newlyRevealed = [];
 
 		setText(ui.colAccessTh, isOfflineTab ? '上次接入' : '接入方式');
 		ui.colDownTh.style.display = isOfflineTab ? 'none' : '';
@@ -89,10 +147,13 @@ function create(ui, rowMap, onOpen) {
 			var mac = d.client.mac;
 			activeMacs.add(mac);
 			var entry = rowMap.get(mac);
+			var isNew = !entry || prevCollapsing.has(mac);
 			if (!entry) {
 				entry = createDeviceRow(mac);
 				rowMap.set(mac, entry);
 			}
+			if (isNew)
+				newlyRevealed.push(entry.tr);
 			icons.renderDeviceIcon(entry.devIcoBox, d.client, d.ouiIcons, 'mf-dev-ico');
 
 			entry.tr.classList.toggle('is-selected', mac === selectedMac);
@@ -145,17 +206,30 @@ function create(ui, rowMap, onOpen) {
 			desiredNodes.push(entry.tr);
 		});
 
+		var removedEntries = [];
 		Array.from(rowMap.keys()).forEach(function(mac) {
-			if (!activeMacs.has(mac)) {
-				var old = rowMap.get(mac);
-				if (old.tr.parentNode)
-					old.tr.remove();
-				rowMap.delete(mac);
-			}
+			if (!activeMacs.has(mac))
+				removedEntries.push({ mac: mac, entry: rowMap.get(mac) });
 		});
 
+		function pruneRemoved() {
+			removedEntries.forEach(function(item) {
+				if (item.entry.tr.parentNode)
+					item.entry.tr.remove();
+				rowMap.delete(item.mac);
+			});
+		}
+
+		var keepDuringCollapse = canAnimate && !showAllDevices && removedEntries.length > 0 && fromWrapH > 0;
+		var orderedNodes = keepDuringCollapse
+			? desiredNodes.concat(removedEntries.map(function(item) { return item.entry.tr; }))
+			: desiredNodes;
+
+		if (!keepDuringCollapse)
+			pruneRemoved();
+
 		var cursor = tbody.firstChild;
-		desiredNodes.forEach(function(node) {
+		orderedNodes.forEach(function(node) {
 			if (cursor === node) {
 				cursor = cursor.nextSibling;
 			} else {
@@ -170,17 +244,93 @@ function create(ui, rowMap, onOpen) {
 
 		if (list.length > DEFAULT_VISIBLE_DEVICES) {
 			ui.toggleMoreBtn.style.display = '';
+			ui.toggleMoreBtn.setAttribute('aria-expanded', showAllDevices ? 'true' : 'false');
 			setText(
 				ui.toggleMoreBtn,
 				showAllDevices ? '收起列表' : ('展开全部' + (isOfflineTab ? '离线' : '在线') + '客户端（共 ' + list.length + ' 台）')
 			);
 		} else {
 			ui.toggleMoreBtn.style.display = 'none';
+			ui.toggleMoreBtn.setAttribute('aria-expanded', 'false');
 		}
 
 		if (ui.rowBottom)
 			ui.rowBottom.classList.toggle('is-aligned', !showAllDevices);
 
+		if (keepDuringCollapse) {
+			removedEntries.forEach(function(item) { item.entry.tr.style.display = 'none'; });
+			var toWrapH = wrap.getBoundingClientRect().height;
+			var toCardH = fromCardH > 0 ? card.getBoundingClientRect().height : 0;
+			removedEntries.forEach(function(item) { item.entry.tr.style.display = ''; });
+
+			if (Math.abs(fromWrapH - toWrapH) > 1 || (fromCardH > 0 && Math.abs(fromCardH - toCardH) > 1)) {
+				var myGen = ++animGen;
+				removedEntries.forEach(function(item) { collapsingMacs.add(item.mac); });
+				pendingPrune = pruneRemoved;
+				wrap.classList.add('is-animating');
+				var easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+				var wrapAnim = wrap.animate([
+					{ height: fromWrapH + 'px', overflow: 'hidden' },
+					{ height: toWrapH + 'px', overflow: 'hidden' }
+				], { duration: 200, easing: easing });
+				activeAnims.push(wrapAnim);
+				if (fromCardH > 0 && Math.abs(fromCardH - toCardH) > 1) {
+					card.classList.add('is-animating');
+					activeAnims.push(card.animate([
+						{ height: fromCardH + 'px', overflow: 'hidden' },
+						{ height: toCardH + 'px', overflow: 'hidden' }
+					], { duration: 200, easing: easing }));
+				}
+				removedEntries.slice(0, 24).forEach(function(item) {
+					if (typeof item.entry.tr.animate === 'function') {
+						activeAnims.push(item.entry.tr.animate([
+							{ opacity: 1 },
+							{ opacity: 0 }
+						], { duration: 160, easing: 'ease-out', fill: 'forwards' }));
+					}
+				});
+				onAnimDone(wrapAnim, function() {
+					if (animGen !== myGen)
+						return;
+					clearAnimations(true);
+				});
+			} else {
+				pruneRemoved();
+			}
+		} else if (canAnimate && showAllDevices && fromWrapH > 0) {
+			var expWrapH = wrap.getBoundingClientRect().height;
+			var expCardH = fromCardH > 0 ? card.getBoundingClientRect().height : 0;
+			if (Math.abs(expWrapH - fromWrapH) > 1 || (fromCardH > 0 && Math.abs(expCardH - fromCardH) > 1)) {
+				var expGen = ++animGen;
+				wrap.classList.add('is-animating');
+				var expEasing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+				var expAnim = wrap.animate([
+					{ height: fromWrapH + 'px', overflow: 'hidden' },
+					{ height: expWrapH + 'px', overflow: 'hidden' }
+				], { duration: 220, easing: expEasing });
+				activeAnims.push(expAnim);
+				if (fromCardH > 0 && Math.abs(expCardH - fromCardH) > 1) {
+					card.classList.add('is-animating');
+					activeAnims.push(card.animate([
+						{ height: fromCardH + 'px', overflow: 'hidden' },
+						{ height: expCardH + 'px', overflow: 'hidden' }
+					], { duration: 220, easing: expEasing }));
+				}
+				newlyRevealed.slice(0, 24).forEach(function(tr) {
+					if (typeof tr.animate === 'function') {
+						activeAnims.push(tr.animate([
+							{ opacity: 0, transform: 'translateY(-4px)' },
+							{ opacity: 1, transform: 'translateY(0)' }
+						], { duration: 200, easing: 'ease-out' }));
+					}
+				});
+				onAnimDone(expAnim, function() {
+					if (animGen !== expGen)
+						return;
+					clearAnimations(false);
+				});
+			}
+		}
 	}
 
 	return { update: update };

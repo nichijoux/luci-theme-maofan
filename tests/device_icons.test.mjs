@@ -82,6 +82,11 @@ test('sixteen picker choices have distinct SVG paths and backend save keys', () 
 	const css = readFileSync(new URL('../packages/luci-app-maofan/src/dashboard/04-device-drawer.css', import.meta.url), 'utf8');
 	assert.match(css, /\.mf-icon-picker\s*\{[^}]*repeat\(4, minmax\(0, 1fr\)\)/);
 	assert.doesNotMatch(css, /repeat\(5, minmax\(0, 1fr\)\)/);
+	const devCss = readFileSync(new URL('../packages/luci-app-maofan/src/dashboard/02-devices-and-hardware.css', import.meta.url), 'utf8');
+	for (const [, key] of choices) {
+		assert.match(devCss, new RegExp(`\\.mf-dashboard \\[data-mf-icon="${key}"\\]`), `light color token for ${key}`);
+		assert.match(devCss, new RegExp(`html\\[data-darkmode="true"\\] \\.mf-dashboard \\[data-mf-icon="${key}"\\]`), `dark color token for ${key}`);
+	}
 });
 
 test('RPC schema forwards the OUI setting and every manual device category', async () => {

@@ -8,6 +8,80 @@ var el = dom.el;
 var add = dom.add;
 var setText = dom.setText;
 
+function formatUsedTotal(used, total) {
+	var uStr = core.bytes(used);
+	var tStr = core.bytes(total);
+	var um = /^([0-9.]+)\s*(\S+)$/.exec(uStr);
+	var tm = /^([0-9.]+)\s*(\S+)$/.exec(tStr);
+	if (um && tm && um[2] === tm[2])
+		return um[1] + ' / ' + tm[1] + ' ' + tm[2];
+	return uStr + ' / ' + tStr;
+}
+
+// Reject inconsistent snapshots rather than showing invalid data as an empty resource.
+function resourceUsage(total, available) {
+	if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(available)
+		|| available < 0 || available > total)
+		return null;
+	var used = total - available;
+	return { total: total, available: available, used: used, percent: (used / total) * 100 };
+}
+
+function createResource(name, label) {
+	var value = dom.svgNode('text', {
+		'class': 'mf-resource-value', x: 32, y: 32,
+		'text-anchor': 'middle', 'dominant-baseline': 'central'
+	});
+	var arc = dom.svgNode('circle', {
+		'class': 'mf-resource-arc', cx: 32, cy: 32, r: 27,
+		pathLength: 100, 'stroke-dasharray': '100 100',
+		'stroke-dashoffset': 100, transform: 'rotate(-90 32 32)'
+	});
+	var ring = add(dom.svgNode('svg', {
+		'class': 'mf-resource-ring', viewBox: '0 0 64 64', width: 56, height: 56,
+		'aria-hidden': 'true', focusable: 'false'
+	}), [
+		dom.svgNode('circle', { 'class': 'mf-resource-track', cx: 32, cy: 32, r: 27 }),
+		arc,
+		value
+	]);
+	var detail = el('span', 'mf-resource-detail');
+	var status = el('span', 'mf-resource-status');
+	var item = add(el('div', 'mf-resource'), [
+		ring,
+		add(el('div', 'mf-resource-copy'), [
+			el('span', 'mf-resource-name', label),
+			el('span', 'mf-resource-caption', '已用 / 总计')
+		]),
+		detail,
+		status
+	]);
+	item.setAttribute('role', 'img');
+	item.setAttribute('data-resource', name);
+
+	function update(usage, tone, warning) {
+		var percent = usage ? usage.percent : null;
+		var text = usage ? percent.toFixed(0) + '%' : '—';
+		var description = usage
+			? label + '：已用 ' + core.bytes(usage.used) + '，总计 ' + core.bytes(usage.total)
+				+ '，使用率 ' + text + '，可用 ' + core.bytes(usage.available) + (warning ? '，' + warning : '')
+			: label + '：数据不可用';
+		item.className = 'mf-resource tone-' + (usage ? tone : 'unknown');
+		item.setAttribute('aria-label', description);
+		item.title = description;
+		setText(value, text);
+		arc.setAttribute('stroke-dashoffset', usage ? (100 - percent).toFixed(3) : '100');
+		// A rounded zero-length SVG stroke can leave a dot at 12 o'clock.
+		arc.setAttribute('visibility', percent > 0 ? 'visible' : 'hidden');
+		setText(detail, usage ? formatUsedTotal(usage.used, usage.total) : '数据不可用');
+		setText(status, usage && warning ? warning : '');
+		status.hidden = !usage || !warning;
+	}
+
+	update(null);
+	return { el: item, update: update };
+}
+
 function create(heading, api, onFeaturesSaved) {
 	var hwCard = el('section', 'mf-card mf-hw-card');
 
@@ -27,25 +101,9 @@ function create(heading, api, onFeaturesSaved) {
 		cpuSpecEl
 	]);
 
-	var memPctEl = el('strong', 'mf-hw-pct', '—');
-	var memBarFill = el('div', 'mf-bar-fill mf-bar-down');
-	var memDetailEl = el('span', 'mf-note mf-hw-right', '');
-	var hwMemRow = add(el('div', 'mf-hw-row mf-hw-metric-grid'), [
-		el('span', 'mf-hw-label', '内存'),
-		memPctEl,
-		add(el('div', 'mf-bar-track mf-hw-bar'), [memBarFill]),
-		memDetailEl
-	]);
-
-	var storagePctEl = el('strong', 'mf-hw-pct', '—');
-	var storageFill = el('div', 'mf-bar-fill mf-bar-down');
-	var storageValEl = el('span', 'mf-note mf-hw-right', '—');
-	var hwStorageRow = add(el('div', 'mf-hw-row mf-hw-metric-grid'), [
-		el('span', 'mf-hw-label', '存储'),
-		storagePctEl,
-		add(el('div', 'mf-bar-track mf-hw-bar'), [storageFill]),
-		storageValEl
-	]);
+	var memoryResource = createResource('memory', '内存');
+	var storageResource = createResource('storage', '存储');
+	var resources = add(el('div', 'mf-hw-resources'), [memoryResource.el, storageResource.el]);
 
 	var tempGrid = el('div', 'mf-temp-grid');
 	var hwTempBlock = add(el('div', 'mf-hw-row mf-hw-temp-grid'), [
@@ -63,8 +121,7 @@ function create(heading, api, onFeaturesSaved) {
 	add(hwCard, [
 		heading,
 		hwCpuRow,
-		hwMemRow,
-		hwStorageRow,
+		resources,
 		hwTempBlock,
 		featureControls.el
 	]);
@@ -89,47 +146,22 @@ function create(heading, api, onFeaturesSaved) {
 		}
 		setText(cpuSpecEl, cpuSpecParts.join(' · ') || '—');
 
-		function formatUsedTotal(used, total) {
-			if (used == null || total == null)
-				return '—';
-			var uStr = core.bytes(used);
-			var tStr = core.bytes(total);
-			var um = /^([0-9.]+)\s*(\S+)$/.exec(uStr);
-			var tm = /^([0-9.]+)\s*(\S+)$/.exec(tStr);
-			if (um && tm && um[2] === tm[2])
-				return um[1] + ' / ' + tm[1] + ' ' + tm[2];
-			return uStr + ' / ' + tStr;
-		}
-
 		var memory = s.memory || {};
 		var memAvail = memory.available == null ? memory.free : memory.available;
-		var memUsedBytes = memory.total && memAvail != null ? Math.max(0, memory.total - memAvail) : null;
-		var memPct = (memory.total && memUsedBytes != null) ? (memUsedBytes / memory.total) * 100 : null;
-		setText(memPctEl, memPct == null ? '—' : memPct.toFixed(0) + '%');
-		memBarFill.style.width = memPct == null ? '0%' : Math.min(100, memPct).toFixed(1) + '%';
-		memBarFill.className = 'mf-bar-fill ' + (memPct >= 85 ? 'mf-bar-danger' : (memPct >= 70 ? 'mf-bar-warn' : 'mf-bar-down'));
-		setText(memDetailEl, formatUsedTotal(memUsedBytes, memory.total));
-		if (memUsedBytes != null && memory.total)
-			memDetailEl.title = '已用 ' + core.bytes(memUsedBytes) + ' · 可用 ' + core.bytes(memAvail) + ' · 总计 ' + core.bytes(memory.total);
+		var memUsage = resourceUsage(memory.total, memAvail);
+		var memPct = memUsage ? memUsage.percent : null;
+		memoryResource.update(memUsage, memPct >= 85 ? 'danger' : (memPct >= 70 ? 'warn' : 'normal'));
 
-		var storage = s.storage;
-		var availBytes = storage ? storage.bavail * storage.frsize : null;
-		var totalBytes = (storage && storage.btotal) ? storage.btotal * storage.frsize : null;
-		var usedStorageBytes = (totalBytes != null && availBytes != null) ? Math.max(0, totalBytes - availBytes) : null;
-		var storageLow = availBytes != null && availBytes < 2 * 1048576;
-		var usedStoragePct = (totalBytes && usedStorageBytes != null)
-			? Math.min(100, Math.max(2, (usedStorageBytes / totalBytes) * 100))
-			: null;
-		setText(storagePctEl, usedStoragePct != null ? usedStoragePct.toFixed(0) + '%' : '—');
-		storageFill.style.width = usedStoragePct != null ? usedStoragePct.toFixed(1) + '%' : '0%';
-		storageFill.className = 'mf-bar-fill ' + (storageLow ? 'mf-bar-danger' : (usedStoragePct >= 80 ? 'mf-bar-warn' : 'mf-bar-down'));
-		var storageText = (usedStorageBytes != null && totalBytes)
-			? (formatUsedTotal(usedStorageBytes, totalBytes) + (storageLow ? ' (空间不足)' : ''))
-			: (availBytes != null ? ('剩余 ' + core.bytes(availBytes)) : '—');
-		setText(storageValEl, storageText);
-		storageValEl.className = 'mf-note mf-hw-right' + (storageLow ? ' is-warn' : '');
-		if (usedStorageBytes != null && totalBytes)
-			storageValEl.title = '已用 ' + core.bytes(usedStorageBytes) + ' · 剩余 ' + core.bytes(availBytes) + ' · 总计 ' + core.bytes(totalBytes);
+		var storage = s.storage || {};
+		var storageUsage = null;
+		if (Number.isFinite(storage.btotal) && storage.btotal > 0
+			&& Number.isFinite(storage.bavail) && storage.bavail >= 0 && storage.bavail <= storage.btotal
+			&& Number.isFinite(storage.frsize) && storage.frsize > 0)
+			storageUsage = resourceUsage(storage.btotal * storage.frsize, storage.bavail * storage.frsize);
+		var storageLow = storageUsage && storageUsage.available < 2 * 1048576;
+		var storagePct = storageUsage ? storageUsage.percent : null;
+		storageResource.update(storageUsage, storageLow ? 'danger' : (storagePct >= 80 ? 'warn' : 'normal'),
+			storageLow ? '空间不足' : '');
 
 		// Temperature display: 'grid' (default classic 2-col) or 'stack' (B-mode aligned with CPU/Mem/Storage)
 		var tempLayout = (s.settings && s.settings.temp_layout === 'stack') ? 'stack' : 'grid';

@@ -171,9 +171,46 @@ local last_nlbw_check_mono = -300
 local ct_enabled_tried = false
 local ct_flow_baselines = {}
 local ct_totals = {}
+local tproxy_flow_baselines = {}
+local tproxy_totals = {}
+local prev_tproxy_totals = nil
+local ss_bin = false
 local ct_last_poll_mono = -CT_POLL_INTERVAL
 local lan_ip_to_mac = {}
 local lan_self_ip = nil
+local router_ip_set = {}
+
+local function resolve_ss_bin()
+	if ss_bin ~= false then return ss_bin end
+	for _, p in ipairs({ "/usr/sbin/ss", "/sbin/ss", "/usr/bin/ss", "/bin/ss" }) do
+		if common.fs_access(p, "x") then
+			ss_bin = p
+			return ss_bin
+		end
+	end
+	ss_bin = nil
+	return nil
+end
+
+local function sample_tproxy_sockets()
+	local bin = resolve_ss_bin()
+	if not bin or not next(lan_ip_to_mac) then return nil end
+	local raw = common.run_cmd(bin .. " -tin state established 2>/dev/null", 131072)
+	if not raw or #raw == 0 then return nil end
+	return ct_acct.parse_ss_tproxy(raw, lan_ip_to_mac, router_ip_set)
+end
+
+local function normalize_ip(ip)
+	return ip and ip:find(":", 1, true) and ip:lower() or ip
+end
+
+local function refresh_router_ips(wan_info)
+	local ips = wan_mod.collect_router_ips((wan_info and wan_info.dump_list) or {})
+	local next_ips = {}
+	for ip in pairs(ips) do next_ips[normalize_ip(ip)] = true end
+	if lan_self_ip then next_ips[normalize_ip(lan_self_ip)] = true end
+	router_ip_set = next_ips
+end
 
 local function probe_all_gateways(mono, wan_info)
 	local active = {}
@@ -473,79 +510,77 @@ local function poll_conntrack_accounting(mono)
 	local conn_by_ip = {}
 
 	local has_any_bytes = false
+	local ss_flows = sample_tproxy_sockets()
+	local matched_ss = {}
 	for line in f:lines() do
-		local src, dst = line:match("%ssrc=([0-9a-fA-F:.]+)%s+dst=([0-9a-fA-F:.]+)")
-		if src and dst then
-			conn_by_ip[src] = (conn_by_ip[src] or 0) + 1
-			if dst ~= src then conn_by_ip[dst] = (conn_by_ip[dst] or 0) + 1 end
+		local src, dst, reply_src, reply_dst = ct_acct.conntrack_endpoints(line)
+		if src then conn_by_ip[src] = (conn_by_ip[src] or 0) + 1 end
+		if dst and dst ~= src then conn_by_ip[dst] = (conn_by_ip[dst] or 0) + 1 end
+		if reply_src and reply_src ~= src and reply_src ~= dst then
+			conn_by_ip[reply_src] = (conn_by_ip[reply_src] or 0) + 1
+		end
+		if reply_dst and reply_dst ~= src and reply_dst ~= dst and reply_dst ~= reply_src then
+			conn_by_ip[reply_dst] = (conn_by_ip[reply_dst] or 0) + 1
 		end
 		if #line > 0 and not nlbw_available then
-			local parts = common.split_ws(line)
-			local plen = #parts
-			if plen >= 12 then
-				local proto = parts[3]
-				local s1, d1, sp1, dp1, b1 = nil, nil, "", "", nil
-				local s2, b2 = nil, nil
-				for i = 5, plen do
-					local tok = parts[i]
-					local p4 = tok:sub(1, 4)
-					if p4 == "src=" then
-						if s1 == nil then s1 = tok:sub(5)
-						elseif s2 == nil then s2 = tok:sub(5) end
-					elseif p4 == "dst=" then
-						if d1 == nil then d1 = tok:sub(5) end
-					else
-						local p6 = tok:sub(1, 6)
-						if p6 == "sport=" then
-							if #sp1 == 0 then sp1 = tok:sub(7) end
-						elseif p6 == "dport=" then
-							if #dp1 == 0 then dp1 = tok:sub(7) end
-						elseif p6 == "bytes=" then
-							if b1 == nil then b1 = tonumber(tok:sub(7))
-							elseif b2 == nil then b2 = tonumber(tok:sub(7)); break end
-						end
-					end
+			local flow = ct_acct.parse_conntrack_line(line, lan_ip_to_mac, router_ip_set)
+			if flow then
+				has_any_bytes = true
+				local rx, tx = flow.rx, flow.tx
+				local sflow = ss_flows and flow.tcp_key and ss_flows[flow.tcp_key] or nil
+				if sflow then
+					matched_ss[flow.tcp_key] = true
+					if sflow.rx > rx then rx = sflow.rx end
+					if sflow.tx > tx then tx = sflow.tx end
 				end
-				if b1 ~= nil and b2 ~= nil and s1 and d1 then
-					has_any_bytes = true
-					local s1k = s1:find(":", 1, true) and s1:lower() or s1
-					local d1k = d1:find(":", 1, true) and d1:lower() or d1
-					local s2k = s2 and (s2:find(":", 1, true) and s2:lower() or s2) or nil
-					local m1 = lan_ip_to_mac[s1k]
-					local m2 = lan_ip_to_mac[d1k]
-					local m2r = s2k and lan_ip_to_mac[s2k] or nil
-
-					local mac, rx, tx = nil, 0, 0
-					if m1 and not m2 and d1k ~= lan_self_ip then
-						mac, tx, rx = m1, b1, b2
-					elseif not m1 and s1k ~= lan_self_ip and (m2 or m2r) then
-						mac, rx, tx = (m2 or m2r), b1, b2
-					end
-
-					if mac then
-						local fkey = proto .. "|" .. s1k .. "|" .. sp1 .. "|" .. d1k .. "|" .. dp1
-						local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, fkey, rx, tx, mono)
-						if not ct_totals[mac] then ct_totals[mac] = { rx = 0, tx = 0 } end
-						if drx > 0 then ct_totals[mac].rx = ct_totals[mac].rx + drx end
-						if dtx > 0 then ct_totals[mac].tx = ct_totals[mac].tx + dtx end
-					end
-				end
+				local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, flow.tcp_key or flow.key,
+					rx, tx, mono)
+				if not ct_totals[flow.mac] then ct_totals[flow.mac] = { rx = 0, tx = 0 } end
+				if drx > 0 then ct_totals[flow.mac].rx = ct_totals[flow.mac].rx + drx end
+				if dtx > 0 then ct_totals[flow.mac].tx = ct_totals[flow.mac].tx + dtx end
 			end
 		end
 	end
 	f:close()
+	if ss_flows then
+		if not nlbw_available then
+			for tcp_key, sflow in pairs(ss_flows) do
+				if not matched_ss[tcp_key] then
+					has_any_bytes = true
+					local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, sflow.key,
+						sflow.rx, sflow.tx, mono)
+					if not ct_totals[sflow.mac] then ct_totals[sflow.mac] = { rx = 0, tx = 0 } end
+					if drx > 0 then ct_totals[sflow.mac].rx = ct_totals[sflow.mac].rx + drx end
+					if dtx > 0 then ct_totals[sflow.mac].tx = ct_totals[sflow.mac].tx + dtx end
+				end
+			end
+		else
+			for _, sflow in pairs(ss_flows) do
+				local drx, dtx = ct_acct.sample_conntrack_flow(tproxy_flow_baselines, sflow.key,
+					sflow.rx, sflow.tx, mono)
+				if not tproxy_totals[sflow.mac] then tproxy_totals[sflow.mac] = { rx = 0, tx = 0 } end
+				if drx > 0 then tproxy_totals[sflow.mac].rx = tproxy_totals[sflow.mac].rx + drx end
+				if dtx > 0 then tproxy_totals[sflow.mac].tx = tproxy_totals[sflow.mac].tx + dtx end
+			end
+			ct_acct.prune_conntrack_flows(tproxy_flow_baselines, mono)
+		end
+	end
 	common.cache_write("conn-by-ip", common.obj(conn_by_ip))
 	ct_acct.prune_conntrack_flows(ct_flow_baselines, mono)
 	local acct_now = common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or ""
 	return has_any_bytes or acct_now == "1"
 end
 
-local function clone_ct_totals()
+local function clone_totals_map(src_map)
 	local out = {}
-	for mac, v in pairs(ct_totals) do
+	for mac, v in pairs(src_map) do
 		out[mac] = { rx = v.rx, tx = v.tx }
 	end
 	return out
+end
+
+local function clone_ct_totals()
+	return clone_totals_map(ct_totals)
 end
 
 write_daily_ram(os.time())
@@ -697,6 +732,7 @@ while true do
 
 	-- 1. Aggregated multi-WAN / bypass LAN counters & rate history
 	local wan_info = wan_mod.discover_wans(cfg, ubus_call)
+	refresh_router_ips(wan_info)
 	local primary = wan_info.primary
 	if wan_sig ~= nil and wan_info.signature ~= wan_sig then
 		wan_samples = common.arr()
@@ -833,6 +869,7 @@ while true do
 
 		local today_k = date_key(now)
 		local need_daily_write = roster_changed or daily_dirty
+		local cur_tproxy = nlbw_available and clone_totals_map(tproxy_totals) or nil
 		if totals ~= nil then
 			if prev_totals ~= nil and prev_totals_mono ~= nil then
 				local dt_dev = mono - prev_totals_mono
@@ -843,18 +880,30 @@ while true do
 				if dt_dev >= min_dt and dt_dev <= 120 then
 					local day_bucket = daily_days[today_k]
 					local day_changed = false
-					for mac, cur in pairs(totals) do
+					local all_macs = {}
+					for mac in pairs(totals) do all_macs[mac] = true end
+					if cur_tproxy then
+						for mac in pairs(cur_tproxy) do all_macs[mac] = true end
+					end
+					for mac in pairs(all_macs) do
+						local cur = totals[mac]
 						local before = prev_totals[mac]
-						if not before then
+						local tp_cur = cur_tproxy and cur_tproxy[mac] or nil
+						local tp_prev = prev_tproxy_totals and prev_tproxy_totals[mac] or nil
+						local tp_drx = (tp_cur and tp_prev and tp_cur.rx >= tp_prev.rx) and (tp_cur.rx - tp_prev.rx) or 0
+						local tp_dtx = (tp_cur and tp_prev and tp_cur.tx >= tp_prev.tx) and (tp_cur.tx - tp_prev.tx) or 0
+						if not before and not (tp_cur and tp_prev) then
 							if not devices[mac] then
 								devices[mac] = { rx = nil, tx = nil, history = common.arr(), seen = now }
 							else
 								devices[mac].seen = now
 							end
 						else
-							local drx = cur.rx - before.rx
-							local dtx = cur.tx - before.tx
-							if drx >= 0 and dtx >= 0 then
+							local drx = (cur and before and cur.rx >= before.rx) and (cur.rx - before.rx) or 0
+							local dtx = (cur and before and cur.tx >= before.tx) and (cur.tx - before.tx) or 0
+							if tp_drx > drx then drx = tp_drx end
+							if tp_dtx > dtx then dtx = tp_dtx end
+							if (cur and before and cur.rx >= before.rx and cur.tx >= before.tx) or tp_drx > 0 or tp_dtx > 0 then
 								local rx_rate = common.round(drx / dt_dev)
 								local tx_rate = common.round(dtx / dt_dev)
 								local entry = devices[mac] or { rx = nil, tx = nil, history = common.arr(), seen = now }
@@ -885,6 +934,7 @@ while true do
 				end
 			end
 			prev_totals = totals
+			prev_tproxy_totals = cur_tproxy
 			prev_totals_mono = mono
 
 			for mac, entry in pairs(devices) do

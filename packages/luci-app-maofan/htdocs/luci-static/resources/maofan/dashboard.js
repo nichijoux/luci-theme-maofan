@@ -34,6 +34,7 @@ function mount(root, api) {
 	var samples = [];
 	var trafficView = '15m'; // '15m' | 'today' | '7d'
 	var showAllDevices = false;
+	var pendingDevicesAnimate = false;
 	var clientTabMode = 'online'; // 'online' | 'offline'
 	var trafficPeriodMode = 'today'; // 'today' | 'period' (month)
 	var stopped = false;
@@ -190,6 +191,7 @@ function mount(root, api) {
 			setClientTab: function(mode) {
 				clientTabMode = mode;
 				showAllDevices = false;
+				pendingDevicesAnimate = false;
 				if (latest) updateView(latest);
 			},
 			setTrafficPeriod: function(mode) {
@@ -198,6 +200,7 @@ function mount(root, api) {
 			},
 			toggleDevices: function() {
 				showAllDevices = !showAllDevices;
+				pendingDevicesAnimate = true;
 				if (latest) updateView(latest);
 			},
 			onFeatures: function(features) {
@@ -640,8 +643,13 @@ function mount(root, api) {
 		var isOfflineTab = clientTabMode === 'offline';
 		var activeList = isOfflineTab ? offlineList : onlineList;
 		var acctAvail = !!(s.accounting && s.accounting.available);
+		var animateToggle = pendingDevicesAnimate;
+		pendingDevicesAnimate = false;
 		deviceTable.update(activeList, isOfflineTab, s.time, acctAvail, {
-			showAllDevices: showAllDevices, selectedMac: selectedMac, trafficPeriodMode: trafficPeriodMode
+			showAllDevices: showAllDevices,
+			selectedMac: selectedMac,
+			trafficPeriodMode: trafficPeriodMode,
+			animateToggle: animateToggle
 		});
 		if (deviceDrawer) deviceDrawer.sync(allDeviceList);
 		setText(ui.emptyClientsEl, isOfflineTab ? '暂无离线客户端记录' : '暂无在线客户端');

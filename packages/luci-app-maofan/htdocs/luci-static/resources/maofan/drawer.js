@@ -168,6 +168,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	ICON_CHOICES.forEach(function(choice) {
 		var b = el('button', 'mf-icon-opt');
 		b.type = 'button';
+		b.setAttribute('data-mf-icon', choice.key);
 		var icKey = choice.key === 'auto' ? 'sparkles' : choice.key;
 		add(b, [
 			helpers.icon(icKey, 'mf-icon-opt-svg'),

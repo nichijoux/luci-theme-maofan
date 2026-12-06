@@ -394,6 +394,8 @@ function create(root, api, events) {
 		colUpTh: colUpTh,
 		colLastSeenTh: colLastSeenTh,
 		totalColTh: totalColTh,
+		devicesCard: devicesCard,
+		tableWrap: tableWrap,
 		tableBody: tableBody,
 		emptyClientsEl: emptyClientsEl,
 		toggleMoreBtn: toggleMoreBtn,
