@@ -23,7 +23,7 @@ var formatWanProto = format.formatWanProto;
 var guessDeviceIcon = format.guessDeviceIcon;
 var copyText = dom.copyText;
 
-var VERSION = '1.4.2-r4';
+var VERSION = '1.4.5-r1';
 
 function mount(root, api) {
 	var control = controls.create();
@@ -156,8 +156,13 @@ function mount(root, api) {
 					setText(node, settings.brand_title);
 				});
 			}
-			if (latest)
+			if (latest) {
+				if (latest.update && settings.update_check !== undefined)
+					latest.update = Object.assign({}, latest.update, { enabled: settings.update_check !== false });
+				if (releaseUpdate && settings.update_check !== undefined)
+					releaseUpdate.syncEnabled(settings.update_check !== false, latest.update);
 				updateView(latest);
+			}
 		}
 		selectedWanName = null;
 		needHistory = true;
@@ -172,8 +177,13 @@ function mount(root, api) {
 			schedule(300);
 		} catch (e) {
 			errorText = '无法开始检测：' + (e.message || e);
-			if (latest)
+			if (latest) {
+				if (latest.update && settings.update_check !== undefined)
+					latest.update = Object.assign({}, latest.update, { enabled: settings.update_check !== false });
+				if (releaseUpdate && settings.update_check !== undefined)
+					releaseUpdate.syncEnabled(settings.update_check !== false, latest.update);
 				updateView(latest);
+			}
 		}
 	}
 
@@ -225,7 +235,16 @@ function mount(root, api) {
 		};
 		releaseUpdate = releaseUpdates.create(root, VERSION, overlayHelpers);
 		ui.topLeft.appendChild(releaseUpdate.trigger);
-		settingsModal = settingsDialog.create(root, api.settingsSave, overlayHelpers, onSettingsSaved);
+		var settingsHelpers = Object.assign({}, overlayHelpers, {
+			version: VERSION,
+			checkUpdate: function() {
+				return releaseUpdate.checkNow(latest && latest.update);
+			},
+			openUpdate: function() {
+				releaseUpdate.openLatest();
+			}
+		});
+		settingsModal = settingsDialog.create(root, api.settingsSave, settingsHelpers, onSettingsSaved);
 		connModal = connections.createConnectionsModal(root, api, overlayHelpers);
 		deviceDrawer = drawer.createDeviceDrawer(root, api, overlayHelpers, {
 			onViewConnections: function(target) {

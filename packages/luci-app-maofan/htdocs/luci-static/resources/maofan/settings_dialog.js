@@ -83,6 +83,100 @@ function create(root, saveSettings, helpers, onSaved) {
 		el('span', '', '开启静默版本更新提醒（每 24 小时检查一次）')
 	]);
 
+	var checkingUpdate = false;
+	var verLabel = el('span', 'mf-set-ver-text', helpers.version ? ('当前版本 v' + helpers.version) : 'GitHub 最新发布版本');
+	var checkUpdBtn = el('button', 'mf-btn mf-btn-xs', '检查更新');
+	checkUpdBtn.type = 'button';
+	var updBar = add(el('div', 'mf-set-update-bar'), [verLabel, checkUpdBtn]);
+	var updStatusEl = el('div', 'mf-set-update-status');
+	updStatusEl.style.display = 'none';
+	if (typeof helpers.checkUpdate !== 'function')
+		updBar.style.display = 'none';
+
+	function renderUpdateStatus(result) {
+		if (!result) {
+			updStatusEl.style.display = 'none';
+			return;
+		}
+		var cls = 'mf-set-update-status ';
+		var textNode;
+		var actions = [];
+		if (result.status === 'update') {
+			cls += 'is-info';
+			var dateNote = (result.info && result.info.date) ? ('（' + result.info.date + '）') : '';
+			textNode = el('span', '', '发现新版本 v' + result.latest + dateNote);
+			if (typeof helpers.openUpdate === 'function') {
+				var detailBtn = el('button', 'mf-set-update-link', '查看说明');
+				detailBtn.type = 'button';
+				detailBtn.onclick = function() {
+					close();
+					helpers.openUpdate();
+				};
+				actions.push(detailBtn);
+			}
+			if (result.releaseUrl) {
+				var relLink = el('a', 'mf-set-update-link', '前往发布页 ↗');
+				relLink.href = result.releaseUrl;
+				relLink.target = '_blank';
+				relLink.rel = 'noreferrer';
+				actions.push(relLink);
+			}
+		} else if (result.status === 'latest') {
+			cls += 'is-ok';
+			var verStr = result.latest || result.current || helpers.version || '';
+			textNode = el('span', '', '当前已是最新版本' + (verStr ? ('（v' + verStr + '）') : ''));
+			if (result.releaseUrl) {
+				var latestLink = el('a', 'mf-set-update-link', '发布页 ↗');
+				latestLink.href = result.releaseUrl;
+				latestLink.target = '_blank';
+				latestLink.rel = 'noreferrer';
+				actions.push(latestLink);
+			}
+		} else {
+			cls += 'is-err';
+			textNode = el('span', '', '检查失败：' + (result.message || '网络异常'));
+			if (result.releaseUrl) {
+				var errLink = el('a', 'mf-set-update-link', '手动查看 ↗');
+				errLink.href = result.releaseUrl;
+				errLink.target = '_blank';
+				errLink.rel = 'noreferrer';
+				actions.push(errLink);
+			}
+		}
+		updStatusEl.className = cls;
+		var nodes = [textNode];
+		if (actions.length)
+			nodes.push(add(el('span', 'mf-set-update-actions'), actions));
+		if (typeof updStatusEl.replaceChildren === 'function')
+			updStatusEl.replaceChildren.apply(updStatusEl, nodes);
+		else {
+			updStatusEl.children = [];
+			add(updStatusEl, nodes);
+		}
+		updStatusEl.style.display = '';
+	}
+
+	checkUpdBtn.onclick = async function() {
+		if (checkingUpdate || typeof helpers.checkUpdate !== 'function')
+			return;
+		checkingUpdate = true;
+		checkUpdBtn.disabled = true;
+		setText(checkUpdBtn, '检查中…');
+		updStatusEl.className = 'mf-set-update-status is-muted';
+		setText(updStatusEl, '正在向 GitHub 查询最新版本…');
+		updStatusEl.style.display = '';
+		try {
+			var res = await helpers.checkUpdate();
+			renderUpdateStatus(res);
+		} catch (e) {
+			renderUpdateStatus({ status: 'error', message: (e && e.message) || '网络异常' });
+		} finally {
+			checkingUpdate = false;
+			checkUpdBtn.disabled = false;
+			setText(checkUpdBtn, '检查更新');
+		}
+	};
+
 	var ouiCheck = document.createElement('input');
 	ouiCheck.type = 'checkbox';
 	ouiCheck.className = 'mf-set-checkbox';
@@ -109,7 +203,7 @@ function create(root, saveSettings, helpers, onSaved) {
 		makeField('自定义品牌标题', [brandInput]),
 		makeField('登录页壁纸模式', [wpSelect.el]),
 		makeField('设备图标', [ouiLabel, ouiHint]),
-		updLabel,
+		makeField('版本更新', [updBar, updStatusEl, updLabel]),
 		msgEl
 	]);
 
@@ -236,6 +330,7 @@ function create(root, saveSettings, helpers, onSaved) {
 			wpSelect.setOptions(options, wm);
 			updCheck.checked = st.update_check !== false;
 			ouiCheck.checked = st.oui_icons === true;
+			renderUpdateStatus(null);
 			setMsg('', false);
 			if (!openState) {
 				openState = true;

@@ -178,14 +178,14 @@
 		<meta charset="utf-8">
 		<title><%=page_title%> - LuCI</title>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-		<script src="<%=media%>/appearance.js?v=1.4.2-r4"></script>
+		<script src="<%=media%>/appearance.js?v=1.4.5-r1"></script>
 		<script>
 			try {
 				if (localStorage.getItem('maofan-sidebar') === 'collapsed')
 					document.documentElement.setAttribute('data-sidebar', 'collapsed');
 			} catch (e) {}
 		</script>
-		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.4.2-r4">
+		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.4.5-r1">
 		<link rel="icon" href="<%=media%>/cat-logo.svg" type="image/svg+xml">
 		<% if node and node.css then %>
 		<link rel="stylesheet" href="<%=resource%>/<%=node.css%>">

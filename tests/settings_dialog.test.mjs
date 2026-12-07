@@ -16,7 +16,7 @@ function element(tag, className = '', textContent = '') {
 	};
 }
 
-function mount(response) {
+function mount(response, extraHelpers = {}) {
 	const root = element('div');
 	const dom = {
 		el: element,
@@ -32,7 +32,7 @@ function mount(response) {
 		baseclass, dom, { createElement: element }, callback => callback(), () => {}
 	);
 	const selects = new Map();
-	const helpers = {
+	const helpers = Object.assign({
 		icon: () => element('svg'),
 		createSelect({ ariaLabel }) {
 			const select = {
@@ -49,7 +49,7 @@ function mount(response) {
 		unlockScroll() {},
 		closeSelects() {},
 		formatWanProto: value => value
-	};
+	}, extraHelpers);
 	const requests = [];
 	const applied = [];
 	const view = dialog.create(root, async settings => {
@@ -65,6 +65,8 @@ function mount(response) {
 	return {
 		view, selects, requests, applied, nodes,
 		save: nodes.find(node => node.tag === 'button' && node.textContent === '保存并应用'),
+		checkUpdateBtn: nodes.find(node => node.tag === 'button' && node.textContent === '检查更新'),
+		updateStatus: nodes.find(node => node.className === 'mf-set-update-status'),
 		feedback: nodes.find(node => node.className === 'mf-set-msg')
 	};
 }
@@ -110,4 +112,40 @@ test('ubus errors and invalid replies never apply settings', async () => {
 		assert.match(fixture.feedback.textContent, /^保存失败/);
 		assert.equal(fixture.save.disabled, false);
 	}
+});
+
+test('manual update check button shows latest, available update, and error states', async () => {
+	let opened = 0;
+	let result = { status: 'latest', current: '1.4.2-r4', latest: '1.4.2-r4', releaseUrl: 'https://github.com/nichijoux/luci-theme-maofan/releases' };
+	const fixture = mount({ ok: true, settings: {} }, {
+		version: '1.4.2-r4',
+		checkUpdate: async () => result,
+		openUpdate: () => { opened++; }
+	});
+	fixture.view.open({});
+	assert.equal(fixture.updateStatus.style.display, 'none');
+
+	await fixture.checkUpdateBtn.onclick();
+	assert.match(fixture.updateStatus.className, /is-ok/);
+	assert.equal(fixture.updateStatus.children[0].textContent, '当前已是最新版本（v1.4.2-r4）');
+	assert.equal(fixture.checkUpdateBtn.disabled, false);
+
+	result = {
+		status: 'update',
+		current: '1.4.2-r4',
+		latest: '1.4.3-r1',
+		info: { date: '2026-12-08' },
+		releaseUrl: 'https://github.com/nichijoux/luci-theme-maofan/releases/tag/v1.4.3-r1'
+	};
+	await fixture.checkUpdateBtn.onclick();
+	assert.match(fixture.updateStatus.className, /is-info/);
+	assert.equal(fixture.updateStatus.children[0].textContent, '发现新版本 v1.4.3-r1（2026-12-08）');
+	const detailBtn = fixture.updateStatus.children[1].children.find(n => n.tag === 'button');
+	detailBtn.onclick();
+	assert.equal(opened, 1);
+
+	result = { status: 'error', message: '连接 GitHub 超时', releaseUrl: 'https://github.com/nichijoux/luci-theme-maofan/releases' };
+	await fixture.checkUpdateBtn.onclick();
+	assert.match(fixture.updateStatus.className, /is-err/);
+	assert.equal(fixture.updateStatus.children[0].textContent, '检查失败：连接 GitHub 超时');
 });

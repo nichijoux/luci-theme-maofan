@@ -777,6 +777,56 @@ html:has(.mf-changelog[open]) body {
 	font-size: 16px;
 }
 
+.mf-changelog-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.mf-changelog-update {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 12px;
+	padding: 9px 16px;
+	border-bottom: 1px solid var(--mf-border);
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1.45;
+}
+
+.mf-changelog-update[hidden] {
+	display: none;
+}
+
+.mf-changelog-update.is-muted {
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+}
+
+.mf-changelog-update.is-ok {
+	background: var(--mf-ok-bg);
+	color: var(--mf-ok-fg);
+}
+
+.mf-changelog-update.is-info {
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+}
+
+.mf-changelog-update.is-err {
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+}
+
+.mf-changelog-update a {
+	color: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
 .mf-changelog-content {
 	flex: 1 1 auto;
 	min-height: 0;
