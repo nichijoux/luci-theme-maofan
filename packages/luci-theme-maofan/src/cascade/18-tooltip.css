@@ -1,0 +1,135 @@
+/* ============================================================================
+ * Maofan Unified Tooltip Component (.mf-tooltip)
+ * Top-layer floating tooltip with directional arrow, multi-line wrapping,
+ * light/dark elevation contrast, and reduced-motion support.
+ * ============================================================================ */
+.mf-tooltip {
+	--mf-tip-bg: #1f2328;
+	--mf-tip-fg: #f8fafc;
+	--mf-tip-border: rgba(255, 255, 255, 0.10);
+	--mf-tip-shadow: 0 8px 24px rgba(15, 23, 42, 0.20), 0 2px 6px rgba(15, 23, 42, 0.12);
+	--mf-tip-shift-x: 0px;
+	--mf-tip-shift-y: 0px;
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	z-index: 2147483000;
+	max-width: min(280px, calc(100vw - 20px));
+	padding: 6px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--mf-tip-border);
+	background: var(--mf-tip-bg);
+	color: var(--mf-tip-fg);
+	box-shadow: var(--mf-tip-shadow);
+	font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.45;
+	letter-spacing: 0.01em;
+	font-variant-numeric: tabular-nums;
+	text-align: left;
+	white-space: pre-line;
+	overflow-wrap: break-word;
+	word-break: break-word;
+	overflow: visible;
+	box-sizing: border-box;
+	pointer-events: none;
+	user-select: none;
+	opacity: 0;
+	visibility: hidden;
+	transform: translate3d(var(--mf-tip-shift-x), var(--mf-tip-shift-y), 0) scale(0.98);
+	transition: opacity 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+		transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+		visibility 0s linear 0.12s;
+}
+
+.mf-tooltip:popover-open {
+	display: block;
+}
+
+html[data-darkmode="true"] .mf-tooltip {
+	--mf-tip-bg: #2c323d;
+	--mf-tip-fg: #f4f6f9;
+	--mf-tip-border: rgba(255, 255, 255, 0.14);
+	--mf-tip-shadow: 0 10px 28px rgba(0, 0, 0, 0.50), 0 2px 8px rgba(0, 0, 0, 0.34);
+}
+
+.mf-tooltip[data-pos="top"] {
+	--mf-tip-shift-y: 3px;
+}
+
+.mf-tooltip[data-pos="bottom"] {
+	--mf-tip-shift-y: -3px;
+}
+
+.mf-tooltip[data-pos="left"] {
+	--mf-tip-shift-x: 3px;
+}
+
+.mf-tooltip[data-pos="right"] {
+	--mf-tip-shift-x: -3px;
+}
+
+.mf-tooltip.is-open {
+	opacity: 1;
+	visibility: visible;
+	transform: translate3d(0, 0, 0) scale(1);
+	transition: opacity 0.13s cubic-bezier(0.22, 1, 0.36, 1),
+		transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+		visibility 0s linear 0s;
+}
+
+.mf-tooltip-text {
+	display: block;
+}
+
+.mf-tooltip::after {
+	content: "";
+	position: absolute;
+	width: 7px;
+	height: 7px;
+	background: var(--mf-tip-bg);
+	border: 1px solid var(--mf-tip-border);
+	box-sizing: border-box;
+	pointer-events: none;
+}
+
+.mf-tooltip[data-pos="top"]::after {
+	left: var(--mf-tip-arrow-x, 50%);
+	bottom: -4px;
+	border-top: 0;
+	border-left: 0;
+	transform: translateX(-50%) rotate(45deg);
+}
+
+.mf-tooltip[data-pos="bottom"]::after {
+	left: var(--mf-tip-arrow-x, 50%);
+	top: -4px;
+	border-right: 0;
+	border-bottom: 0;
+	transform: translateX(-50%) rotate(45deg);
+}
+
+.mf-tooltip[data-pos="right"]::after {
+	left: -4px;
+	top: var(--mf-tip-arrow-y, 50%);
+	border-top: 0;
+	border-right: 0;
+	transform: translateY(-50%) rotate(45deg);
+}
+
+.mf-tooltip[data-pos="left"]::after {
+	right: -4px;
+	top: var(--mf-tip-arrow-y, 50%);
+	border-bottom: 0;
+	border-left: 0;
+	transform: translateY(-50%) rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mf-tooltip,
+	.mf-tooltip.is-open {
+		transition: none;
+		transform: none;
+	}
+}

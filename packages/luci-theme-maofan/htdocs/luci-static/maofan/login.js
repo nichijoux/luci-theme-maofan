@@ -16,12 +16,27 @@
 	var layerA = document.getElementById('mf-photo-a');
 	var layerB = document.getElementById('mf-photo-b');
 
+	function setTip(el, text, pos) {
+		if (!el) return;
+		if (window.maofanTooltip && typeof window.maofanTooltip.set === 'function') {
+			window.maofanTooltip.set(el, text, pos);
+			return;
+		}
+		if (text) {
+			el.setAttribute('data-mf-tooltip', text);
+			if (pos) el.setAttribute('data-mf-tooltip-pos', pos);
+		} else {
+			el.removeAttribute('data-mf-tooltip');
+		}
+		el.removeAttribute('title');
+	}
+
 	if (pwdToggle && pwd) {
 		pwdToggle.addEventListener('click', function() {
 			var show = pwd.type === 'password';
 			pwd.type = show ? 'text' : 'password';
 			pwdToggle.classList.toggle('is-shown', show);
-			pwdToggle.title = show ? '隐藏密码' : '显示密码';
+			setTip(pwdToggle, show ? '隐藏密码' : '显示密码', 'top');
 			pwd.focus();
 		});
 	}
@@ -81,7 +96,7 @@
 			body.classList.add('has-photo');
 			if (bgBtn) {
 				bgBtn.classList.remove('is-loading');
-				bgBtn.title = item.title ? (item.title + ' · 点击换一张') : '点击换一张壁纸';
+				setTip(bgBtn, item.title ? (item.title + ' · 点击换一张') : '点击换一张壁纸', 'top');
 			}
 			try { sessionStorage.setItem('maofan-wp-idx', String(idx)); } catch (e) {}
 		};

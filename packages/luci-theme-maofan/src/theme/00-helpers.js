@@ -4,13 +4,17 @@ function normalizeText(value) {
 }
 
 function setAttrIfChanged(el, name, value) {
+	if (typeof el.setAttribute !== 'function')
+		return;
 	value = String(value);
-	if (el.getAttribute(name) !== value)
+	if (typeof el.getAttribute !== 'function' || el.getAttribute(name) !== value)
 		el.setAttribute(name, value);
 }
 
 function removeAttrIfPresent(el, name) {
-	if (el.hasAttribute(name))
+	if (typeof el.removeAttribute !== 'function')
+		return;
+	if (typeof el.hasAttribute !== 'function' || el.hasAttribute(name))
 		el.removeAttribute(name);
 }
 
@@ -135,4 +139,26 @@ function createDragDepth() {
 		leave: function() { depth = Math.max(0, depth - 1); return depth; },
 		reset: function() { depth = 0; }
 	};
+}
+
+function setTooltip(el, text, pos) {
+	if (!el || el.nodeType !== 1)
+		return;
+	if (typeof window !== 'undefined' && window.maofanTooltip && typeof window.maofanTooltip.set === 'function') {
+		window.maofanTooltip.set(el, text, pos);
+		return;
+	}
+	var clean = text == null ? '' : String(text).replace(/\r\n?/g, '\n').trim();
+	if (clean) {
+		setAttrIfChanged(el, 'data-mf-tooltip', clean);
+		if (pos)
+			setAttrIfChanged(el, 'data-mf-tooltip-pos', pos);
+		else if (pos === '')
+			removeAttrIfPresent(el, 'data-mf-tooltip-pos');
+	} else {
+		removeAttrIfPresent(el, 'data-mf-tooltip');
+		if (pos === '' || pos === null)
+			removeAttrIfPresent(el, 'data-mf-tooltip-pos');
+	}
+	removeAttrIfPresent(el, 'title');
 }

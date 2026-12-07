@@ -546,25 +546,25 @@ header #indicators:not(:has(> :not([data-indicator="poll-status"]))) {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8px;
+	gap: 6px;
 }
 
 .mf-mode-switch {
 	display: inline-flex;
 	align-items: center;
-	padding: 3px;
+	padding: 2px;
 	border-radius: 999px;
 	background: var(--mf-card-subtle);
 	border: 1px solid var(--mf-border);
-	gap: 2px;
+	gap: 1px;
 }
 
 .mf-mode-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 34px;
-	height: 28px;
+	width: 27px;
+	height: 25px;
 	padding: 0;
 	border: 0;
 	border-radius: 999px;
@@ -575,8 +575,8 @@ header #indicators:not(:has(> :not([data-indicator="poll-status"]))) {
 }
 
 .mf-mode-btn svg {
-	width: 15px;
-	height: 15px;
+	width: 14px;
+	height: 14px;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.85;
@@ -602,7 +602,7 @@ header #indicators:not(:has(> :not([data-indicator="poll-status"]))) {
 .mf-foot-actions {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 	flex: none;
 }
 
@@ -611,11 +611,11 @@ header #indicators:not(:has(> :not([data-indicator="poll-status"]))) {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 34px;
-	height: 34px;
+	width: 31px;
+	height: 31px;
 	flex: none;
 	padding: 0;
-	border-radius: 10px;
+	border-radius: 9px;
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card-subtle);
 	color: var(--mf-muted);
@@ -631,8 +631,8 @@ header #indicators:not(:has(> :not([data-indicator="poll-status"]))) {
 
 .mf-foot-icon-btn svg,
 .mf-collapse-btn svg {
-	width: 16px;
-	height: 16px;
+	width: 15px;
+	height: 15px;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.8;
@@ -864,6 +864,17 @@ html:has(.mf-changelog[open]) body {
 		align-items: center;
 		gap: 8px;
 	}
+	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-foot-icon-btn,
+	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-collapse-btn {
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+	}
+	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-foot-icon-btn svg,
+	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-collapse-btn svg {
+		width: 16px;
+		height: 16px;
+	}
 	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-mode-switch {
 		flex-direction: column;
 	}
@@ -1037,6 +1048,26 @@ html:has(.mf-changelog[open]) body {
 		border-top: 0;
 		flex: none;
 		gap: 8px;
+	}
+	html[data-nav="top"] .mf-mode-switch {
+		padding: 3px;
+		gap: 2px;
+	}
+	html[data-nav="top"] .mf-mode-btn {
+		width: 32px;
+		height: 28px;
+	}
+	html[data-nav="top"] .mf-foot-actions {
+		gap: 6px;
+	}
+	html[data-nav="top"] .mf-foot-icon-btn {
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+	}
+	html[data-nav="top"] .mf-foot-icon-btn svg {
+		width: 16px;
+		height: 16px;
 	}
 	html[data-nav="top"] .mf-collapse-btn {
 		display: none;

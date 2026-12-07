@@ -396,8 +396,8 @@ function mount(root, api) {
 			ui.upNote.className = 'mf-note';
 			setText(ui.downNote, uplink.rxNote);
 			setText(ui.upNote, uplink.txNote);
-			ui.downNote.removeAttribute('title');
-			ui.upNote.removeAttribute('title');
+			dom.setTooltip(ui.downNote, '');
+			dom.setTooltip(ui.upNote, '');
 		} else {
 			var downParts = [];
 			var upParts = [];
@@ -419,8 +419,8 @@ function mount(root, api) {
 			var upNoteText = hasPerWanRate ? upParts.join(' · ') : '多 WAN 聚合发送速率';
 			setText(ui.downNote, downNoteText);
 			setText(ui.upNote, upNoteText);
-			ui.downNote.title = downNoteText;
-			ui.upNote.title = upNoteText;
+			dom.setTooltip(ui.downNote, downNoteText, 'top');
+			dom.setTooltip(ui.upNote, upNoteText, 'top');
 		}
 
 		// KPI: Connections with progress bar
@@ -464,7 +464,7 @@ function mount(root, api) {
 		setText(ui.natNote, natNote);
 		ui.natBtn.disabled = !!s.nat_running;
 		ui.natBtn.classList.toggle('is-spinning', !!s.nat_running);
-		ui.natCard.removeAttribute('title');
+		dom.setTooltip(ui.natCard, '');
 
 		renderTrafficChart();
 
@@ -482,7 +482,7 @@ function mount(root, api) {
 					var active = w.name === selectedWanName;
 					var btn = el('button', 'mf-seg-btn mf-wan-tab-btn' + (active ? ' is-active' : ''));
 					btn.type = 'button';
-					btn.title = w.name + (w.up ? '（在线）' : '（离线）');
+					dom.setTooltip(btn, w.name + (w.up ? '（在线）' : '（离线）'), 'top');
 					add(btn, [
 						el('i', 'mf-wan-tab-dot ' + (w.up ? 'is-up' : 'is-down')),
 						el('span', '', w.label || w.name)
@@ -506,9 +506,9 @@ function mount(root, api) {
 		ui.wanProtoPill.classList.toggle('is-warn', wanUp && !isPppoe && !uplink.bypass);
 		ui.wanProtoDot.classList.toggle('is-up', wanUp);
 		setText(ui.wanProtoText, !wanUp ? '未联网' : (uplink.proto || formatWanProto(activeWan && activeWan.proto)));
-		ui.wanProtoPill.title = uplink.role === 'lan'
+		dom.setTooltip(ui.wanProtoPill, uplink.role === 'lan'
 			? ('旁路由：经 LAN 口接入上游网络 · ' + formatWanProto(activeWan && activeWan.proto))
-			: ('上网方式：' + formatWanProto(activeWan && activeWan.proto));
+			: ('上网方式：' + formatWanProto(activeWan && activeWan.proto)), 'top');
 		setText(ui.wanIpEl, activeWan && activeWan.ip);
 		setText(ui.pubIpEl, activeNat && activeNat.public_ip);
 		setText(ui.gwEl, activeWan && activeWan.gateway);
@@ -518,11 +518,11 @@ function mount(root, api) {
 			var latCls = lat <= 15 ? 'ok' : (lat <= 50 ? 'warn' : 'danger');
 			ui.gwLatPill.className = 'mf-badge-sm mf-gw-lat-pill ' + latCls;
 			setText(ui.gwLatPill, latText);
-			ui.gwLatPill.title = '路由器到默认网关 ' + activeWan.gateway + ' 的 ICMP 往返延迟';
+			dom.setTooltip(ui.gwLatPill, '路由器到默认网关 ' + activeWan.gateway + ' 的 ICMP 往返延迟', 'top');
 		} else {
 			ui.gwLatPill.className = 'mf-badge-sm muted mf-gw-lat-pill';
 			setText(ui.gwLatPill, wanUp ? '检测中' : '—');
-			ui.gwLatPill.title = '等待首次网关延迟探测';
+			dom.setTooltip(ui.gwLatPill, '等待首次网关延迟探测', 'top');
 		}
 		var dnsList = ((activeWan && activeWan.dns) || []).slice(0, 2);
 		var dnsKey = dnsList.join(',');
@@ -545,7 +545,7 @@ function mount(root, api) {
 			if (v6Primary) {
 				var addrBtn = el('button', 'mf-ipv6-addr', v6Primary);
 				addrBtn.type = 'button';
-				addrBtn.title = '点击复制 IPv6 地址';
+				dom.setTooltip(addrBtn, '点击复制 IPv6 地址', 'top');
 				addrBtn.onclick = function() {
 					copyText(v6Primary).then(function(ok) {
 						if (!ok) return;
@@ -562,7 +562,7 @@ function mount(root, api) {
 				if (v6Prefix && v6Prefix !== v6Primary) {
 					var prefBtn = el('button', 'mf-ipv6-prefix', 'PD ' + v6Prefix);
 					prefBtn.type = 'button';
-					prefBtn.title = '点击复制 IPv6 PD 前缀';
+					dom.setTooltip(prefBtn, '点击复制 IPv6 PD 前缀', 'top');
 					prefBtn.onclick = function() {
 						copyText(v6Prefix).then(function(ok) {
 							if (!ok) return;
@@ -584,7 +584,7 @@ function mount(root, api) {
 		}
 
 		var status = core.ipStatus(activeWan, activeNat, s.time);
-		ui.pubIpEl.title = status.text;
+		dom.setTooltip(ui.pubIpEl, status.text, 'top');
 
 		// Clients (Online & Offline)
 		var acc = s.accounting || {};

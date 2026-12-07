@@ -148,11 +148,12 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 			if (idx !== -1) {
 				valSpan.textContent = options[idx].label;
 				valSpan.classList.remove('is-placeholder');
-				trigger.title = options[idx].label;
+				setTooltip(trigger, options[idx].label, 'top');
+				trigger.setAttribute('data-mf-tooltip-when', 'overflow');
 			} else {
 				valSpan.textContent = placeholder;
 				valSpan.classList.add('is-placeholder');
-				trigger.title = '';
+				setTooltip(trigger, '');
 			}
 			trigger.disabled = isDisabled;
 			wrap.classList.toggle('is-disabled', isDisabled);

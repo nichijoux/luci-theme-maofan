@@ -183,7 +183,7 @@ function renderDeviceIcon(box, client, enabled, cls) {
 	function fallback() {
 		box.classList.remove('has-oui-logo');
 		box.setAttribute('data-mf-icon', key);
-		box.title = '';
+		dom.setTooltip(box, '');
 		box.replaceChildren(icon(key, cls));
 	}
 
@@ -204,7 +204,7 @@ function renderDeviceIcon(box, client, enabled, cls) {
 			fallback();
 		}
 	};
-	box.title = vendor ? ('OUI 品牌参考：' + vendor) : '';
+	dom.setTooltip(box, vendor ? ('OUI 品牌参考：' + vendor) : '', 'top');
 	box.classList.add('has-oui-logo');
 	box.removeAttribute('data-mf-icon');
 	box.replaceChildren(img);

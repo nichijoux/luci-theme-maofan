@@ -613,7 +613,10 @@
 				var btn = document.createElement('button');
 				btn.type = 'button';
 				btn.className = 'mf-rt-leg-btn' + (hiddenState[id] ? ' is-off' : '');
-				btn.title = '点击切换显示/隐藏';
+				if (window.maofanTooltip && typeof window.maofanTooltip.set === 'function')
+					window.maofanTooltip.set(btn, '点击切换显示/隐藏', 'top');
+				else
+					btn.setAttribute('data-mf-tooltip', '点击切换显示/隐藏');
 
 				var dot = document.createElement('span');
 				dot.className = 'mf-rt-leg-dot';

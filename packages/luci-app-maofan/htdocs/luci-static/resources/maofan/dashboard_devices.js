@@ -178,9 +178,9 @@ function create(ui, rowMap, onOpen) {
 			}
 			var accessLabel = isWifi ? rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') : (isHist ? '历史记录' : '有线');
 			setText(entry.accessText, accessLabel);
-			entry.accessText.parentNode.title = d.client.signal != null
+			dom.setTooltip(entry.accessText.parentNode, d.client.signal != null
 				? (rawAccess + ' · 信号 ' + d.client.signal + ' dBm')
-				: rawAccess;
+				: rawAccess, 'top');
 
 			entry.downTd.style.display = isOfflineTab ? 'none' : '';
 			entry.upTd.style.display = isOfflineTab ? 'none' : '';

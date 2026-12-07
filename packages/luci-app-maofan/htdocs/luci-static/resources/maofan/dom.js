@@ -26,6 +26,33 @@ function setText(node, value) {
 		node.textContent = text;
 }
 
+function setTooltip(node, text, pos) {
+	if (!node)
+		return;
+	var val = text == null ? '' : String(text).replace(/\r\n?/g, '\n').trim();
+	if (typeof window !== 'undefined' && window.maofanTooltip && typeof window.maofanTooltip.set === 'function') {
+		window.maofanTooltip.set(node, val, pos);
+		return;
+	}
+	var hasGet = typeof node.getAttribute === 'function';
+	var hasCheck = typeof node.hasAttribute === 'function';
+	if (val) {
+		if (!hasGet || node.getAttribute('data-mf-tooltip') !== val)
+			node.setAttribute('data-mf-tooltip', val);
+		if (pos && (!hasGet || node.getAttribute('data-mf-tooltip-pos') !== pos))
+			node.setAttribute('data-mf-tooltip-pos', pos);
+		else if (pos === '' && (!hasCheck || node.hasAttribute('data-mf-tooltip-pos')))
+			node.removeAttribute('data-mf-tooltip-pos');
+	} else {
+		if (!hasCheck || node.hasAttribute('data-mf-tooltip'))
+			node.removeAttribute('data-mf-tooltip');
+		if ((pos === '' || pos === null) && (!hasCheck || node.hasAttribute('data-mf-tooltip-pos')))
+			node.removeAttribute('data-mf-tooltip-pos');
+	}
+	if (!hasCheck || node.hasAttribute('title'))
+		node.removeAttribute('title');
+}
+
 function svgNode(tag, attrs) {
 	var n = document.createElementNS(SVG_NS, tag);
 	Object.keys(attrs || {}).forEach(function(k) {
@@ -117,6 +144,7 @@ return baseclass.extend({
 	el: el,
 	add: add,
 	setText: setText,
+	setTooltip: setTooltip,
 	svgNode: svgNode,
 	dismissOnBackdrop: dismissOnBackdrop
 });

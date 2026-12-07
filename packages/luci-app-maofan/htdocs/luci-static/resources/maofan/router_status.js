@@ -68,7 +68,7 @@ function createResource(name, label) {
 			: label + '：数据不可用';
 		item.className = 'mf-resource tone-' + (usage ? tone : 'unknown');
 		item.setAttribute('aria-label', description);
-		item.title = description;
+		dom.setTooltip(item, description, 'top');
 		setText(value, text);
 		arc.setAttribute('stroke-dashoffset', usage ? (100 - percent).toFixed(3) : '100');
 		// A rounded zero-length SVG stroke can leave a dot at 12 o'clock.
@@ -188,7 +188,7 @@ function create(heading, api, onFeaturesSaved) {
 					add(el('div', 'mf-temp-track'), [fill])
 				]);
 			}
-			if (tip) gauge.title = tip;
+			if (tip) dom.setTooltip(gauge, tip, 'top');
 			return gauge;
 		}
 		if (temps.cpu != null)

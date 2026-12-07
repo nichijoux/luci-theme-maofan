@@ -228,7 +228,7 @@ function createConnectionsModal(hostRoot, api, helpers) {
 			);
 			var chip = el('button', 'mf-cm-chip' + (active ? ' is-active' : ''));
 			chip.type = 'button';
-			chip.title = d.name + ' (' + d.ip + ') · TCP ' + d.tcp + ' / UDP ' + d.udp;
+			dom.setTooltip(chip, d.name + ' (' + d.ip + ') · TCP ' + d.tcp + ' / UDP ' + d.udp, 'top');
 			var icName = d.icon || (d.is_router ? 'router' : helpers.guessIcon(d.name));
 			var barFill = el('span', 'mf-cm-chip-bar-fill');
 			barFill.style.width = Math.max(8, Math.round((d.count / maxDevCnt) * 100)) + '%';

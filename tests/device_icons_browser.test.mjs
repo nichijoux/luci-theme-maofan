@@ -57,7 +57,8 @@ function waitImages(boxes) {
 	await waitImages(boxes);
 	for (const box of boxes) {
 		check(box.querySelector('img')?.naturalWidth > 0, 'local SVG must load');
-		check(box.title.includes('Acme'), 'brand hint should use current metadata');
+		check((box.getAttribute('data-mf-tooltip') || '').includes('Acme'), 'brand hint should use current metadata');
+		check(!box.hasAttribute('title'), 'brand hint must not leave duplicate native title');
 	}
 	check(getComputedStyle(boxes[0].firstChild).width === '22px', 'table Logo size');
 	check(getComputedStyle(boxes[1].firstChild).width === '38px', 'drawer Logo size');
@@ -72,7 +73,7 @@ function waitImages(boxes) {
 		for (const box of boxes) {
 			check(!box.querySelector('img'), file + ' should trigger native onerror fallback');
 			check(svgPath(box) === icons.icon('camera').querySelector('path').getAttribute('d'), 'name fallback should be camera');
-			check(box.title === '', 'failed Logo must clear brand hint');
+			check(!box.hasAttribute('data-mf-tooltip') && !box.hasAttribute('title'), 'failed Logo must clear brand hint');
 		}
 		update(); update();
 	}
@@ -106,7 +107,7 @@ function waitImages(boxes) {
 	}
 	item.ouiIcons = true; delete item.client.oui_vendor; update(); await waitImages(boxes);
 	for (const box of boxes) {
-		check(box.querySelector('img')?.naturalWidth > 0 && box.title === '', 're-enable must use new metadata');
+		check(box.querySelector('img')?.naturalWidth > 0 && !box.hasAttribute('data-mf-tooltip') && !box.hasAttribute('title'), 're-enable must use new metadata');
 		check(!box.hasAttribute('data-mf-icon'), 'OUI brand logo clears category tint');
 	}
 

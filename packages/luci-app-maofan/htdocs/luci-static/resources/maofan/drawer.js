@@ -112,7 +112,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	var nameEl = el('div', 'mf-dr-name', '—');
 	var editBtn = el('button', 'mf-icon-btn mf-dr-edit-btn');
 	editBtn.type = 'button';
-	editBtn.title = '重命名与更换图标';
+	dom.setTooltip(editBtn, '重命名与更换图标', 'top');
 	editBtn.setAttribute('aria-label', '重命名与更换图标');
 	editBtn.appendChild(helpers.icon('edit', 'mf-ico'));
 	var statusBadge = el('span', 'mf-badge-sm ok', '活跃在线');
@@ -547,7 +547,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		if (c.ipv6) {
 			ipv6Row.style.display = '';
 			setText(ipv6Val, c.ipv6);
-			ipv6Row.title = '点击复制 IPv6 地址';
+			dom.setTooltip(ipv6Row, '点击复制 IPv6 地址', 'top');
 		} else {
 			ipv6Row.style.display = 'none';
 		}

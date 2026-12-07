@@ -191,6 +191,7 @@ def main():
 		'usr/share/doc/luci-theme-maofan/LICENSE',
 		'usr/share/doc/luci-theme-maofan/NOTICE',
 		'www/luci-static/maofan/appearance.js',
+		'www/luci-static/maofan/tooltip.js',
 		'www/luci-static/maofan/cascade.css',
 		'www/luci-static/maofan/theme.js',
 		'www/luci-static/maofan/login.css',

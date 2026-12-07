@@ -52,7 +52,7 @@ function create(root, version, helpers) {
 	var trigger = el('button', 'mf-update-pill', '');
 	trigger.type = 'button';
 	trigger.style.display = 'none';
-	trigger.title = '查看新版本更新说明';
+	dom.setTooltip(trigger, '查看新版本更新说明', 'bottom');
 	trigger.onclick = function() { open(latestUpdateInfo); };
 
 	var openState = false;

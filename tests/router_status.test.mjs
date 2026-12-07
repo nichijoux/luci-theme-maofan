@@ -156,8 +156,10 @@ test('invalid and unavailable memory or storage is announced without fabricating
 			assert.match(item.className, /tone-unknown/);
 		}
 	}
-	assert.equal(memory.title, memory.getAttribute('aria-label'));
-	assert.equal(storage.title, storage.getAttribute('aria-label'));
+	assert.equal(memory.getAttribute('data-mf-tooltip'), memory.getAttribute('aria-label'));
+	assert.equal(storage.getAttribute('data-mf-tooltip'), storage.getAttribute('aria-label'));
+	assert.equal(memory.getAttribute('title'), null);
+	assert.equal(storage.getAttribute('title'), null);
 });
 
 test('resource chart styles use theme tokens and respect mobile and reduced motion', () => {

@@ -188,7 +188,7 @@ function mountThemeStatusPages(observeLuciContainers) {
 			btn.className = 'mf-log-btn';
 			btn.textContent = label;
 			if (title)
-				btn.title = title;
+				setTooltip(btn, title, 'top');
 			return btn;
 		}
 
@@ -818,7 +818,7 @@ function mountThemeStatusPages(observeLuciContainers) {
 			ref.sig = sig;
 
 			ref.el.className = 'mf-ov-ring-card tone-' + tone;
-			setAttrIfChanged(ref.el, 'title', desc);
+			setTooltip(ref.el, desc, 'top');
 			setAttrIfChanged(ref.el, 'aria-label', desc);
 			setAttrIfChanged(ref.arc, 'stroke-dashoffset', offset);
 			setAttrIfChanged(ref.arc, 'visibility', vis);

@@ -6,6 +6,24 @@ function mountThemeCrontabUI(observeLuciContainers) {
 	 * Page gated: zero work on every other page.
 	 * ============================================================================ */
 	var runtime = typeof window !== 'undefined' && window.__mfThemeRuntime;
+	function applyTip(el, text, pos) {
+		if (!el) return;
+		if (runtime && typeof runtime.setTooltip === 'function') {
+			runtime.setTooltip(el, text, pos);
+			return;
+		}
+		if (typeof window !== 'undefined' && window.maofanTooltip && typeof window.maofanTooltip.set === 'function') {
+			window.maofanTooltip.set(el, text, pos);
+			return;
+		}
+		if (text) {
+			el.setAttribute('data-mf-tooltip', text);
+			if (pos) el.setAttribute('data-mf-tooltip-pos', pos);
+		} else {
+			el.removeAttribute('data-mf-tooltip');
+		}
+		el.removeAttribute('title');
+	}
 	var page = runtime && runtime.resolvePage ? runtime.resolvePage() : (document.body && document.body.getAttribute('data-page')) || '';
 	if (page !== 'admin-system-crontab')
 		return;
@@ -212,7 +230,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			tb.type = 'button';
 			tb.className = 'mf-cron-tpl-btn';
 			tb.textContent = tpl.label;
-			tb.title = tpl.cmd;
+			applyTip(tb, tpl.cmd, 'top');
 			tb.addEventListener('click', function() {
 				state.cmd = tpl.cmd;
 				cmdInput.value = tpl.cmd;
@@ -673,7 +691,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 				/* Enable/disable switch */
 				var toggleWrap = document.createElement('label');
 				toggleWrap.className = 'mf-cron-switch';
-				toggleWrap.title = item.enabled ? '点击暂停该任务' : '点击启用该任务';
+				applyTip(toggleWrap, item.enabled ? '点击暂停该任务' : '点击启用该任务', 'top');
 				var toggleInput = document.createElement('input');
 				toggleInput.type = 'checkbox';
 				toggleInput.checked = item.enabled;

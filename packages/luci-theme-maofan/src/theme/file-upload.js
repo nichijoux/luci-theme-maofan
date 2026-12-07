@@ -94,7 +94,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 		clearBtn.type = 'button';
 		clearBtn.className = 'mf-dz-act-btn is-clear';
 		clearBtn.setAttribute('aria-label', '清除已选文件');
-		clearBtn.title = '清除已选文件';
+		setTooltip(clearBtn, '清除已选文件', 'top');
 		clearBtn.textContent = '✕';
 		actions.appendChild(replaceBtn);
 		actions.appendChild(clearBtn);
@@ -190,13 +190,14 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 					? files[0].name
 					: (files[0].name + ' 等 ' + files.length + ' 个文件');
 				fileNameEl.textContent = displayName;
-				fileNameEl.title = names.join('\n');
+				setTooltip(fileNameEl, names.join('\n'), 'top');
 				fileSizeEl.textContent = (files.length > 1 ? ('共 ' + files.length + ' 个文件 · ') : '') + formatFileSize(totalBytes) + ' · 支持再次拖入替换';
 				showError('');
 			} else {
 				zone.classList.remove('has-file');
 				emptyWrap.style.display = '';
 				selWrap.style.display = 'none';
+				setTooltip(fileNameEl, '');
 			}
 		}
 

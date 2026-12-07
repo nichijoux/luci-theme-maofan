@@ -5,6 +5,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 	var runtime = {
 		normalizeText: normalizeText, setAttrIfChanged: setAttrIfChanged,
 		removeAttrIfPresent: removeAttrIfPresent, setTextIfChanged: setTextIfChanged,
+		setTooltip: setTooltip,
 		setStatusCardCollapsed: setStatusCardCollapsed,
 		createSvgEl: createSvgEl, createSvgIcon: createSvgIcon, THEME_ICON_PATHS: THEME_ICON_PATHS,
 		formatFileSize: formatFileSize, normalizePath: normalizePath, createDragDepth: createDragDepth,
@@ -99,10 +100,17 @@ function mountTheme() {
 			root.removeAttribute('data-sidebar');
 		}
 		if (collapseBtn) {
+			var tipLabel = collapsed ? '展开侧边栏' : '折叠侧边栏';
 			collapseBtn.setAttribute('aria-expanded', String(!collapsed));
-			collapseBtn.title = collapsed ? '展开侧边栏' : '折叠侧边栏';
-			collapseBtn.setAttribute('aria-label', collapseBtn.title);
+			setTooltip(collapseBtn, tipLabel, collapsed ? 'right' : 'top');
+			collapseBtn.setAttribute('aria-label', tipLabel);
 		}
+		var tipPos = collapsed ? 'right' : 'top';
+		var guideBtn = document.getElementById('mf-guide-trigger');
+		if (guideBtn)
+			setTooltip(guideBtn, '使用引导', tipPos);
+		if (settingsTrigger)
+			setTooltip(settingsTrigger, '主题与仪表盘设置', tipPos);
 	}
 
 	var initCollapsed = false;
@@ -828,8 +836,10 @@ function mountTheme() {
 			a.textContent = '';
 			if (li.parentElement === nav) {
 				a.appendChild(createIcon(icons[identifyLabel(a, label)] || icons.generic));
-				if (label)
-					a.setAttribute('title', label);
+				if (label) {
+					setTooltip(a, label, 'right');
+					a.setAttribute('data-mf-tooltip-when', 'collapsed-nav');
+				}
 			}
 			var text = document.createElement('span');
 			text.className = 'mf-nav-label';

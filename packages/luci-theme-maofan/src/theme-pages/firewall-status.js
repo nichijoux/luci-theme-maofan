@@ -4,6 +4,7 @@ var firewallHelpers = typeof window !== 'undefined' && window.__mfThemeRuntime |
 	removeAttrIfPresent: typeof removeAttrIfPresent === 'function' ? removeAttrIfPresent : null,
 	setStatusCardCollapsed: typeof setStatusCardCollapsed === 'function' ? setStatusCardCollapsed : null,
 	setTextIfChanged: typeof setTextIfChanged === 'function' ? setTextIfChanged : null,
+	setTooltip: typeof setTooltip === 'function' ? setTooltip : null,
 	createSvgIcon: typeof createSvgIcon === 'function' ? createSvgIcon : null,
 	THEME_ICON_PATHS: typeof THEME_ICON_PATHS !== 'undefined' ? THEME_ICON_PATHS : null
 };
@@ -13,6 +14,12 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 	var setAttrIfChanged = runtime.setAttrIfChanged;
 	var removeAttrIfPresent = runtime.removeAttrIfPresent;
 	var setTextIfChanged = runtime.setTextIfChanged;
+	var setTooltip = runtime.setTooltip || function(el, text, pos) {
+		if (!el) return;
+		if (text) { el.setAttribute('data-mf-tooltip', text); if (pos) el.setAttribute('data-mf-tooltip-pos', pos); }
+		else el.removeAttribute('data-mf-tooltip');
+		el.removeAttribute('title');
+	};
 	var setStatusCardCollapsed = runtime.setStatusCardCollapsed;
 	var createSvgIcon = runtime.createSvgIcon;
 	var THEME_ICON_PATHS = runtime.THEME_ICON_PATHS;
@@ -206,7 +213,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			clearBtn.type = 'button';
 			clearBtn.className = 'mf-fw-search-clear';
 			clearBtn.setAttribute('aria-label', '清除搜索');
-			clearBtn.title = '清除搜索';
+			setTooltip(clearBtn, '清除搜索', 'top');
 			clearBtn.textContent = '×';
 			clearBtn.hidden = true;
 

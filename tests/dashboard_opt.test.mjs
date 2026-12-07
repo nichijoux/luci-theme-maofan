@@ -43,6 +43,7 @@ class Element {
 	get firstChild() { return this.children[0] || null; }
 	get nextSibling() { return this.parentNode?.children[this.parentNode.children.indexOf(this) + 1] || null; }
 	setAttribute(key, value) { this.attributes[key] = String(value); if (key === 'class') this.className = value; }
+	getAttribute(key) { return Object.prototype.hasOwnProperty.call(this.attributes, key) ? this.attributes[key] : null; }
 	removeAttribute(key) { delete this.attributes[key]; }
 	addEventListener(name, fn) { (this.events[name] ||= new Set()).add(fn); }
 	removeEventListener(name, fn) { this.events[name]?.delete(fn); }
@@ -369,7 +370,8 @@ test('both views reject external, traversal, event and parameter injection paths
 		item.ouiIcons = true; item.client.oui_icon = path;
 		for (const box of deviceViews(rt, item).boxes) {
 			assert.equal(iconPath(box), expectedPath(rt, 'phone'), path);
-			assert.equal(box.title, '');
+			assert.equal(box.getAttribute('data-mf-tooltip'), null);
+			assert.equal(box.getAttribute('title'), null);
 		}
 	}
 });
@@ -382,7 +384,7 @@ test('image failures fall back, avoid polling retries and clear obsolete brand h
 	views.boxes[0].firstChild.onerror(); views.update();
 	for (const box of views.boxes) {
 		assert.equal(iconPath(box), expectedPath(rt, 'camera'));
-		assert.equal(box.title, '');
+		assert.equal(box.getAttribute('data-mf-tooltip'), null);
 	}
 	const fallback = views.boxes[0].firstChild;
 	views.update(); assert.equal(views.boxes[0].firstChild, fallback);
@@ -391,15 +393,16 @@ test('image failures fall back, avoid polling retries and clear obsolete brand h
 	const oldImage = views.boxes[0].firstChild;
 	for (const box of views.boxes) {
 		assert.equal(box.firstChild.tag, 'img');
-		assert.match(box.title, /New Brand/);
+		assert.match(box.getAttribute('data-mf-tooltip'), /New Brand/);
+		assert.equal(box.getAttribute('title'), null);
 	}
 	delete item.client.oui_vendor; views.update();
-	for (const box of views.boxes) assert.equal(box.title, '');
+	for (const box of views.boxes) assert.equal(box.getAttribute('data-mf-tooltip'), null);
 	item.client.oui_icon = '/luci-static/resources/oui/third.svg'; views.update();
 	oldImage.onerror();
 	assert.equal(views.boxes[0].firstChild.src, item.client.oui_icon, 'stale image error must not replace the new Logo');
 	item.ouiIcons = false; views.update();
-	for (const box of views.boxes) { assert.equal(box.title, ''); assert.equal(box.firstChild.tag, 'svg'); }
+	for (const box of views.boxes) { assert.equal(box.getAttribute('data-mf-tooltip'), null); assert.equal(box.firstChild.tag, 'svg'); }
 });
 
 test('Logo failure memory is limited and retries after its short TTL', () => {

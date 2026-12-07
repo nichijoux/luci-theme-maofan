@@ -83,11 +83,11 @@ function create(ui) {
 				? (formatPortSpeed(p.speed, up) + (duplexText ? (' · ' + duplexText) : ''))
 				: formatPortSpeed(p.speed, up));
 		if (isUsb) {
-			item.title = label + ' · ' + (up ? ('已连接 · ' + (p.product || 'USB 设备')) : '未插入设备');
+			dom.setTooltip(item, label + ' · ' + (up ? ('已连接 · ' + (p.product || 'USB 设备')) : '未插入设备'), 'top');
 		} else {
-			item.title = label + ' (' + p.name + ') · ' + (up ? '已连接' : '未连接') +
+			dom.setTooltip(item, label + ' (' + p.name + ') · ' + (up ? '已连接' : '未连接') +
 				(p.speed > 0 ? (' · ' + p.speed + ' Mbps') : '') +
-				(duplexText ? (' · ' + duplexText) : '');
+				(duplexText ? (' · ' + duplexText) : ''), 'top');
 		}
 		if (isWide) {
 			add(item, [

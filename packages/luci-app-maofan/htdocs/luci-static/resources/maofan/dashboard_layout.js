@@ -83,7 +83,7 @@ function create(root, api, events) {
 	var connCard = el('section', 'mf-card mf-kpi mf-kpi-clickable');
 	connCard.setAttribute('role', 'button');
 	connCard.setAttribute('tabindex', '0');
-	connCard.title = '点击查看实时连接明细';
+	dom.setTooltip(connCard, '点击查看实时连接明细', 'top');
 	var connHead = add(el('div', 'mf-kpi-head'), [
 		icon('link', 'mf-kpi-ico'),
 		el('span', 'mf-kpi-title', '连接数'),
@@ -112,7 +112,7 @@ function create(root, api, events) {
 	// NAT KPI card with capsule badge + compact refresh button
 	var natCard = el('section', 'mf-card mf-kpi');
 	var natBtn = button('刷新', events.triggerNat, 'mf-btn mf-btn-xs', 'refresh');
-	natBtn.title = '重新检测 NAT 类型';
+	dom.setTooltip(natBtn, '重新检测 NAT 类型', 'top');
 	var natTitleEl = el('span', 'mf-kpi-title', 'NAT 类型');
 	var natHead = add(el('div', 'mf-kpi-head'), [
 		icon('nat', 'mf-kpi-ico'),
@@ -126,7 +126,7 @@ function create(root, api, events) {
 	natExtLink.href = 'https://mao.fan/mynat';
 	natExtLink.target = '_blank';
 	natExtLink.rel = 'noreferrer';
-	natExtLink.title = '前往 mao.fan/mynat 在线检测 NAT 类型';
+	dom.setTooltip(natExtLink, '前往 mao.fan/mynat 在线检测 NAT 类型', 'top');
 	var natFoot = add(el('div', 'mf-nat-foot'), [natNote, natExtLink]);
 	add(natCard, [natHead, natValWrap, natFoot]);
 
