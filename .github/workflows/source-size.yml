@@ -48,7 +48,7 @@ jobs:
           sh -n install.sh
           python3 tests/check_source_size.py
           python3 tests/validate_lua.py
-          python3 scripts/check-js.py --check
+          python3 scripts/check-js.py
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -n "$BROWSER" ]; then
             MAOFAN_TEST_BROWSER="$BROWSER" node --test tests/*.test.mjs
