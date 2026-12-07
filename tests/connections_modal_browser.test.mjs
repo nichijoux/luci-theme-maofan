@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { openBrowser } from './browser-runtime.mjs';
+import { openBrowser, removeProfileDir } from './browser-runtime.mjs';
 
 const browser = process.env.MAOFAN_TEST_BROWSER;
 const base = new URL('../packages/luci-app-maofan/', import.meta.url);
@@ -232,7 +232,7 @@ async function runCase(t, mode, windowSize) {
 		url: `http://127.0.0.1:${server.address().port}/` });
 	t.after(async () => {
 		await runtime.close();
-		rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeProfileDir(directory);
 	});
 	let result;
 	const deadline = Date.now() + 10000;
@@ -352,9 +352,9 @@ try {
 		const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
 			'--disable-background-networking', '--window-size=420,520', '--virtual-time-budget=8000', '--dump-dom',
 			`--user-data-dir=${directory}`, `http://127.0.0.1:${server.address().port}/`], { stdio: ['ignore', 'pipe', 'pipe'] });
-		t.after(() => {
-			if (child.exitCode === null) child.kill();
-			rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		t.after(async () => {
+			if (child.exitCode === null) { const exit = once(child, 'exit'); child.kill(); await exit; }
+			await removeProfileDir(directory);
 		});
 		let output = '', errors = '';
 		child.stdout.setEncoding('utf8'); child.stdout.on('data', text => { output += text; });

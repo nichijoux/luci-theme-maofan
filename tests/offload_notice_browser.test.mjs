@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { removeProfileDir } from './browser-runtime.mjs';
 
 const browser = process.env.MAOFAN_TEST_BROWSER;
 const base = new URL('../packages/luci-app-maofan/', import.meta.url);
@@ -40,7 +41,7 @@ test('clients offload notice wraps in both themes, dismisses by keyboard and rem
 			'--remote-debugging-port=0', `--user-data-dir=${directory}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 		t.after(async () => {
 			if (child.exitCode === null) { const exit = once(child, 'exit'); child.kill(); await exit; }
-			rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+			await removeProfileDir(directory);
 		});
 		const endpoint = await new Promise((resolve, reject) => {
 			let stderr = '';

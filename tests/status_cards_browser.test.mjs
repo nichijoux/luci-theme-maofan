@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import test from 'node:test';
+import { removeProfileDir } from './browser-runtime.mjs';
 
 // Opt in with MAOFAN_TEST_BROWSER=/path/to/chrome (or Edge). No browser dependency in CI.
 const browser = process.env.MAOFAN_TEST_BROWSER;
@@ -28,7 +29,7 @@ async function connect(t) {
 			child.kill();
 			await exit;
 		}
-		rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeProfileDir(directory);
 	});
 	const endpoint = await new Promise((resolve, reject) => {
 		let stderr = '';

@@ -2,6 +2,28 @@
 // Chrome clamps --window-size below 500 CSS px, so mobile tests must use CDP.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { rm } from 'node:fs/promises';
+
+export async function removeProfileDir(directory) {
+	for (let attempt = 0; attempt < 20; attempt++) {
+		try {
+			await rm(directory, { recursive: true, force: true });
+			return;
+		} catch (error) {
+			if (error?.code === 'ENOENT')
+				return;
+			if (!['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(error?.code))
+				throw error;
+			await new Promise(resolve => setTimeout(resolve, 100));
+		}
+	}
+	try {
+		await rm(directory, { recursive: true, force: true });
+	} catch (error) {
+		if (!['ENOTEMPTY', 'EBUSY', 'EPERM', 'ENOENT'].includes(error?.code))
+			throw error;
+	}
+}
 
 export async function openBrowser({ browser, profile, width, height, mobile = false, url }) {
 	const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
