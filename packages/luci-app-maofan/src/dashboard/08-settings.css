@@ -172,6 +172,8 @@
 	overflow-y: auto;
 	overflow-x: hidden;
 	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-y;
 	opacity: 0;
 	transform: translateY(-4px) scale(0.985);
 	transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);

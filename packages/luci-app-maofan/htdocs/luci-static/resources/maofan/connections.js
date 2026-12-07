@@ -142,7 +142,8 @@ function createConnectionsModal(hostRoot, api, helpers) {
 
 	var footerNote = el('div', 'mf-cm-footer', '正在读取实时连接…');
 
-	add(modal, [header, summaryRow, devSection, toolbar, tableWrap, footerNote]);
+	var modalBody = add(el('div', 'mf-cm-body'), [summaryRow, devSection, toolbar, tableWrap]);
+	add(modal, [header, modalBody, footerNote]);
 	backdrop.appendChild(modal);
 	hostRoot.appendChild(backdrop);
 
@@ -334,6 +335,8 @@ function createConnectionsModal(hostRoot, api, helpers) {
 				helpers.lockScroll();
 		}
 		backdrop.style.display = 'flex';
+		modalBody.scrollTop = 0;
+		tableWrap.scrollTop = 0;
 		requestAnimationFrame(function() {
 			backdrop.classList.add('is-open');
 		});

@@ -41,10 +41,15 @@
 		border-top: 1px solid var(--mf-border);
 		max-height: 65vh;
 		overflow-y: auto;
+		overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
+		touch-action: pan-y;
 	}
 
-	html.mf-mobile-menu-open {
+	html.mf-mobile-menu-open,
+	html.mf-mobile-menu-open body {
 		overflow: hidden;
+		overscroll-behavior: none;
 	}
 
 	#mf-mobile-menu[open] {
@@ -74,6 +79,7 @@
 	}
 
 	.mf-mobile-menu-head {
+		flex: none;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -85,12 +91,15 @@
 	}
 
 	#mf-mobile-menu #topmenu.nav {
+		flex: 1 1 auto;
 		box-sizing: border-box;
 		min-height: 0;
 		padding: 8px 12px max(12px, env(safe-area-inset-bottom));
 		padding-left: max(12px, env(safe-area-inset-left));
 		overflow-y: auto;
 		overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
+		touch-action: pan-y;
 	}
 
 	#mf-mobile-menu #topmenu a {

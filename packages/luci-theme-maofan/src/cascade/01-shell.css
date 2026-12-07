@@ -752,11 +752,14 @@ body > footer a:hover {
 	-webkit-backdrop-filter: blur(4px);
 }
 
-html:has(.mf-changelog[open]) {
+html:has(.mf-changelog[open]),
+html:has(.mf-changelog[open]) body {
 	overflow: hidden;
+	overscroll-behavior: none;
 }
 
 .mf-changelog-head {
+	flex: none;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -775,11 +778,13 @@ html:has(.mf-changelog[open]) {
 }
 
 .mf-changelog-content {
+	flex: 1 1 auto;
 	min-height: 0;
-	max-height: 65vh;
 	padding: 14px 16px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-y;
 	font-size: 13px;
 	line-height: 1.65;
 	text-align: start;

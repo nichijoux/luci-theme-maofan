@@ -862,6 +862,8 @@ input[type="file"].mf-native-file-hidden {
 	overflow-y: auto;
 	overflow-x: hidden;
 	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-y;
 	opacity: 0;
 	transform: translateY(-4px) scale(0.985);
 	transform-origin: top center;

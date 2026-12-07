@@ -412,7 +412,11 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	background: var(--mf-overlay-bg);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
+	overflow-y: auto;
+	overflow-x: hidden;
 	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-y;
 }
 
 #modal_overlay > .modal {

@@ -165,9 +165,16 @@ function create(ui, rowMap, onOpen) {
 			var isWifi = rawAccess.indexOf('Wi-Fi') !== -1;
 			var isHist = rawAccess === '历史记录';
 			var accessKind = isWifi ? 'wifi' : (isHist ? 'clock' : 'wired');
+			var accessTone = isWifi
+				? (/6\s*GHz/i.test(rawAccess) ? 'wifi-6g' : (/5\s*GHz/i.test(rawAccess) ? 'wifi-5g' : (/2\.?4\s*GHz/i.test(rawAccess) ? 'wifi-2g' : 'wifi')))
+				: (isHist ? 'history' : 'wired');
 			if (entry.accessType !== accessKind) {
 				entry.accessType = accessKind;
 				entry.accessIcoWrap.replaceChildren(icon(accessKind, 'mf-acc-svg'));
+			}
+			if (entry.accessTone !== accessTone) {
+				entry.accessTone = accessTone;
+				entry.accessIcoWrap.setAttribute('data-mf-access', accessTone);
 			}
 			var accessLabel = isWifi ? rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') : (isHist ? '历史记录' : '有线');
 			setText(entry.accessText, accessLabel);

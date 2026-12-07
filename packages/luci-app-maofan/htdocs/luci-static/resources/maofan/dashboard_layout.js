@@ -262,8 +262,10 @@ function create(root, api, events) {
 	var devHeadRight = add(el('div', 'mf-dev-head-right'), [
 		add(el('div', 'mf-seg mf-seg-xs'), [periodBtnToday, periodBtnMonth])
 	]);
+	var devCardIco = icon('devices', 'mf-card-ico mf-clients-card-ico');
+	devCardIco.setAttribute('data-mf-icon', 'devices');
 	var devHeaderLeft = add(el('div', 'mf-card-title-left'), [
-		icon('devices', 'mf-card-ico'),
+		devCardIco,
 		el('h3', '', '客户端'),
 		add(el('div', 'mf-seg mf-seg-xs mf-client-tabs'), [tabOnlineBtn, tabOfflineBtn])
 	]);

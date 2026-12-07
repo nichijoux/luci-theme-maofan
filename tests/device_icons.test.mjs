@@ -73,6 +73,8 @@ test('sixteen picker choices have distinct SVG paths and backend save keys', () 
 	for (const [, key] of choices) {
 		const svg = icons.icon(key === 'auto' ? 'sparkles' : key);
 		assert.equal(svg.attributes.viewBox, '0 0 24 24');
+		assert.match(svg.attributes.class, /\bmf-ico-layered\b/, key);
+		assert.ok(svg.children.length >= 3, `${key} should render multi-color SVG layers`);
 		const path = svg.children[0].attributes.d;
 		assert.notEqual(path, icons.icon('info').children[0].attributes.d, key);
 		assert.equal(paths.has(path), false, key);
@@ -84,8 +86,12 @@ test('sixteen picker choices have distinct SVG paths and backend save keys', () 
 	assert.doesNotMatch(css, /repeat\(5, minmax\(0, 1fr\)\)/);
 	const devCss = readFileSync(new URL('../packages/luci-app-maofan/src/dashboard/02-devices-and-hardware.css', import.meta.url), 'utf8');
 	for (const [, key] of choices) {
-		assert.match(devCss, new RegExp(`\\.mf-dashboard \\[data-mf-icon="${key}"\\]`), `light color token for ${key}`);
-		assert.match(devCss, new RegExp(`html\\[data-darkmode="true"\\] \\.mf-dashboard \\[data-mf-icon="${key}"\\]`), `dark color token for ${key}`);
+		assert.match(devCss, new RegExp(`\\.mf-dashboard \\[data-mf-icon="${key}"\\][^\\n]*--mf-ic-1:`), `light multi-color token for ${key}`);
+		assert.match(devCss, new RegExp(`html\\[data-darkmode="true"\\] \\.mf-dashboard \\[data-mf-icon="${key}"\\][^\\n]*--mf-ic-1:`), `dark multi-color token for ${key}`);
+	}
+	for (const accessKey of ['wifi-6g', 'wifi-5g', 'wifi-2g', 'wifi', 'wired', 'history']) {
+		assert.match(devCss, new RegExp(`\\.mf-dashboard \\[data-mf-access="${accessKey}"\\]`), `light access color token for ${accessKey}`);
+		assert.match(devCss, new RegExp(`html\\[data-darkmode="true"\\] \\.mf-dashboard \\[data-mf-access="${accessKey}"\\]`), `dark access color token for ${accessKey}`);
 	}
 });
 

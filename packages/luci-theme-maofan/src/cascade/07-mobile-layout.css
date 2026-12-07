@@ -216,12 +216,15 @@
 	}
 	/* Safety fallback: any un-annotated or plain HTML table scrolls horizontally instead of clipping */
 	#maincontent .cbi-section table:not(.table):not(.mf-table),
-	#maincontent .table:not([data-mf-table="cards"]):not([data-mf-table="kv"]):not([data-mf-table="rt-stats"]):not(.mf-table) {
+	#maincontent .table:not([data-mf-table="cards"]):not([data-mf-table="kv"]):not([data-mf-table="rt-stats"]):not(.mf-table),
+	#modal_overlay > .modal table:not(.mf-table),
+	#modal_overlay > .modal .table:not([data-mf-table="cards"]):not([data-mf-table="kv"]):not([data-mf-table="rt-stats"]):not(.mf-table) {
 		display: block;
 		max-width: 100%;
 		box-sizing: border-box;
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
+		touch-action: pan-x pan-y;
 	}
 	/* Network & Wireless overview cards stack 100% full width with zero overflow */
 	.network-status-table {
@@ -963,6 +966,7 @@
 		padding: 14px 16px;
 		border-radius: 14px;
 		box-sizing: border-box;
+		overflow-x: hidden;
 	}
 	.modal > .button-row > :is(button, .btn, .cbi-button),
 	.modal > .right:last-child > :is(button, .btn, .cbi-button) {

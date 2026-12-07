@@ -79,14 +79,22 @@ function waitImages(boxes) {
 	item.client.oui_icon = '/luci-static/resources/oui/acme.svg?injected=1'; update();
 	for (const box of boxes) check(!box.querySelector('img'), 'query parameters must be rejected before requesting');
 	item.client.oui_icon = '/luci-static/resources/oui/acme.svg';
-	item.client.icon = 'desktop'; update();
+	item.client.icon = 'desktop';
+	item.client.access = 'Wi-Fi · 5 GHz'; update();
 	for (const box of boxes) {
 		check(svgPath(box) === icons.icon('desktop').querySelector('path').getAttribute('d'), 'manual must beat Logo');
 		check(box.getAttribute('data-mf-icon') === 'desktop', 'built-in icon sets category color key');
 		check(getComputedStyle(box).color === 'rgb(2, 132, 199)', 'desktop icon uses light-mode color');
+		const accent = box.querySelector('.mf-ic-accent');
+		const led = box.querySelector('.mf-ic-led');
+		check(accent && led && getComputedStyle(accent).fill !== getComputedStyle(led).fill, 'built-in device SVG renders multiple distinct layer colors');
 	}
+	const accessWrap = rows.get(item.client.mac).accessIcoWrap;
+	check(accessWrap.getAttribute('data-mf-access') === 'wifi-5g', '5 GHz access sets wifi-5g tone');
+	check(getComputedStyle(accessWrap).color === 'rgb(2, 132, 199)', '5 GHz access icon uses semantic sky color');
 	document.documentElement.setAttribute('data-darkmode', 'true');
 	check(getComputedStyle(boxes[0]).color === 'rgb(56, 189, 248)', 'desktop icon adapts to dark-mode color');
+	check(getComputedStyle(accessWrap).color === 'rgb(56, 189, 248)', '5 GHz access icon adapts to dark-mode color');
 	document.documentElement.removeAttribute('data-darkmode');
 	check(root.querySelector('.mf-icon-opt[data-mf-icon="nas"] .mf-icon-opt-svg')
 		&& getComputedStyle(root.querySelector('.mf-icon-opt[data-mf-icon="nas"] .mf-icon-opt-svg')).color === 'rgb(5, 150, 105)',
