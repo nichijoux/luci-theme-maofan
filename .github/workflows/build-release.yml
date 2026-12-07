@@ -93,18 +93,13 @@ jobs:
           file release-assets/maofan-stun-linux-*
           ls -lh release-assets/maofan-stun-linux-*
 
-      - name: Build OpenWrt .ipk packages, one-click bundle, legal notices & checksums
+      - name: Build OpenWrt .ipk packages
         run: |
           rm -rf dist-release
-          python3 scripts/build-ipk.py --out dist-release --bundle
-          python3 tests/check_packages.py --dist dist-release --require-bundle
-          cp dist-release/*_all.ipk dist-release/maofan_*_all-bundle.tar.gz dist-release/SHA256SUMS release-assets/
-          cp install.sh LICENSE NOTICE release-assets/
-          (
-            cd release-assets
-            sha256sum maofan_*_all-bundle.tar.gz *_all.ipk SHA256SUMS install.sh LICENSE NOTICE maofan-stun-linux-* > SHA256SUMS.txt
-          )
-          cat release-assets/SHA256SUMS.txt
+          python3 scripts/build-ipk.py --out dist-release
+          python3 tests/check_packages.py --dist dist-release
+          cp dist-release/*_all.ipk release-assets/
+          ls -lh release-assets/
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
@@ -128,14 +123,20 @@ jobs:
           - **实验性 / 未验证**：OpenWrt 19.07.x（已有客户端 JS View 与 \`menu.d\`，但旧版 \`luci-rpc\` / \`rpcd-mod-rrdns\` 依赖可能存在差异）。
           - **不支持**：OpenWrt 18.06 及更早版本、OpenWrt / ImmortalWrt 23.05 / 24.10（ucode LuCI \`*.ut\`）及 \`apk\` 包管理器固件（23.05+ / ucode / \`apk\` 固件请前往上游 [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan)）。
 
-          ### 许可与安装说明
-          - 上游项目：[huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan)（Apache-2.0），每个 \`.ipk\` 内部（\`/usr/share/doc/<pkg>/\`）及本 Release 资产均附带完整 \`LICENSE\` 与 \`NOTICE\`。
-          - **一键包安装（推荐）**：下载 \`maofan_*_all-bundle.tar.gz\` 上传至路由器 \`/tmp\` 后执行：
-            \`tar -xzf /tmp/maofan_*_all-bundle.tar.gz -C /tmp && sh /tmp/maofan-*/install.sh --no-enable\`
-          - **散包安装**：也可单独下载 3 个 \`*_all.ipk\`、\`SHA256SUMS\`（仅校验 3 个 \`.ipk\`，供 \`install.sh\` 使用）与 \`install.sh\`；全部 Release 资产的完整校验和见 \`SHA256SUMS.txt\`。
+          ### 产物与许可说明
+          - **Release 产物**：包含 3 个架构无关安装包（\`maofan-data_*_all.ipk\`、\`luci-app-maofan_*_all.ipk\`、\`luci-theme-maofan_*_all.ipk\`）及各架构静态 \`maofan-stun\` 二进制文件（\`maofan-stun-linux-*\`）。
+          - **许可声明**：上游项目 [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan)（Apache-2.0），每个 \`.ipk\` 内部（\`/usr/share/doc/<pkg>/\`）均附带完整 \`LICENSE\` 与 \`NOTICE\`。
+          - **更新日志**：完整版本变更记录见 [CHANGELOG.md](https://github.com/nichijoux/luci-theme-maofan/blob/main/CHANGELOG.md)。
           EOF
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            EXISTING="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' || true)"
+            for asset in $EXISTING; do
+              if [ ! -f "release-assets/$asset" ]; then
+                gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes
+              fi
+            done
             gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes-header.md
           else
             gh release create "$TAG" release-assets/* \
               --repo "$GITHUB_REPOSITORY" \
