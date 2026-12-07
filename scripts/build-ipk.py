@@ -35,6 +35,21 @@ PAGE_BUNDLES = {
 	'package-upload': ['package-upload.js'],
 }
 TEXT_EXTENSIONS = {'.lua', '.htm', '.sh', '.js', '.css', '.json', '.svg', '.txt', '.md'}
+LEGAL_DOCS = ('LICENSE', 'NOTICE')
+
+CSS_NO_SPACE_BEFORE = set('{};,>~)!')
+CSS_NO_SPACE_AFTER = set('{};,:>~(')
+
+JS_REGEX_PREV_KEYWORDS = {
+	'return', 'case', 'throw', 'in', 'instanceof', 'typeof', 'void',
+	'delete', 'new', 'do', 'else', 'yield', 'await', 'of',
+}
+JS_CONTROL_PAREN_KEYWORDS = {'if', 'while', 'for', 'with'}
+JS_ID_START = set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$')
+JS_ID_CONT = JS_ID_START | set('0123456789')
+JS_PROLOGUE_RE = re.compile(
+	r"""^(?:'(?:use strict|require\s+[^']+)'|"(?:use strict|require\s+[^"]+)")\s*;?$"""
+)
 
 
 def package_versions(root=ROOT):
@@ -76,7 +91,378 @@ def is_text_file(rel_posix):
 	)
 
 
-def archive(items):
+def should_minify(rel_posix):
+	parts = Path(rel_posix).parts
+	if 'vendor' in parts:
+		return False
+	return Path(rel_posix).suffix.lower() in ('.css', '.js')
+
+
+def minify_css(text):
+	"""Lossless zero-dependency CSS minifier preserving strings, url(), calc() and descendant selectors."""
+	text = text.replace('\r\n', '\n')
+	out = []
+	i = 0
+	n = len(text)
+	pending_space = False
+	while i < n:
+		ch = text[i]
+		if ch == '/' and i + 1 < n and text[i + 1] == '*':
+			keep = i + 2 < n and text[i + 2] == '!'
+			end = text.find('*/', i + 2)
+			if end == -1:
+				if keep:
+					out.append(text[i:])
+				break
+			if keep:
+				if pending_space and out and out[-1] not in CSS_NO_SPACE_AFTER:
+					out.append(' ')
+				out.append(text[i:end + 2])
+				pending_space = False
+			elif out and out[-1] not in CSS_NO_SPACE_AFTER:
+				pending_space = True
+			i = end + 2
+			continue
+		if ch in ('"', "'"):
+			if pending_space and out and out[-1] not in CSS_NO_SPACE_AFTER:
+				out.append(' ')
+			pending_space = False
+			q = ch
+			j = i + 1
+			while j < n:
+				if text[j] == '\\' and j + 1 < n:
+					j += 2
+					continue
+				if text[j] == q:
+					j += 1
+					break
+				j += 1
+			out.append(text[i:j])
+			i = j
+			continue
+		if (
+			ch in ('u', 'U')
+			and text[i:i + 4].lower() == 'url('
+			and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in '-_'))
+		):
+			if pending_space and out and out[-1] not in CSS_NO_SPACE_AFTER:
+				out.append(' ')
+			pending_space = False
+			j = i + 4
+			while j < n and text[j] in ' \t\r\n\f':
+				j += 1
+			if j < n and text[j] in ('"', "'"):
+				q = text[j]
+				k = j + 1
+				while k < n:
+					if text[k] == '\\' and k + 1 < n:
+						k += 2
+						continue
+					if text[k] == q:
+						k += 1
+						break
+					k += 1
+				inner = text[j:k]
+				while k < n and text[k] in ' \t\r\n\f':
+					k += 1
+				if k < n and text[k] == ')':
+					k += 1
+				out.append('url(' + inner + ')')
+				i = k
+				continue
+			k = j
+			while k < n and text[k] != ')':
+				if text[k] == '\\' and k + 1 < n:
+					k += 2
+					continue
+				k += 1
+			inner = text[j:k].strip()
+			if k < n and text[k] == ')':
+				k += 1
+			out.append('url(' + inner + ')')
+			i = k
+			continue
+		if ch in ' \t\r\n\f':
+			if out and out[-1] not in CSS_NO_SPACE_AFTER:
+				pending_space = True
+			i += 1
+			continue
+		if ch == '}' and out and out[-1] == ';':
+			out.pop()
+			pending_space = False
+		if pending_space:
+			if ch not in CSS_NO_SPACE_BEFORE:
+				out.append(' ')
+			pending_space = False
+		out.append(ch)
+		i += 1
+	result = ''.join(out).strip()
+	return (result + '\n') if result else ''
+
+
+def _minify_js_body(text):
+	out = []
+	i = 0
+	n = len(text)
+	pending_ws = ''
+	last_tok_kind = 'start'
+	last_tok_val = ''
+	tpl_braces = []
+	paren_control = []
+
+	def emit_sep(next_kind, next_ch):
+		nonlocal pending_ws
+		if not pending_ws or not out:
+			pending_ws = ''
+			return
+		prev_ch = out[-1][-1]
+		if pending_ws == '\n':
+			if prev_ch in '{(,;[' and next_ch not in ('+', '-'):
+				pending_ws = ''
+				return
+			out.append('\n')
+			pending_ws = ''
+			return
+		need = False
+		if (prev_ch in JS_ID_CONT or ord(prev_ch) > 127) and (next_ch in JS_ID_CONT or ord(next_ch) > 127):
+			need = True
+		elif prev_ch in '+-' and next_ch == prev_ch:
+			need = True
+		elif prev_ch == '/' and next_ch in ('/', '*'):
+			need = True
+		elif prev_ch == '<' and next_ch == '!':
+			need = True
+		elif prev_ch == '-' and next_ch == '>':
+			need = True
+		elif prev_ch == '?' and next_ch == '.':
+			need = True
+		elif prev_ch in '.0123456789' and next_ch == '.':
+			need = True
+		elif next_kind == 'regex' and (prev_ch in JS_ID_CONT or prev_ch == '/'):
+			need = True
+		if need:
+			out.append(' ')
+		pending_ws = ''
+
+	def can_start_regex():
+		if last_tok_kind in ('start', 'op', 'punct', 'block_close'):
+			return True
+		return last_tok_kind == 'id' and last_tok_val in JS_REGEX_PREV_KEYWORDS
+
+	while i < n:
+		ch = text[i]
+		if ch in ' \t\r\n\f\v':
+			if ch == '\n':
+				pending_ws = '\n'
+			elif pending_ws != '\n':
+				pending_ws = ' '
+			i += 1
+			continue
+		if ch == '/' and i + 1 < n and text[i + 1] == '/':
+			j = text.find('\n', i + 2)
+			if j == -1:
+				break
+			pending_ws = '\n'
+			i = j + 1
+			continue
+		if ch == '/' and i + 1 < n and text[i + 1] == '*':
+			keep = i + 2 < n and text[i + 2] == '!'
+			end = text.find('*/', i + 2)
+			if end == -1:
+				if keep:
+					emit_sep('punct', '/')
+					out.append(text[i:])
+				break
+			comment = text[i:end + 2]
+			if keep:
+				emit_sep('punct', '/')
+				out.append(comment)
+				pending_ws = '\n' if '\n' in comment else ' '
+			elif '\n' in comment:
+				pending_ws = '\n'
+			elif pending_ws != '\n':
+				pending_ws = ' '
+			i = end + 2
+			continue
+		if ch == '/' and can_start_regex():
+			j = i + 1
+			in_class = False
+			while j < n:
+				c = text[j]
+				if c == '\\' and j + 1 < n:
+					j += 2
+					continue
+				if c == '[':
+					in_class = True
+				elif c == ']':
+					in_class = False
+				elif c == '/' and not in_class:
+					j += 1
+					break
+				elif c == '\n':
+					break
+				j += 1
+			while j < n and text[j] in JS_ID_START:
+				j += 1
+			emit_sep('regex', '/')
+			tok = text[i:j]
+			out.append(tok)
+			last_tok_kind, last_tok_val = 'regex', tok
+			i = j
+			continue
+		if ch in ('"', "'"):
+			j = i + 1
+			while j < n:
+				c = text[j]
+				if c == '\\' and j + 1 < n:
+					j += 2
+					continue
+				if c == ch:
+					j += 1
+					break
+				j += 1
+			emit_sep('str', ch)
+			tok = text[i:j]
+			out.append(tok)
+			last_tok_kind, last_tok_val = 'str', tok
+			i = j
+			continue
+		if ch == '`':
+			emit_sep('str', '`')
+			j = i + 1
+			while j < n:
+				c = text[j]
+				if c == '\\' and j + 1 < n:
+					j += 2
+					continue
+				if c == '`':
+					j += 1
+					out.append(text[i:j])
+					last_tok_kind, last_tok_val = 'str', '`'
+					i = j
+					break
+				if c == '$' and j + 1 < n and text[j + 1] == '{':
+					j += 2
+					out.append(text[i:j])
+					tpl_braces.append(0)
+					last_tok_kind, last_tok_val = 'punct', '${'
+					i = j
+					break
+				j += 1
+			else:
+				out.append(text[i:])
+				break
+			continue
+		if ch == '}' and tpl_braces and tpl_braces[-1] == 0:
+			tpl_braces.pop()
+			pending_ws = ''
+			out.append('}')
+			j = i + 1
+			while j < n:
+				c = text[j]
+				if c == '\\' and j + 1 < n:
+					j += 2
+					continue
+				if c == '`':
+					j += 1
+					out.append(text[i + 1:j])
+					last_tok_kind, last_tok_val = 'str', '`'
+					i = j
+					break
+				if c == '$' and j + 1 < n and text[j + 1] == '{':
+					j += 2
+					out.append(text[i + 1:j])
+					tpl_braces.append(0)
+					last_tok_kind, last_tok_val = 'punct', '${'
+					i = j
+					break
+				j += 1
+			else:
+				out.append(text[i + 1:])
+				break
+			continue
+		if ch in JS_ID_START or ord(ch) > 127:
+			j = i + 1
+			while j < n and (text[j] in JS_ID_CONT or ord(text[j]) > 127):
+				j += 1
+			tok = text[i:j]
+			emit_sep('id', ch)
+			out.append(tok)
+			last_tok_kind, last_tok_val = 'id', tok
+			i = j
+			continue
+		if ch.isdigit() or (ch == '.' and i + 1 < n and text[i + 1].isdigit()):
+			j = i + 1
+			while j < n and (text[j] in JS_ID_CONT or text[j] == '.'):
+				if text[j] in 'eE' and j + 1 < n and text[j + 1] in '+-':
+					j += 2
+					continue
+				j += 1
+			tok = text[i:j]
+			emit_sep('num', ch)
+			out.append(tok)
+			last_tok_kind, last_tok_val = 'num', tok
+			i = j
+			continue
+		if ch in '+-' and i + 1 < n and text[i + 1] == ch:
+			tok = ch + ch
+			emit_sep('inc', ch)
+			out.append(tok)
+			last_tok_kind, last_tok_val = 'inc', tok
+			i += 2
+			continue
+		if ch == '(':
+			paren_control.append(last_tok_kind == 'id' and last_tok_val in JS_CONTROL_PAREN_KEYWORDS)
+		elif ch == '{' and tpl_braces:
+			tpl_braces[-1] += 1
+		elif ch == '}' and tpl_braces:
+			tpl_braces[-1] -= 1
+		emit_sep('punct', ch)
+		out.append(ch)
+		if ch == ')':
+			is_ctrl = paren_control.pop() if paren_control else False
+			last_tok_kind, last_tok_val = ('op' if is_ctrl else 'close'), ch
+		elif ch == ']':
+			last_tok_kind, last_tok_val = 'close', ch
+		elif ch == '}':
+			last_tok_kind, last_tok_val = 'block_close', ch
+		else:
+			last_tok_kind, last_tok_val = 'op', ch
+		i += 1
+	return ''.join(out).strip()
+
+
+def minify_js(text):
+	"""ASI-safe zero-dependency JS minifier preserving LuCI 'require ...' prologues."""
+	lines = text.replace('\r\n', '\n').split('\n')
+	prologue = []
+	idx = 0
+	while idx < len(lines):
+		stripped = lines[idx].strip()
+		if not stripped:
+			idx += 1
+			continue
+		if JS_PROLOGUE_RE.fullmatch(stripped):
+			prologue.append(stripped)
+			idx += 1
+			continue
+		break
+	body = _minify_js_body('\n'.join(lines[idx:]))
+	parts = prologue + ([body] if body else [])
+	return ('\n'.join(parts) + '\n') if parts else ''
+
+
+def minify_asset(rel_posix, raw):
+	suffix = Path(rel_posix).suffix.lower()
+	text = raw.decode('utf-8')
+	if suffix == '.css':
+		return minify_css(text).encode('utf-8')
+	if suffix == '.js':
+		return minify_js(text).encode('utf-8')
+	return raw
+
+
+def archive(items, dir_prefix='./'):
 	b = io.BytesIO()
 	with gzip.GzipFile(fileobj=b, mode='wb', filename='', mtime=BUILD_MTIME) as gz:
 		with tarfile.open(fileobj=gz, mode='w', format=tarfile.USTAR_FORMAT) as t:
@@ -87,7 +473,8 @@ def archive(items):
 					directories.add(parent.as_posix())
 					parent = parent.parent
 			for directory in sorted(directories, key=lambda p: (len(Path(p).parts), p)):
-				info = tarfile.TarInfo('./' + directory.lstrip('./'))
+				dir_name = dir_prefix + directory.lstrip('./') if dir_prefix else directory.lstrip('./')
+				info = tarfile.TarInfo(dir_name)
 				info.type = tarfile.DIRTYPE
 				info.mode = 0o755
 				info.uid = info.gid = 0
@@ -107,7 +494,7 @@ def is_executable(path):
 	return any(part in path for part in ('/rpcd/maofan', '/libexec/maofan-run', 'uci-defaults/', 'etc/init.d/'))
 
 
-def bundle_asset(package_dir, source_dir, suffix, filenames=None):
+def bundle_asset(package_dir, source_dir, suffix, filenames=None, minify=True):
 	base = package_dir / 'src' / source_dir
 	parts = [base / name for name in filenames] if filenames else sorted(base.glob('*' + suffix))
 	if not parts:
@@ -118,14 +505,20 @@ def bundle_asset(package_dir, source_dir, suffix, filenames=None):
 		if source_dir == 'theme':
 			content += b'mountTheme();\n'
 		content += b'})();\n'
+	if minify:
+		content = minify_asset('bundle' + suffix, content)
 	return content
 
 
-def build(out):
+def build(out, minify=True, bundle=False):
 	versions = package_versions()
 	out.mkdir(parents=True, exist_ok=True)
 	for old_ipk in out.glob('*.ipk'):
 		old_ipk.unlink()
+	if bundle:
+		for old_bundle in out.glob('maofan_*_all-bundle.tar.gz'):
+			old_bundle.unlink()
+	built_ipks = []
 	for pkg, deps in DEPS.items():
 		version = versions[pkg]
 		src = ROOT / 'packages' / pkg
@@ -140,15 +533,22 @@ def build(out):
 					raw = f.read_bytes()
 					if is_text_file(rel_posix):
 						raw = raw.replace(b'\r\n', b'\n')
+					if minify and should_minify(rel_posix):
+						raw = minify_asset(rel_posix, raw)
 					mode = 0o755 if is_executable(rel_posix) else 0o644
 					files.append(('./' + rel_posix, raw, mode))
 		for target, source in ASSET_BUNDLES.get(pkg, {}).items():
-			files.append(('./' + target, bundle_asset(src, source, Path(target).suffix), 0o644))
+			files.append(('./' + target, bundle_asset(src, source, Path(target).suffix, minify=minify), 0o644))
 		if pkg == 'luci-theme-maofan':
 			for page, names in PAGE_BUNDLES.items():
 				files.append((f'./www/luci-static/maofan/pages/{page}.js',
-					bundle_asset(src, 'theme-pages', '.js', names), 0o644))
+					bundle_asset(src, 'theme-pages', '.js', names, minify=minify), 0o644))
 			files.append(('./usr/share/maofan/theme-version', (version + '\n').encode('ascii'), 0o644))
+		for doc_name in LEGAL_DOCS:
+			doc_path = ROOT / doc_name
+			if doc_path.is_file():
+				doc_bytes = doc_path.read_bytes().replace(b'\r\n', b'\n')
+				files.append((f'./usr/share/doc/{pkg}/{doc_name}', doc_bytes, 0o644))
 		control = (
 			f'Package: {pkg}\nVersion: {version}\nArchitecture: all\nDepends: {deps}\n'
 			f'Section: luci\nLicense: Apache-2.0\nDescription: {DESCRIPTIONS[pkg]}\n'
@@ -196,18 +596,48 @@ def build(out):
 			('./control.tar.gz', archive(controls), 0o644), ('./data.tar.gz', archive(files), 0o644)])
 		path = out / f'{pkg}_{version}_all.ipk'
 		path.write_bytes(result)
+		built_ipks.append((path.name, result))
 		print(path.name, len(result))
 	checksums = ''.join(hashlib.sha256(f.read_bytes()).hexdigest() + '  ' + f.name + '\n'
 		for f in sorted(out.glob('*.ipk')))
-	(out / 'SHA256SUMS').write_bytes(checksums.encode('ascii'))
+	checksum_bytes = checksums.encode('ascii')
+	(out / 'SHA256SUMS').write_bytes(checksum_bytes)
+	if bundle:
+		version = next(iter(versions.values()))
+		bundle_root = f'maofan-{version}'
+		bundle_items = [
+			(f'{bundle_root}/{name}', data, 0o644) for name, data in built_ipks
+		]
+		bundle_items.append((f'{bundle_root}/SHA256SUMS', checksum_bytes, 0o644))
+		installer_path = ROOT / 'install.sh'
+		if installer_path.is_file():
+			bundle_items.append((
+				f'{bundle_root}/install.sh',
+				installer_path.read_bytes().replace(b'\r\n', b'\n'),
+				0o755,
+			))
+		for doc_name in LEGAL_DOCS:
+			doc_path = ROOT / doc_name
+			if doc_path.is_file():
+				bundle_items.append((
+					f'{bundle_root}/{doc_name}',
+					doc_path.read_bytes().replace(b'\r\n', b'\n'),
+					0o644,
+				))
+		bundle_bytes = archive(bundle_items, dir_prefix='')
+		bundle_path = out / f'maofan_{version}_all-bundle.tar.gz'
+		bundle_path.write_bytes(bundle_bytes)
+		print(bundle_path.name, len(bundle_bytes))
 
 
 def main():
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument('--out', type=Path, default=ROOT / 'dist', help='output directory (default: dist)')
+	parser.add_argument('--no-minify', action='store_true', help='skip CSS/JS minification for debugging')
+	parser.add_argument('--bundle', action='store_true', help='also emit reproducible all-in-one release tar.gz bundle')
 	args = parser.parse_args()
 	try:
-		build(args.out)
+		build(args.out, minify=not args.no_minify, bundle=args.bundle)
 	except (ValueError, OSError) as error:
 		parser.exit(1, f'Build failed: {error}\n')
 

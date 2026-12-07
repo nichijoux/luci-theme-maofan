@@ -1,10 +1,31 @@
-Maofan OpenWrt theme development preview
-Includes OpenWrt LuCI Bootstrap templates and CSS (Apache-2.0).
-Copyright 2008 Steven Barth <steven@midlink.org>
-Copyright 2012 David Menting <david@nut-bolt.nl>
-Copyright 2008-2022 Jo-Philipp Wich <jo@mein.io>
-See retained source headers for additional Bootstrap CSS author notices.
-OpenWrt marks remain property of their respective owners.
-Includes Chart.js v4.4.7 (MIT License), Copyright (c) 2014-2024 Chart.js Contributors.
-Includes Driver.js v1.14.0 (MIT License), Copyright (c) Kamran Ahmed.
-See packages/luci-theme-maofan/htdocs/luci-static/maofan/vendor/driver-LICENSE.txt.
+Maofan OpenWrt Theme & Dashboard (ImmortalWrt 21.02-SNAPSHOT Lua LuCI Fork)
+Repository: https://github.com/nichijoux/luci-theme-maofan
+
+This repository is a modified derivative work forked from the upstream project:
+  huladabang/luci-theme-maofan (https://github.com/huladabang/luci-theme-maofan)
+  Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Summary of modifications in this fork (Apache-2.0 Section 4(b)):
+- Rewrote ucode LuCI templates and backend scripts to Lua LuCI templates and
+  pure Lua 5.1 (zero ucode dependency) for ImmortalWrt / OpenWrt 21.02.
+- Added bypass-router upstream DNS PTR hostname completion, optional local
+  system OUI brand icon lookup, colorful device category icons, SVG memory and
+  storage resource rings, smooth client list expand/collapse transitions, and
+  TPROXY / eBPF transparent socket download accounting.
+- Updated default release/update endpoints and build/release workflows to point
+  to https://github.com/nichijoux/luci-theme-maofan.
+
+Retained third-party & upstream notices:
+- Includes OpenWrt LuCI Bootstrap templates and CSS (Apache-2.0).
+  Copyright 2008 Steven Barth <steven@midlink.org>
+  Copyright 2012 David Menting <david@nut-bolt.nl>
+  Copyright 2008-2022 Jo-Philipp Wich <jo@mein.io>
+  See retained source headers for additional Bootstrap CSS author notices.
+- Includes Chart.js v4.4.7 (MIT License), Copyright (c) 2014-2024 Chart.js Contributors.
+- Includes Driver.js v1.14.0 (MIT License), Copyright (c) Kamran Ahmed.
+  See packages/luci-theme-maofan/htdocs/luci-static/maofan/vendor/driver-LICENSE.txt.
+
+Trademark notice (Apache-2.0 Section 6):
+This is an unofficial community fork maintained by nichijoux and is not
+affiliated with or endorsed by huladabang, mao.fan, OpenWrt, or ImmortalWrt.
+All third-party marks remain the property of their respective owners.

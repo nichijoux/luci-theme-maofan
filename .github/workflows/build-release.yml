@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to upload assets to (optional, e.g. v1.0.0)'
+        description: 'Release tag to upload assets to (optional, e.g. v1.4.2-r2)'
         required: false
         default: ''
 
@@ -29,6 +29,11 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Install Lua 5.1 runtime for backend regression tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.1
+
       - name: Validate release tag against package Makefiles
         env:
           RELEASE_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
@@ -36,11 +41,15 @@ jobs:
           python3 - <<'PY'
           import importlib.util
           import os
+          import re
+
           spec = importlib.util.spec_from_file_location('maofan_build', 'scripts/build-ipk.py')
           builder = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(builder)
           version = next(iter(builder.package_versions().values()))
-          tag = os.environ['RELEASE_TAG']
+          tag = os.environ['RELEASE_TAG'].strip()
+          if tag and not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-r[0-9]+)?', tag):
+              raise SystemExit(f'Invalid release tag format: {tag!r}')
           allowed = ('v' + version, 'v' + version.rsplit('-r', 1)[0])
           if tag and tag not in allowed:
               raise SystemExit(f'Release tag {tag!r} does not match package version {version}; expected {allowed}')
@@ -52,11 +61,16 @@ jobs:
         with:
           version: 0.13.0
 
-      - name: Run unit tests & lint
+      - name: Run unit tests, browser checks & lint
         run: |
           sh -n install.sh
           python3 scripts/check-js.py --check
-          node --test tests/*.test.mjs
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -n "$BROWSER" ]; then
+            MAOFAN_TEST_BROWSER="$BROWSER" node --test tests/*.test.mjs
+          else
+            node --test tests/*.test.mjs
+          fi
           python3 tests/check_source_size.py
           python3 tests/validate_lua.py
 
@@ -79,12 +93,17 @@ jobs:
           file release-assets/maofan-stun-linux-*
           ls -lh release-assets/maofan-stun-linux-*
 
-      - name: Build OpenWrt .ipk packages & SHA256SUMS.txt
+      - name: Build OpenWrt .ipk packages, one-click bundle, legal notices & checksums
         run: |
-          python3 scripts/build-ipk.py
-          python3 tests/check_packages.py
-          cp dist/*_all.ipk release-assets/
-          (cd release-assets && sha256sum *_all.ipk maofan-stun-linux-* > SHA256SUMS.txt)
+          rm -rf dist-release
+          python3 scripts/build-ipk.py --out dist-release --bundle
+          python3 tests/check_packages.py --dist dist-release --require-bundle
+          cp dist-release/*_all.ipk dist-release/maofan_*_all-bundle.tar.gz dist-release/SHA256SUMS release-assets/
+          cp install.sh LICENSE NOTICE release-assets/
+          (
+            cd release-assets
+            sha256sum maofan_*_all-bundle.tar.gz *_all.ipk SHA256SUMS install.sh LICENSE NOTICE maofan-stun-linux-* > SHA256SUMS.txt
+          )
           cat release-assets/SHA256SUMS.txt
 
       - name: Upload workflow artifacts
@@ -103,8 +122,25 @@ jobs:
           if [ -z "$TAG" ]; then
             TAG="${GITHUB_REF#refs/tags/}"
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/* --clobber
+          cat > release-notes-header.md <<EOF
+          ### 适用系统版本
+          - **支持 / 兼容**：ImmortalWrt 21.02-SNAPSHOT / 21.02.x（主测目标）、OpenWrt 21.02.x、OpenWrt / ImmortalWrt 22.03.x（代码已适配 \`fw4\`/\`nftables\` 与 DSA，未逐机实测），以及使用 **Lua LuCI（\`/usr/lib/lua/luci/view/\` + \`/usr/share/luci/menu.d/\`）+ Lua 5.1 + \`opkg\`** 的同系衍生固件。
+          - **实验性 / 未验证**：OpenWrt 19.07.x（已有客户端 JS View 与 \`menu.d\`，但旧版 \`luci-rpc\` / \`rpcd-mod-rrdns\` 依赖可能存在差异）。
+          - **不支持**：OpenWrt 18.06 及更早版本、OpenWrt / ImmortalWrt 23.05 / 24.10（ucode LuCI \`*.ut\`）及 \`apk\` 包管理器固件（23.05+ / ucode / \`apk\` 固件请前往上游 [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan)）。
+
+          ### 许可与安装说明
+          - 上游项目：[huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan)（Apache-2.0），每个 \`.ipk\` 内部（\`/usr/share/doc/<pkg>/\`）及本 Release 资产均附带完整 \`LICENSE\` 与 \`NOTICE\`。
+          - **一键包安装（推荐）**：下载 \`maofan_*_all-bundle.tar.gz\` 上传至路由器 \`/tmp\` 后执行：
+            \`tar -xzf /tmp/maofan_*_all-bundle.tar.gz -C /tmp && sh /tmp/maofan-*/install.sh --no-enable\`
+          - **散包安装**：也可单独下载 3 个 \`*_all.ipk\`、\`SHA256SUMS\`（仅校验 3 个 \`.ipk\`，供 \`install.sh\` 使用）与 \`install.sh\`；全部 Release 资产的完整校验和见 \`SHA256SUMS.txt\`。
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" release-assets/* --title "$TAG" --generate-notes
+            gh release create "$TAG" release-assets/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --notes-file release-notes-header.md \
+              --generate-notes
           fi

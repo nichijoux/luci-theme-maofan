@@ -7,6 +7,8 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - 'install.sh'
+      - 'LICENSE'
+      - 'NOTICE'
       - '.github/workflows/**'
   push:
     branches: [main]
@@ -15,6 +17,8 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - 'install.sh'
+      - 'LICENSE'
+      - 'NOTICE'
       - '.github/workflows/**'
 
 permissions:
@@ -25,16 +29,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      - name: Validate sources and run all unit tests
+
+      - name: Install Lua 5.1 runtime for backend regression tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.1
+
+      - name: Validate sources, run tests, and verify package build
         run: |
           sh -n install.sh
           python3 tests/check_source_size.py
           python3 tests/validate_lua.py
           python3 scripts/check-js.py --check
-          node --test tests/*.test.mjs
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -n "$BROWSER" ]; then
+            MAOFAN_TEST_BROWSER="$BROWSER" node --test tests/*.test.mjs
+          else
+            node --test tests/*.test.mjs
+          fi
+          python3 scripts/build-ipk.py --out /tmp/maofan-build --bundle
+          python3 tests/check_packages.py --dist /tmp/maofan-build --require-bundle

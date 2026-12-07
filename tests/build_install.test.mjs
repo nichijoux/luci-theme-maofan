@@ -144,12 +144,20 @@ function buildFixture(t) {
 	})) {
 		const target = join(directory, 'packages', directoryName);
 		mkdirSync(target, { recursive: true });
-		for (const filename of filenames) writeFileSync(join(target, filename), `/* ${filename} */\r\n`);
+		for (const filename of filenames) {
+			const body = filename.endsWith('.css')
+				? `/* ${filename} */\r\n.box { width: calc(100% - 12px); color: red; }\r\n`
+				: `/* ${filename} */\r\nvar _${filename.replace(/[^a-z0-9]/gi, '_')} = 1;\r\n`;
+			writeFileSync(join(target, filename), body);
+		}
 	}
+	writeFileSync(join(directory, 'LICENSE'), 'Apache-2.0 Fixture\r\n');
+	writeFileSync(join(directory, 'NOTICE'), 'Notice Fixture\r\n');
+	writeFileSync(join(directory, 'install.sh'), '#!/bin/sh\r\nexit 0\r\n');
 	return directory;
 }
-function build(directory, out, epoch = '1700000000') {
-	const result = spawnSync(python, ['scripts/build-ipk.py', '--out', out], {
+function build(directory, out, epoch = '1700000000', extraArgs = []) {
+	const result = spawnSync(python, ['scripts/build-ipk.py', '--out', out, ...extraArgs], {
 		cwd: directory, encoding: 'utf8', env: { ...process.env, SOURCE_DATE_EPOCH: epoch }
 	});
 	assert.ifError(result.error);
@@ -184,9 +192,108 @@ with tarfile.open(fileobj=io.BytesIO(raw)) as outer:
             assert all(m.mtime == 1700000000 for m in inner)
             if name == './data.tar.gz':
                 content = inner.extractfile('./www/luci-static/maofan/pages/crontab.js').read()
-                assert content == b'(function() {\\n"use strict";\\n/* crontab-parser.js */\\n/* crontab-ui.js */\\n})();\\n'
+                assert content == b'(function(){"use strict";var _crontab_parser_js=1;var _crontab_ui_js=1;})();\\n', content
+                css = inner.extractfile('./www/luci-static/maofan/cascade.css').read()
+                assert css == b'.box{width:calc(100% - 12px);color:red}\\n', css
+                assert inner.extractfile('./usr/share/doc/luci-theme-maofan/LICENSE').read() == b'Apache-2.0 Fixture\\n'
+                assert inner.extractfile('./usr/share/doc/luci-theme-maofan/NOTICE').read() == b'Notice Fixture\\n'
 `], { cwd: directory, encoding: 'utf8' });
 	assert.equal(result.status, 0, result.stderr);
+});
+
+test('builder supports --bundle, --no-minify, and preserves tricky CSS/JS syntax', t => {
+	const directory = buildFixture(t);
+	for (const out of ['bundle-a', 'bundle-b']) {
+		const res = build(directory, out, '1700000000', ['--bundle']);
+		assert.equal(res.status, 0, res.stderr);
+	}
+	assert.deepEqual(
+		readFileSync(join(directory, 'bundle-a/maofan_9.8.7-r23_all-bundle.tar.gz')),
+		readFileSync(join(directory, 'bundle-b/maofan_9.8.7-r23_all-bundle.tar.gz')),
+		'bundle tar.gz must be byte-reproducible'
+	);
+	const noMin = build(directory, 'raw-out', '1700000000', ['--no-minify']);
+	assert.equal(noMin.status, 0, noMin.stderr);
+	const verify = spawnSync(python, ['-c', `
+import importlib.util, pathlib, tarfile
+spec = importlib.util.spec_from_file_location('maofan_build', 'scripts/build-ipk.py')
+b = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(b)
+
+with tarfile.open('bundle-a/maofan_9.8.7-r23_all-bundle.tar.gz') as tf:
+    names = sorted(m.name for m in tf.getmembers() if m.isfile())
+    assert names == [
+        'maofan-9.8.7-r23/LICENSE',
+        'maofan-9.8.7-r23/NOTICE',
+        'maofan-9.8.7-r23/SHA256SUMS',
+        'maofan-9.8.7-r23/install.sh',
+        'maofan-9.8.7-r23/luci-app-maofan_9.8.7-r23_all.ipk',
+        'maofan-9.8.7-r23/luci-theme-maofan_9.8.7-r23_all.ipk',
+        'maofan-9.8.7-r23/maofan-data_9.8.7-r23_all.ipk',
+    ], names
+    assert tf.getmember('maofan-9.8.7-r23/install.sh').mode == 0o755
+    assert b'\\r\\n' not in tf.extractfile('maofan-9.8.7-r23/install.sh').read()
+
+with tarfile.open('raw-out/luci-theme-maofan_9.8.7-r23_all.ipk') as outer:
+    with tarfile.open(fileobj=outer.extractfile('./data.tar.gz')) as inner:
+        raw_css = inner.extractfile('./www/luci-static/maofan/cascade.css').read()
+        assert b'/* 01.css */' in raw_css
+
+css_in = '''
+/*! Keep header */
+/* strip comment */
+@media screen and (max-width: 768px) {
+  .parent :hover > .child {
+    width: calc(100% - 12px + 2px);
+    content: "/* keep */";
+    background: url("data:image/svg+xml,<svg/>") no-repeat;
+    transform: translateX(0) scale(1);
+  }
+}
+'''
+css_out = b.minify_css(css_in)
+assert '/*! Keep header */' in css_out
+assert 'strip comment' not in css_out
+assert '@media screen and (max-width:768px)' in css_out
+assert '.parent :hover>.child{' in css_out
+assert 'calc(100% - 12px + 2px)' in css_out
+assert 'content:"/* keep */"' in css_out
+assert 'url("data:image/svg+xml,<svg/>") no-repeat' in css_out
+assert 'translateX(0) scale(1)' in css_out
+
+js_in = """'use strict';
+'require baseclass';
+'require maofan.core as core';
+
+// strip line comment
+function demo(x) {
+  /* strip block comment */
+  if (x) /foo\\/bar/g.test('a // b');
+  var tpl = \`line1
+\${x + +1} and \${x ? .5 : 0}\`;
+  var num = 1 .toString();
+  var div = (10 + 2) / 3;
+  return
+  div;
+}
+"""
+js_out = b.minify_js(js_in)
+lines = js_out.splitlines()
+assert lines[0] == "'use strict';"
+assert lines[1] == "'require baseclass';"
+assert lines[2] == "'require maofan.core as core';"
+assert 'strip line' not in js_out and 'strip block' not in js_out
+assert "/foo\\/bar/g.test('a // b')" in js_out
+assert 'line1\\n' in js_out
+assert 'x+ +1' in js_out
+assert 'x? .5:0' in js_out
+assert '1 .toString()' in js_out
+assert 'return\\ndiv;' in js_out
+print(js_out)
+`], { cwd: directory, encoding: 'utf8' });
+	assert.equal(verify.status, 0, verify.stderr);
+	const syntaxCheck = spawnSync(process.execPath, ['--check'], { input: verify.stdout, encoding: 'utf8' });
+	assert.equal(syntaxCheck.status, 0, syntaxCheck.stderr);
 });
 
 test('builder refuses Makefile version drift and invalid SOURCE_DATE_EPOCH', t => {

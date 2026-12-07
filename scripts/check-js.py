@@ -38,7 +38,8 @@ def main():
 		bundles = []
 		theme = ROOT / 'packages/luci-theme-maofan'
 		if (theme / 'src/theme').is_dir():
-			bundles.append(('theme.js', builder.bundle_asset(theme, 'theme', '.js')))
+			bundles.append(('theme.raw.js', builder.bundle_asset(theme, 'theme', '.js', minify=False)))
+			bundles.append(('theme.min.js', builder.bundle_asset(theme, 'theme', '.js', minify=True)))
 		for page, names in builder.PAGE_BUNDLES.items():
 			base = theme / 'src/theme-pages'
 			if not base.exists():
@@ -46,9 +47,16 @@ def main():
 				base = theme / 'src/theme'
 			if not all((base / name).is_file() for name in names):
 				parser.exit(1, f'Missing sources for pages/{page}.js\n')
-			bundles.append((f'pages/{page}.js', builder.bundle_asset(theme, base.name, '.js', names)
-				if base.name == 'theme-pages' else b'(function() {\n"use strict";\n' +
-				b''.join((base / name).read_bytes().replace(b'\r\n', b'\n') for name in names) + b'})();\n'))
+			if base.name == 'theme-pages':
+				bundles.append((f'pages/{page}.raw.js', builder.bundle_asset(theme, base.name, '.js', names, minify=False)))
+				bundles.append((f'pages/{page}.min.js', builder.bundle_asset(theme, base.name, '.js', names, minify=True)))
+			else:
+				bundles.append((f'pages/{page}.raw.js', b'(function() {\n"use strict";\n' +
+					b''.join((base / name).read_bytes().replace(b'\r\n', b'\n') for name in names) + b'})();\n'))
+		for path in sorted((ROOT / 'packages').rglob('*.js')):
+			rel = path.relative_to(ROOT)
+			if 'htdocs' in rel.parts and 'vendor' not in rel.parts:
+				bundles.append(('min/' + rel.as_posix(), builder.minify_asset(rel.as_posix(), path.read_bytes().replace(b'\r\n', b'\n'))))
 		for name, content in bundles:
 			path = Path(directory) / name
 			path.parent.mkdir(parents=True, exist_ok=True)

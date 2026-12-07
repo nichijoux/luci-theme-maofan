@@ -679,7 +679,7 @@ for _, list in ipairs({ client_list, offline_list }) do
 	end
 end
 local cfg_upd_url = common.trim(tostring((cfg and cfg:get("maofan", "main", "update_url")) or ""))
-if #cfg_upd_url == 0 then cfg_upd_url = "https://mao.fan/openwrt/theme/latest.json" end
+if #cfg_upd_url == 0 then cfg_upd_url = "https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest" end
 
 local response = common.obj({
 	time = now,
