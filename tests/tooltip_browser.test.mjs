@@ -21,7 +21,7 @@ async function connect(t) {
 		'--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${directory}`, 'about:blank'],
 	{ stdio: ['ignore', 'ignore', 'pipe'] });
 	t.after(async () => {
-		if (child.exitCode === null) {
+		if (child.exitCode === null && child.signalCode === null) {
 			const exit = once(child, 'exit');
 			child.kill();
 			await exit;
@@ -92,18 +92,28 @@ test('MaoFan tooltip handles positioning, auto-flip, collapsed-nav, native title
 			</body></html>`;
 
 		await cdp.evaluate(`document.open(); document.write(${JSON.stringify(html)}); document.close();
-			new Function(${JSON.stringify(tooltipJs)})();`);
+			new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));`);
+		await cdp.evaluate(`new Function(${JSON.stringify(tooltipJs)})();`);
 
 		const res = await cdp.evaluate(`(async () => {
 			const wait = ms => new Promise(r => setTimeout(r, ms));
+			const waitUntil = async (fn, timeout = 1500) => {
+				const deadline = Date.now() + timeout;
+				while (Date.now() < deadline) {
+					if (fn()) return true;
+					await wait(20);
+				}
+				return Boolean(fn());
+			};
 			const tip = () => document.getElementById('mf-tooltip');
 			const fire = (el, type, init = {}) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', ...init }));
 
 			// 1. Center multi-line tooltip + aria-describedby + live programmatic update
 			const center = document.getElementById('btn-center');
 			fire(center, 'pointerover');
-			await wait(260);
+			await waitUntil(() => Boolean(tip()?.classList.contains('is-open')));
 			const t1 = tip();
+			if (!t1) throw new Error('Tooltip element #mf-tooltip was not created after pointerover');
 			const open1 = t1.classList.contains('is-open');
 			const pos1 = t1.getAttribute('data-pos');
 			const text1 = t1.textContent;

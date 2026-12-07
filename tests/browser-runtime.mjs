@@ -78,14 +78,14 @@ export async function openBrowser({ browser, profile, width, height, mobile = fa
 				return Buffer.from(data, 'base64');
 			},
 			async close() {
-				await send('Browser.close').catch(() => { if (child.exitCode === null) child.kill(); });
+				await send('Browser.close').catch(() => { if (child.exitCode === null && child.signalCode === null) child.kill(); });
 				await exited;
 				socket.close();
 			}
 		};
 	} catch (error) {
 		if (socket) socket.close();
-		if (child.exitCode === null) child.kill();
+		if (child.exitCode === null && child.signalCode === null) child.kill();
 		await exited.catch(() => {});
 		throw error;
 	}

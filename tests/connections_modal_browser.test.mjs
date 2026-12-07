@@ -353,7 +353,7 @@ try {
 			'--disable-background-networking', '--window-size=420,520', '--virtual-time-budget=8000', '--dump-dom',
 			`--user-data-dir=${directory}`, `http://127.0.0.1:${server.address().port}/`], { stdio: ['ignore', 'pipe', 'pipe'] });
 		t.after(async () => {
-			if (child.exitCode === null) { const exit = once(child, 'exit'); child.kill(); await exit; }
+			if (child.exitCode === null && child.signalCode === null) { const exit = once(child, 'exit'); child.kill(); await exit; }
 			await removeProfileDir(directory);
 		});
 		let output = '', errors = '';

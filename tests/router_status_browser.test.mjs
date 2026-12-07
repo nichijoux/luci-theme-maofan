@@ -21,7 +21,7 @@ async function connect(t) {
 	const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
 		'--remote-debugging-port=0', `--user-data-dir=${directory}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 	t.after(async () => {
-		if (child.exitCode === null) { const exit = once(child, 'exit'); child.kill(); await exit; }
+		if (child.exitCode === null && child.signalCode === null) { const exit = once(child, 'exit'); child.kill(); await exit; }
 		await removeProfileDir(directory);
 	});
 	const endpoint = await new Promise((resolve, reject) => {

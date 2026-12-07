@@ -240,10 +240,9 @@ config main 'main'
 
 ## 自动化构建与发布（GitHub Actions）
 
-本仓库提供两个 GitHub Actions 工作流：
+本仓库提供 GitHub Actions 构建与发布工作流：
 
-- [source-size.yml](.github/workflows/source-size.yml)：在 `push`（`main`）与 `pull_request` 时安装 `lua5.1`，执行 `install.sh` 语法检查、源码体积限制校验、Lua 5.1 校验、JS 同步/语法检查、全量 `node --test` 以及 `.ipk` 与一键包打包校验。
-- [build-release.yml](.github/workflows/build-release.yml)：在推送 `v*` 标签（需与各 `Makefile` 中的 `PKG_VERSION`/`PKG_RELEASE` 一致）或手动触发 `workflow_dispatch` 时运行全量测试、通过 Zig 交叉编译各架构静态 `maofan-stun`、压缩并打包 3 个 `_all.ipk` 及一键包 `maofan_<版本>_all-bundle.tar.gz`，随同 `install.sh`、`SHA256SUMS`、`SHA256SUMS.txt`、`LICENSE` 与 `NOTICE` 一并发布至本仓库的 GitHub Releases。
+- [build-release.yml](.github/workflows/build-release.yml)：在推送 `v*` 标签（需与各 `Makefile` 中的 `PKG_VERSION`/`PKG_RELEASE` 一致）或手动触发 `workflow_dispatch` 时安装 `lua5.1`、执行全量测试与源码/Lua/JS 校验、通过 Zig 交叉编译各架构静态 `maofan-stun`、压缩并打包 3 个 `_all.ipk` 及一键包 `maofan_<版本>_all-bundle.tar.gz`，随同 `install.sh`、`SHA256SUMS`、`SHA256SUMS.txt`、`LICENSE` 与 `NOTICE` 一并发布至本仓库的 GitHub Releases。
 
 ---
 

@@ -21,7 +21,7 @@ async function connect(t) {
 		'--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${directory}`, 'about:blank'],
 	{ stdio: ['ignore', 'ignore', 'pipe'] });
 	t.after(async () => {
-		if (child.exitCode === null) {
+		if (child.exitCode === null && child.signalCode === null) {
 			const exit = once(child, 'exit');
 			child.kill();
 			await exit;
