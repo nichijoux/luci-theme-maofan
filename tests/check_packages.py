@@ -96,7 +96,9 @@ def main():
 				if package == 'maofan-data':
 					depends = re.search(r'^Depends: (.+)$', control, re.M)
 					assert depends and 'rpcd-mod-rrdns' in depends[1].split(', '), 'Missing upstream DNS runtime dependency'
-					assert b'"oui_icons"' in c.extractfile('./postinst').read(), 'Missing RPC parameter upgrade probe'
+					postinst = c.extractfile('./postinst').read()
+					for parameter in ('oui_icons', 'wifi_query', 'graph', 'scope', 'target'):
+						assert f'"{parameter}"'.encode() in postinst, f'Missing {parameter} RPC upgrade probe'
 					prerm_bytes = c.extractfile('./prerm').read()
 					assert b'[ "$1" = upgrade ] || /etc/init.d/maofan-collector disable' in prerm_bytes
 					assert b'[ "$1" = upgrade ] || rm -f /tmp/maofan-history.json' in prerm_bytes
@@ -105,6 +107,7 @@ def main():
 				for m in d.getmembers():
 					assert '\\' not in m.name, (pkg.name, m.name)
 					norm = Path(m.name).as_posix()
+					assert not {'screenshots', 'preview', 'tests'}.intersection(Path(norm).parts), f'Development artifact packaged: {norm}'
 					members[norm] = m
 				found_members[pkg.name] = set(members.keys())
 				for doc, doc_bytes in expected_docs.items():
@@ -210,7 +213,11 @@ def main():
 		'usr/share/doc/luci-app-maofan/LICENSE',
 		'usr/share/doc/luci-app-maofan/NOTICE',
 		'www/luci-static/resources/maofan/dashboard.css',
+		'www/luci-static/resources/maofan/board_info.js',
+		'www/luci-static/resources/maofan/connections.js',
+		'www/luci-static/resources/maofan/connections_graph.js',
 		'www/luci-static/resources/maofan/network_features.js',
+		'www/luci-static/resources/maofan/offload_notice.js',
 		'www/luci-static/resources/maofan/release_updates.js',
 		'www/luci-static/resources/maofan/router_status.js',
 		'www/luci-static/resources/maofan/settings_dialog.js',
@@ -220,16 +227,21 @@ def main():
 
 	data_pkg = next(k for k in found_members if k.startswith('maofan-data_'))
 	for req in [
+		'usr/share/maofan/board_info.lua',
+		'usr/share/maofan/client_ips.lua',
 		'usr/share/maofan/clients.lua',
 		'usr/share/maofan/hostnames.lua',
+		'usr/share/maofan/iputil.lua',
 		'usr/share/maofan/oui.lua',
 		'usr/share/maofan/common.lua',
 		'usr/share/maofan/wan.lua',
+		'usr/share/maofan/wifi.lua',
 		'usr/share/maofan/conntrack_accounting.lua',
 		'usr/share/maofan/snapshot.lua',
 		'usr/share/maofan/hardware_ports.lua',
 		'usr/share/maofan/collector.lua',
 		'usr/share/maofan/connections.lua',
+		'usr/share/maofan/connections_graph.lua',
 		'usr/share/maofan/device_save.lua',
 		'usr/share/maofan/settings_save.lua',
 		'usr/share/maofan/network_features.lua',

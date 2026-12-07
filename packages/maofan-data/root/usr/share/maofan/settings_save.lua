@@ -14,8 +14,31 @@ if type(req) ~= "table" then
 	reply(common.obj({ ok = false, error = "请求参数无效" }))
 end
 
+local cfg = common.uci_cursor()
+if not cfg then
+	reply(common.obj({ ok = false, error = "无法读取 UCI 配置" }))
+end
+
+-- Partial/older requests must preserve preferences they do not include.
+local function setting(key, default)
+	if req[key] ~= nil then return req[key] end
+	local value = cfg:get("maofan", "main", key)
+	if value ~= nil then return value end
+	return default
+end
+
+local wifi = require "wifi"
+local prev_wifi = wifi.mode(cfg:get("maofan", "main", "wifi_query"))
+local wifi_query = prev_wifi
+if req.wifi_query ~= nil then
+	wifi_query = common.trim(req.wifi_query):lower()
+	if wifi_query ~= "auto" and wifi_query ~= "ubus" and wifi_query ~= "cli" then
+		reply(common.obj({ ok = false, error = "无线查询方式必须为 auto、ubus 或 cli" }))
+	end
+end
+
 -- Validate wan setting: 'auto' or comma/space-separated interface names
-local raw_wan = common.trim(tostring(req.wan ~= nil and req.wan or "auto"))
+local raw_wan = common.trim(tostring(setting("wan", "auto")))
 local wan_val = "auto"
 if #raw_wan > 0 and raw_wan:lower() ~= "auto" then
 	local clean = {}
@@ -40,35 +63,31 @@ if #raw_wan > 0 and raw_wan:lower() ~= "auto" then
 end
 
 -- Validate nav_layout ('side' or 'top')
-local nav_layout = common.trim(tostring(req.nav_layout ~= nil and req.nav_layout or "side")):lower()
+local nav_layout = common.trim(tostring(setting("nav_layout", "side"))):lower()
 if nav_layout ~= "top" then
 	nav_layout = "side"
 end
 
 -- Validate temp_layout ('grid' or 'stack')
-local temp_layout = common.trim(tostring(req.temp_layout ~= nil and req.temp_layout or "grid")):lower()
+local temp_layout = common.trim(tostring(setting("temp_layout", "grid"))):lower()
 if temp_layout ~= "stack" then
 	temp_layout = "grid"
 end
 
 -- Validate brand_title (plain text, max 48 bytes, no control chars or angle brackets)
-local raw_brand = common.trim(tostring(req.brand_title ~= nil and req.brand_title or ""))
+local raw_brand = common.trim(tostring(setting("brand_title", "")))
 raw_brand = common.clean_name(raw_brand:gsub("[\r\n\t<>]", ""))
 
 -- Validate wallpaper_mode
-local wp_mode = common.trim(tostring(req.wallpaper_mode ~= nil and req.wallpaper_mode or "bing")):lower()
+local wp_mode = common.trim(tostring(setting("wallpaper_mode", "bing"))):lower()
 local valid_wp = { bing = true, ["local"] = true, gradient = true, custom = true }
 if not valid_wp[wp_mode] then
 	wp_mode = "bing"
 end
 
 -- Validate update_check
-local upd_val = (req.update_check == false or req.update_check == 0 or req.update_check == "0") and "0" or "1"
-
-local cfg = common.uci_cursor()
-if not cfg then
-	reply(common.obj({ ok = false, error = "无法读取 UCI 配置" }))
-end
+local update_check = setting("update_check", "1")
+local upd_val = (update_check == false or update_check == 0 or update_check == "0") and "0" or "1"
 
 local prev_wan = common.trim(tostring(cfg:get("maofan", "main", "wan") or "auto"))
 local prev_wp = common.trim(tostring(cfg:get("maofan", "main", "wallpaper_mode") or "bing")):lower()
@@ -84,6 +103,7 @@ if not cfg:get("maofan", "main") then
 end
 
 cfg:set("maofan", "main", "wan", wan_val)
+cfg:set("maofan", "main", "wifi_query", wifi_query)
 cfg:set("maofan", "main", "nav_layout", nav_layout)
 cfg:set("maofan", "main", "temp_layout", temp_layout)
 cfg:set("maofan", "main", "brand_title", raw_brand)
@@ -95,7 +115,7 @@ if not cfg:commit("maofan") then
 	reply(common.obj({ ok = false, error = "保存配置失败，请检查只读文件系统或权限" }))
 end
 
-local need_restart = (prev_wan ~= wan_val or prev_wp ~= wp_mode)
+local need_restart = (prev_wan ~= wan_val or prev_wp ~= wp_mode or prev_wifi ~= wifi_query)
 if prev_wan ~= wan_val then
 	common.fs_unlink("/tmp/maofan-nat.json")
 end
@@ -108,6 +128,7 @@ reply(common.obj({
 	restarted = need_restart,
 	settings = common.obj({
 		wan = wan_val,
+		wifi_query = wifi_query,
 		nav_layout = nav_layout,
 		temp_layout = temp_layout,
 		brand_title = raw_brand,

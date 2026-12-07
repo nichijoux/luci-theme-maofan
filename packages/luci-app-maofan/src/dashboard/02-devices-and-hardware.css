@@ -1,5 +1,43 @@
 
 /* Online devices table */
+.mf-dashboard .mf-offload-notice {
+	align-items: flex-start;
+	margin: 0 0 12px;
+	line-height: 1.6;
+}
+
+.mf-offload-notice .mf-notice-svg {
+	flex: none;
+	margin-top: 2px;
+}
+
+.mf-offload-notice-text {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.mf-dashboard .mf-offload-notice-dismiss {
+	flex: none;
+	min-height: 28px;
+	padding: 3px 6px;
+	border: 1px solid currentColor;
+	border-radius: 6px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.mf-offload-notice-dismiss:hover {
+	text-decoration: underline;
+}
+
+.mf-offload-notice-dismiss:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
 .mf-pill-muted {
 	padding: 2px 9px;
 	border-radius: 999px;

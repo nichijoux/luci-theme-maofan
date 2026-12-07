@@ -1,5 +1,6 @@
 -- MaoFan WAN & bypass-LAN uplink discovery and rate sampling (Lua 5.1)
 local common = require "common"
+local iputil = require "iputil"
 local M = {}
 
 local function normalize_list(val)
@@ -116,7 +117,7 @@ function M.pick_ipv6_entry(list, with_mask)
 	end
 	for _, item in ipairs(list) do
 		if type(item) == "table" then
-			local addr = item.address
+			local addr = iputil.normalize_ip(item.address)
 			if M.is_global_ipv6(addr) then
 				if with_mask and item.mask ~= nil then
 					return addr .. "/" .. tostring(item.mask)
@@ -195,7 +196,7 @@ function M.extract_ipv6(st, st6_list, kernel_v6_addr, lan_pd_fallback)
 		end
 	end
 	if not ipv6_addr and M.is_global_ipv6(kernel_v6_addr) then
-		ipv6_addr = kernel_v6_addr
+		ipv6_addr = iputil.normalize_ip(kernel_v6_addr)
 	end
 	if not ipv6_prefix and type(lan_pd_fallback) == "string" and #lan_pd_fallback > 0 then
 		ipv6_prefix = lan_pd_fallback
@@ -685,23 +686,21 @@ end
 
 function M.collect_router_ips(dump_list)
 	local ips = {}
+	local function add(ip)
+		ip = iputil.normalize_ip(ip)
+		if ip then ips[ip] = true end
+	end
 	for _, st in ipairs(dump_list or {}) do
 		if type(st) == "table" then
 			for _, a in ipairs(st["ipv4-address"] or {}) do
-				if type(a) == "table" and type(a.address) == "string" and #a.address > 0 then
-					ips[a.address] = true
-				end
+				if type(a) == "table" then add(a.address) end
 			end
 			for _, a in ipairs(st["ipv6-address"] or {}) do
-				if type(a) == "table" and type(a.address) == "string" and #a.address > 0 then
-					ips[a.address] = true
-				end
+				if type(a) == "table" then add(a.address) end
 			end
 			for _, p in ipairs(st["ipv6-prefix-assignment"] or {}) do
 				local laddr = type(p) == "table" and type(p["local-address"]) == "table" and p["local-address"].address or nil
-				if type(laddr) == "string" and #laddr > 0 then
-					ips[laddr] = true
-				end
+				add(laddr)
 			end
 		end
 	end

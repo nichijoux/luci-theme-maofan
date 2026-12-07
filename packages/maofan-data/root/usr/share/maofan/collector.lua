@@ -6,6 +6,8 @@ local common = require "common"
 local ct_acct = require "conntrack_accounting"
 local wan_mod = require "wan"
 local clients = require "clients"
+local iputil = require "iputil"
+local client_ips = require "client_ips"
 local hostnames = require "hostnames"
 local collector_pid = common.nixio and common.nixio.getpid()
 if collector_pid then common.writefile("/tmp/maofan-collector.pid", tostring(collector_pid)) end
@@ -200,9 +202,7 @@ local function sample_tproxy_sockets()
 	return ct_acct.parse_ss_tproxy(raw, lan_ip_to_mac, router_ip_set)
 end
 
-local function normalize_ip(ip)
-	return ip and ip:find(":", 1, true) and ip:lower() or ip
-end
+local normalize_ip = iputil.normalize_ip
 
 local function refresh_router_ips(wan_info)
 	local ips = wan_mod.collect_router_ips((wan_info and wan_info.dump_list) or {})
@@ -407,7 +407,7 @@ local function poll_known_clients(now_ts)
 	end
 
 	local wifi_band = {}
-	for _, radio in ipairs(clients.wifi(ubus_call, true)) do
+	for _, radio in ipairs(clients.wifi(ubus_call, true, cfg)) do
 		local rinfo = radio.info
 		local band = ((tonumber(rinfo.frequency) or 0) >= 5000) and "5 GHz" or "2.4 GHz"
 		for _, st in ipairs(radio.assoc) do
@@ -441,8 +441,12 @@ local function poll_known_clients(now_ts)
 	for mac, info in pairs(seen_now) do
 		local prev = known_clients[mac] or {}
 		local hint_ip = (names[mac] and type(names[mac].ipaddrs) == "table") and names[mac].ipaddrs[1] or nil
-		local ip = info.ip or hint_ip or prev.ip
-		local ipv6 = info.ipv6 or prev.ipv6
+		local ip = normalize_ip(info.ip or hint_ip or prev.ip)
+		local addresses = client_ips.addresses(neigh_map[mac], names[mac], prev)
+		local ipv6 = normalize_ip(info.ipv6 or prev.ipv6)
+		if not ipv6 or iputil.is_link_local(ipv6) then
+			for _, addr in ipairs(addresses) do if iputil.is_ipv6(addr) then ipv6 = addr; break end end
+		end
 		local upstream_name = hostnames.lookup(hostname_cache, mac, ip, now_ts)
 		local hint_name = hostnames.name(names[mac] and names[mac].name)
 		local hname = local_names[mac] or upstream_name or hint_name or hostnames.history(prev, ip, hostname_signature, now_ts)
@@ -464,6 +468,7 @@ local function poll_known_clients(now_ts)
 				name_signature = name_source == "upstream" and hostname_signature or nil,
 				ip = ip,
 				ipv6 = ipv6,
+				addresses = common.arr(addresses),
 				access = access,
 				last_seen = now_ts
 			})
@@ -471,27 +476,8 @@ local function poll_known_clients(now_ts)
 		end
 	end
 
-	local next_ip_map = {}
-	for mac, item in pairs(known_clients) do
-		if type(item) == "table" then
-			if item.ip and item.ip ~= lan_self_ip then next_ip_map[item.ip] = mac end
-			if item.ipv6 and item.ipv6 ~= lan_self_ip and item.ipv6:lower():sub(1, 5) ~= "fe80:" then
-				next_ip_map[item.ipv6:lower()] = mac
-			end
-		end
-	end
-	for _, lease in ipairs(leases) do
-		if type(lease) == "table" and lease.ipaddr and lease.macaddr and lease.ipaddr ~= lan_self_ip then
-			next_ip_map[lease.ipaddr] = lease.macaddr:lower()
-		end
-	end
-	for mac, n in pairs(neigh_map) do
-		if n.ip and n.ip ~= lan_self_ip then next_ip_map[n.ip] = mac end
-		if n.ipv6 and n.ipv6:lower():sub(1, 5) ~= "fe80:" then
-			next_ip_map[n.ipv6:lower()] = mac
-		end
-	end
-	lan_ip_to_mac = next_ip_map
+	lan_ip_to_mac = client_ips.build(neigh_map, names, known_clients, leases, nil, router_ip_set)
+	if lan_self_ip then lan_ip_to_mac[normalize_ip(lan_self_ip)] = nil end
 
 	return changed
 end
@@ -507,21 +493,13 @@ local function poll_conntrack_accounting(mono)
 	end
 	local f = io.open("/proc/net/nf_conntrack", "r")
 	if not f then return false end
-	local conn_by_ip = {}
+	local conn_by_ip, conn_by_mac = {}, {}
 
 	local has_any_bytes = false
 	local ss_flows = sample_tproxy_sockets()
 	local matched_ss = {}
 	for line in f:lines() do
-		local src, dst, reply_src, reply_dst = ct_acct.conntrack_endpoints(line)
-		if src then conn_by_ip[src] = (conn_by_ip[src] or 0) + 1 end
-		if dst and dst ~= src then conn_by_ip[dst] = (conn_by_ip[dst] or 0) + 1 end
-		if reply_src and reply_src ~= src and reply_src ~= dst then
-			conn_by_ip[reply_src] = (conn_by_ip[reply_src] or 0) + 1
-		end
-		if reply_dst and reply_dst ~= src and reply_dst ~= dst and reply_dst ~= reply_src then
-			conn_by_ip[reply_dst] = (conn_by_ip[reply_dst] or 0) + 1
-		end
+		client_ips.count_line(line, conn_by_ip, conn_by_mac, lan_ip_to_mac)
 		if #line > 0 and not nlbw_available then
 			local flow = ct_acct.parse_conntrack_line(line, lan_ip_to_mac, router_ip_set)
 			if flow then
@@ -566,6 +544,7 @@ local function poll_conntrack_accounting(mono)
 		end
 	end
 	common.cache_write("conn-by-ip", common.obj(conn_by_ip))
+	common.cache_write("conn-counts", { by_ip = common.obj(conn_by_ip), by_mac = common.obj(conn_by_mac) }, client_ips.signature(lan_ip_to_mac))
 	ct_acct.prune_conntrack_flows(ct_flow_baselines, mono)
 	local acct_now = common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or ""
 	return has_any_bytes or acct_now == "1"

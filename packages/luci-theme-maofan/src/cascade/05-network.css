@@ -40,8 +40,8 @@
 }
 
 .ifacebox .ifacebox-head.active {
-	background: var(--mf-primary);
-	color: var(--mf-primary-fg);
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
 }
 
 .ifacebox .ifacebox-head[style] {

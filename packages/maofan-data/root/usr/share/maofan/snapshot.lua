@@ -6,8 +6,11 @@ local common = require "common"
 local wan_mod = require "wan"
 local hardware_ports = require "hardware_ports"
 local clients = require "clients"
+local iputil = require "iputil"
+local client_ips = require "client_ips"
 local hostnames = require "hostnames"
 local oui = require "oui"
+local board_info = require "board_info"
 
 local HISTORY_PATH = "/tmp/maofan-history.json"
 local bus = common.ubus_connect()
@@ -129,7 +132,8 @@ for mac, entry in pairs(neigh_clients) do entry.name = (names[mac] and names[mac
 local custom_devices = clients.custom(cfg)
 
 local dhcp_leases_map = {}
-for _, lease in ipairs((call("luci-rpc", "getDHCPLeases")).dhcp_leases or {}) do
+local dhcp_leases = (call("luci-rpc", "getDHCPLeases")).dhcp_leases or {}
+for _, lease in ipairs(dhcp_leases) do
 	if type(lease) == "table" and lease.macaddr then
 		dhcp_leases_map[lease.macaddr:lower()] = lease
 	end
@@ -192,7 +196,7 @@ end
 
 local wireless = {}
 local radios = common.arr()
-for _, cached_radio in ipairs(clients.wifi(call)) do
+for _, cached_radio in ipairs(clients.wifi(call, false, cfg)) do
 	local radio, rinfo, assoc = cached_radio.device, cached_radio.info, cached_radio.assoc
 	local freq = tonumber(rinfo.frequency) or 0
 	local band = (freq >= 5000) and "5 GHz" or "2.4 GHz"
@@ -274,23 +278,23 @@ end
 
 local features = require("network_features").collect(cfg)
 
--- Fast per-IP active connection counter
-local conn_by_ip = common.cache_read("conn-by-ip", 20)
-if type(conn_by_ip) ~= "table" then
-	conn_by_ip = {}
+-- Count all address families once per device, including translated reply tuples.
+local router_ips = wan_mod.collect_router_ips(wan_info.dump_list)
+for ip in pairs(wan_mod.collect_router_ips({ lan })) do router_ips[ip] = true end
+local owners = client_ips.build(neigh_clients, names, known_map, dhcp_leases, static_hosts, router_ips)
+local conn_signature = client_ips.signature(owners)
+local conn_counts = common.cache_read("conn-counts", 20, conn_signature)
+if type(conn_counts) ~= "table" or type(conn_counts.by_ip) ~= "table" or type(conn_counts.by_mac) ~= "table" then
+	conn_counts = { by_ip = common.obj(), by_mac = common.obj() }
 	local f = io.open("/proc/net/nf_conntrack", "r")
 	if f then
-		for line in f:lines() do
-			local src, dst = line:match("%ssrc=([0-9a-fA-F:.]+)%s+dst=([0-9a-fA-F:.]+)")
-			if src and dst then
-				conn_by_ip[src] = (conn_by_ip[src] or 0) + 1
-				if dst ~= src then conn_by_ip[dst] = (conn_by_ip[dst] or 0) + 1 end
-			end
-		end
+		for line in f:lines() do client_ips.count_line(line, conn_counts.by_ip, conn_counts.by_mac, owners) end
 		f:close()
-		common.cache_write("conn-by-ip", common.obj(conn_by_ip))
+		common.cache_write("conn-counts", conn_counts, conn_signature)
+		common.cache_write("conn-by-ip", conn_counts.by_ip)
 	end
 end
+local conn_by_mac = conn_counts.by_mac
 
 -- Build verified online clients list
 local online_map = {}
@@ -312,7 +316,7 @@ for mac, n in pairs(neigh_clients) do
 	if not online_map[mac] then
 		local known_acc = (known_map[mac] and known_map[mac].access) or ""
 		local was_wifi = known_acc:find("Wi-Fi", 1, true) ~= nil
-		local active_conns = n.ip and (conn_by_ip[n.ip] or 0) or 0
+		local active_conns = conn_by_mac[mac] or 0
 		if n._v4_active or n._v6_active or (n._v4_stale and (not was_wifi or active_conns > 0)) then
 			online_map[mac] = n
 		end
@@ -335,6 +339,13 @@ for mac, client in pairs(online_map) do
 		ip = client.ipv6
 	end
 
+	ip = iputil.normalize_ip(ip)
+	local addresses = client_ips.addresses(client, names[mac], known_map[mac], dhcp_leases_map[mac], static_hosts[mac])
+	local ipv6 = iputil.normalize_ip(client.ipv6)
+	if not ipv6 or iputil.is_link_local(ipv6) then
+		for _, addr in ipairs(addresses) do if iputil.is_ipv6(addr) then ipv6 = addr; break end end
+	end
+	if not ip then ip = ipv6 end
 	local cust = custom_devices[mac]
 	local lease = dhcp_leases_map[mac]
 	local known = type(known_map[mac]) == "table" and known_map[mac] or {}
@@ -343,7 +354,7 @@ for mac, client in pairs(online_map) do
 		or hostnames.history(known, ip, hostname_signature, now) or mac
 	local display_name = (cust and cust.name) or orig_name
 	local w = wireless[mac]
-	local ccount = ip and (conn_by_ip[ip] or 0) or 0
+	local ccount = conn_by_mac[mac] or 0
 
 	client_list[#client_list + 1] = common.obj({
 		mac = client.mac,
@@ -352,7 +363,8 @@ for mac, client in pairs(online_map) do
 		custom_name = cust and cust.name or nil,
 		icon = cust and cust.icon or nil,
 		ip = ip,
-		ipv6 = client.ipv6,
+		ipv6 = ipv6,
+		addresses = common.arr(addresses),
 		device = client.device,
 		state = client.state,
 		online = true,
@@ -490,7 +502,7 @@ for mac in pairs(offline_candidates) do
 		local shost = static_hosts[mac]
 		local hint = names[mac]
 		local hint_ip = (hint and type(hint.ipaddrs) == "table" and #hint.ipaddrs > 0) and hint.ipaddrs[1] or nil
-		local ip = known.ip or (lease and lease.ipaddr) or (shost and shost.ip) or hint_ip
+		local ip = iputil.normalize_ip(known.ip or (lease and lease.ipaddr) or (shost and shost.ip) or hint_ip)
 		local orig_name = hostnames.name(shost and shost.name) or hostnames.name(lease and lease.hostname)
 			or hostnames.lookup(hostname_cache, mac, ip, now) or hostnames.name(hint and hint.name)
 			or hostnames.name(known.name) or mac
@@ -512,7 +524,7 @@ for mac in pairs(offline_candidates) do
 					custom_name = cust and cust.name or nil,
 					icon = cust and cust.icon or nil,
 					ip = ip,
-					ipv6 = known.ipv6,
+					ipv6 = iputil.normalize_ip(known.ipv6),
 					device = lan.l3_device or "br-lan",
 					state = "OFFLINE",
 					online = false,
@@ -684,9 +696,7 @@ if #cfg_upd_url == 0 then cfg_upd_url = "https://api.github.com/repos/nichijoux/
 local response = common.obj({
 	time = now,
 	uptime = info.uptime,
-	board = common.obj({
-		model = board.model,
-	}),
+	board = board_info.collect(board),
 	wan = common.obj({
 		name = iface,
 		role = wan_info.role,
@@ -752,6 +762,7 @@ local response = common.obj({
 	}),
 	settings = common.obj({
 		wan = cfg_wan,
+		wifi_query = require("wifi").mode(cfg and cfg:get("maofan", "main", "wifi_query")),
 		nav_layout = (cfg_nav == "top") and "top" or "side",
 		temp_layout = (cfg_temp == "stack") and "stack" or "grid",
 		brand_title = cfg_brand,

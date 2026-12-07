@@ -121,7 +121,7 @@ for _, enabled in ipairs({ "omitted", "0", "1" }) do
 	common.fs_access = function() return false end
 	package.loaded.wan = { discover_wans = function()
 		return { by_name = { lan = { l3_device = "br-lan" } }, wans = {}, dump_list = {}, total_count = 0 }
-	end }
+	end, collect_router_ips = function() return {} end }
 	local custom = {}
 	package.loaded.clients = {
 		neighbors = function() return { [online] = { mac = online, ip = "192.168.1.2", state = "REACHABLE", _v4_active = true } } end,

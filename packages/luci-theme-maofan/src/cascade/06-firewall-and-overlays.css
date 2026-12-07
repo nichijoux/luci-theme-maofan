@@ -623,19 +623,31 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 }
 
 /* Semantic Progress Bars (accent -> amber -> red, mirrors dashboard status ring) */
+/* Keep the label in flow: card/scroll parents must contain wrapped labels and tracks. */
 .cbi-progressbar {
-	height: 8px;
-	margin: 22px 0 6px;
-	border-radius: 999px;
-	border: 1px solid var(--mf-border);
-	background: var(--mf-card-subtle);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto 8px;
+	gap: 4px 0;
+	box-sizing: border-box;
+	min-width: 0;
+	max-width: 100%;
+	width: 100%;
+	height: auto;
+	margin: 6px 0;
+	border-radius: 0;
+	border: 0;
+	background: transparent;
 	overflow: visible;
 }
 
 .cbi-progressbar::before {
-	top: -21px;
-	left: 0;
+	position: static;
+	grid-area: 1 / 1;
 	max-width: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	overflow: visible;
 	font-size: 12px;
 	font-weight: 550;
 	line-height: 1.4;
@@ -643,7 +655,20 @@ html[data-darkmode="true"] #view > div.spinning:first-child::before {
 	font-variant-numeric: tabular-nums;
 }
 
+.cbi-progressbar::after {
+	content: "";
+	grid-area: 2 / 1;
+	box-sizing: border-box;
+	border: 1px solid var(--mf-border);
+	border-radius: 999px;
+	background: var(--mf-card-subtle);
+}
+
 .cbi-progressbar > div {
+	grid-area: 2 / 1;
+	z-index: 1;
+	min-width: 0;
+	max-width: 100%;
 	background: var(--mf-accent);
 	border-radius: 999px;
 	transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;

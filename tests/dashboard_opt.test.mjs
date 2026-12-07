@@ -108,6 +108,78 @@ function runtime(overrides = {}) {
 	};
 }
 
+test('dashboard HW/SFE accounting notice follows snapshots, persists dismissal and stays inside clients card', async () => {
+	const rt = runtime();
+	const storage = new Map();
+	rt.window.localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+	let data = snapshot();
+	data.board = { model: 'Default string To Be Filled By O.E.M.', cpu_model: 'Intel N100', arch: 'x86_64' };
+	data.features = { offload: { enabled: true, mode: 'hw' } };
+	const root = new Element('div'); root.isConnected = true; rt.document.body.appendChild(root);
+	const stop = rt.load('dashboard').mount(root, { snapshot: async () => data });
+	await settle();
+	const card = byClass(root, 'mf-devices-card');
+	const notice = byClass(card, 'mf-offload-notice');
+	assert.ok(notice, 'notice belongs to the clients card');
+	assert.equal(notice.style.display, '');
+	assert.equal(byClass(root, 'mf-model').textContent, 'Intel N100 · x86_64');
+	assert.match(byClass(notice, 'mf-offload-notice-text').textContent, /硬件加速.*偏低或为 0/);
+	data = { ...data, time: 1003, features: { offload: { enabled: true, mode: 'sw' } } };
+	await rt.tick(); await settle();
+	assert.equal(notice.style.display, 'none');
+	data = { ...data, time: 1006, features: { offload: { enabled: true, mode: 'sfe' } } };
+	await rt.tick(); await settle();
+	assert.equal(notice.style.display, '');
+	assert.match(byClass(notice, 'mf-offload-notice-text').textContent, /SFE 加速/);
+	byClass(notice, 'mf-offload-notice-dismiss').onclick();
+	assert.equal(notice.style.display, 'none');
+	await rt.tick(); await settle();
+	assert.equal(notice.style.display, 'none', 'polling does not undo dismissal');
+	stop();
+	const stopAgain = rt.load('dashboard').mount(root, { snapshot: async () => data });
+	await settle();
+	assert.equal(byClass(root, 'mf-offload-notice').style.display, 'none', 'remount reads persisted dismissal');
+	stopAgain();
+});
+
+test('offload notice tolerates unavailable storage and distinguishes support from enablement', () => {
+	const rt = runtime();
+	Object.defineProperty(rt.window, 'localStorage', { get() { throw new Error('denied'); } });
+	const notice = rt.load('offload_notice').create();
+	for (const state of [undefined, {}, { offload: { mode: 'hw', enabled: false } },
+		{ offload: { mode: 'off', enabled: false, supported: { hw: true, sfe: true } } },
+		{ offload: { mode: 'sw', enabled: true } }, { offload: { mode: 'unknown', enabled: true } }]) {
+		notice.update(state);
+		assert.equal(notice.el.style.display, 'none');
+	}
+	notice.update({ offload: { mode: 'hw', enabled: true } });
+	assert.equal(notice.el.style.display, '');
+	const dismiss = byClass(notice.el, 'mf-offload-notice-dismiss');
+	assert.equal(dismiss.type, 'button');
+	assert.match(dismiss.getAttribute('aria-label'), /统计说明/);
+	dismiss.onclick();
+	notice.update({ offload: { mode: 'sfe', enabled: true } });
+	assert.equal(notice.el.style.display, 'none', 'in-memory dismissal works even when storage is denied');
+});
+
+test('frontend board fallback removes raw DMI placeholders while preserving meaningful names', () => {
+	const board = runtime().load('board_info');
+	for (const value of ['None None', 'None / Default string / O.E.M.', '(None) [Default string] {O.E.M.}', ' : None ; O.E.M. | '])
+		assert.equal(board.clean(value), '', `combined placeholder removed: ${value}`);
+	assert.equal(board.clean('ACME O.E.M.'), 'ACME');
+	assert.equal(board.clean('ACME / None / O.E.M.'), 'ACME');
+	for (const value of ['NoneSuch', 'OEMBoard', 'UnknownBox', 'Not SpecifiedPro', 'Default stringer', 'ACME_None'])
+		assert.equal(board.clean(value), value, `meaningful word preserved: ${value}`);
+	assert.equal(board.model({ model: 'None / Default string / O.E.M.', cpu_model: 'Intel N100' }), 'Intel N100');
+	assert.equal(board.model({ model: 'Default string Default string', release: { target: 'x86/64', distribution: 'OpenWrt' } }), 'x86/64 · OpenWrt');
+	assert.equal(board.model({ model: 'System Manufacturer System Product Name', release: { description: 'ImmortalWrt 21.02' } }), 'ImmortalWrt 21.02');
+	assert.equal(board.model({ model: '  Acme Default string Mini PC ' }), 'Acme Mini PC');
+	assert.equal(board.model({ model: 'ASUS PRIME B660M-A D4' }), 'ASUS PRIME B660M-A D4');
+	assert.equal(board.model({ model: 'To Be Filled By O.E.M.', system: 'Intel N100' }), 'Intel N100');
+	assert.equal(board.model({ model: 'N/A', cpu_model: 123 }), 'OpenWrt');
+	assert.equal(board.model(), 'OpenWrt');
+});
+
 function helpers(rt) {
 	const dom = rt.load('dom'), control = rt.load('dashboard_controls').create();
 	return {

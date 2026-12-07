@@ -1,5 +1,6 @@
 -- Shared client discovery and slow-changing collector caches (Lua 5.1).
 local common = require "common"
+local iputil = require "iputil"
 local M = {}
 local ranks = { REACHABLE = 5, DELAY = 4, PROBE = 3, STALE = 2, PERMANENT = 1 }
 
@@ -20,6 +21,8 @@ end
 local function collect_neighbors(dev)
 	local out = {}
 	local function add(addr, mac, state, router)
+		addr = iputil.normalize_ip(addr)
+		if not addr then return end
 		mac = mac:lower()
 		if not mac:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") or mac == "00:00:00:00:00:00" then return end
 		local rank = ranks[state]
@@ -32,7 +35,7 @@ local function collect_neighbors(dev)
 			if rank > n._v4rank then n.ip, n._v4rank = addr, rank end
 			if active then n._v4_active = true else n._v4_stale = true end
 		else
-			local v6rank = (addr:lower():sub(1, 5) == "fe80:" and 0 or 10) + rank
+			local v6rank = (iputil.is_link_local(addr) and 0 or 10) + rank
 			if v6rank > n._v6rank then n.ipv6, n._v6rank = addr, v6rank end
 			if active and not router then n._v6_active = true end
 		end
@@ -70,17 +73,18 @@ function M.neighbors(dev, refresh)
 	return common.cached("neighbors", 40, dev, function() return collect_neighbors(dev) end)
 end
 
-function M.wifi(call, refresh)
+function M.wifi(call, refresh, cfg)
+	local wifi = require "wifi"
+	cfg = cfg or common.uci_cursor()
+	local mode = wifi.mode(cfg and cfg:get("maofan", "main", "wifi_query"))
+	-- Check sysfs before any iwinfo ubus call, including devices().
+	local backend = (mode == "cli" or (mode == "auto" and wifi.has_mlo())) and "cli" or "ubus"
+	local signature = "v2:" .. mode .. ":" .. backend
 	local function collect()
-		local out = common.arr()
-		for _, radio in ipairs((call("iwinfo", "devices")).devices or {}) do
-			out[#out + 1] = { device = radio, info = call("iwinfo", "info", { device = radio }),
-				assoc = (call("iwinfo", "assoclist", { device = radio })).results or common.arr() }
-		end
-		return out
+		return backend == "cli" and wifi.cli() or wifi.ubus(call, mode == "auto")
 	end
-	if refresh then local value = collect(); common.cache_write("wifi", value); return value end
-	return common.cached("wifi", 40, nil, collect)
+	if refresh then local value = collect(); common.cache_write("wifi", value, signature); return value end
+	return common.cached("wifi", 40, signature, collect)
 end
 
 function M.accounting(refresh)

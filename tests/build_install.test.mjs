@@ -308,7 +308,7 @@ test('builder refuses Makefile version drift and invalid SOURCE_DATE_EPOCH', t =
 	assert.match(result.stderr, /SOURCE_DATE_EPOCH/);
 });
 
-test('SDK and Python postinst reload rpcd when the OUI parameter or reverse DNS service is missing', t => {
+test('SDK and Python postinst reload rpcd when graph/OUI parameters or reverse DNS service are missing', t => {
 	const directory = buildFixture(t);
 	const result = build(directory, 'output');
 	assert.equal(result.status, 0, result.stderr);
@@ -334,7 +334,12 @@ with tarfile.open(p) as outer:
 			['{"settings_save":{"oui_icons":"Boolean"}}', 'network.rrdns', true],
 			['', 'network.rrdns', true],
 			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"}}', '', true],
-			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"}}', 'network.rrdns', false]
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"}}', 'network.rrdns', true],
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"},"connections":{"graph":"String"}}', 'network.rrdns', true],
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"},"connections":{"graph":"String","scope":"String"}}', 'network.rrdns', true],
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"},"connections":{"graph":"String","target":"String"}}', 'network.rrdns', true],
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"},"connections":{"graph":"String","scope":"String","target":"String"}}', 'network.rrdns', true],
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"}}', 'network.rrdns', false]
 		]) {
 			const check = spawnSync(shBin, ['-s'], {
 				input: `IPKG_INSTROOT=''\nubus() { if [ "$1" = list ] && [ "$2" = network.rrdns ]; then printf '%s' "$MAOFAN_RRDNS"; else printf '%s' "$MAOFAN_SCHEMA"; fi; }\n${safe}`,

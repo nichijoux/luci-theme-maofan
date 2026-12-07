@@ -1,27 +1,16 @@
 -- MaoFan conntrack per-flow delta accounting (Lua 5.1)
+local iputil = require "iputil"
 local M = {}
 
 local MISSING_FLOW_TTL = 120
 local MAX_MISSING_FLOWS = 4096
 
-local function normalize_ip(ip)
-	if type(ip) ~= "string" then return nil end
-	if ip:sub(1, 1) == "[" and ip:sub(-1) == "]" then
-		ip = ip:sub(2, -2)
-	end
-	ip = ip:gsub("%%[^:%]]+$", "")
-	if ip:find(":", 1, true) then
-		ip = ip:lower()
-		local mapped = ip:match("^::ffff:(%d+%.%d+%.%d+%.%d+)$")
-		if mapped then return mapped end
-	end
-	return ip
-end
+local normalize_ip = iputil.normalize_ip
 
 local function is_non_routable_proxy_ip(ip)
 	if not ip or #ip == 0 then return true end
 	if ip == "0.0.0.0" or ip == "::" or ip == "::1" then return true end
-	if ip:sub(1, 4) == "127." or ip:sub(1, 5) == "fe80:" then return true end
+	if ip:sub(1, 4) == "127." or iputil.is_link_local(ip) then return true end
 	return false
 end
 
@@ -62,8 +51,7 @@ function M.parse_conntrack_line(line, clients_by_ip, router_ips)
 		return nil
 	end
 
-	local function client_at(ip)
-		local key = normalize_ip(ip)
+	local function client_at(key)
 		if not key or (router_ips and router_ips[key]) then return nil end
 		return clients_by_ip and clients_by_ip[key] or nil
 	end

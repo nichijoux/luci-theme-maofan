@@ -4,6 +4,7 @@
 'require maofan.icons as icons';
 'require maofan.charts as charts';
 'require maofan.router_status as routerStatus';
+'require maofan.offload_notice as offloadNotice';
 
 var el = dom.el;
 var add = dom.add;
@@ -299,7 +300,8 @@ function create(root, api, events) {
 		el('span', '', '暂未检测到 nlbwmon 或内核 conntrack 流量计数，单设备流量暂不可用。')
 	]);
 	nlbwNoticeEl.style.display = 'none';
-	add(devicesCard, [devHead, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl]);
+	var offloadWarning = offloadNotice.create();
+	add(devicesCard, [devHead, offloadWarning.el, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl]);
 
 	var hardware = routerStatus.create(cardHeader('router', '路由器状态', ''), api, events.onFeatures);
 
@@ -402,6 +404,7 @@ function create(root, api, events) {
 		emptyClientsEl: emptyClientsEl,
 		toggleMoreBtn: toggleMoreBtn,
 		nlbwNoticeEl: nlbwNoticeEl,
+		offloadNotice: offloadWarning,
 		rowBottom: rowBottom,
 		hardware: hardware,
 		wifiCard: wifiCard,

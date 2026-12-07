@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { openBrowser } from './browser-runtime.mjs';
 
 const browser = process.env.MAOFAN_TEST_BROWSER;
 const base = new URL('../packages/luci-app-maofan/', import.meta.url);
@@ -44,17 +45,33 @@ function check(value, message) { if (!value) throw Error(message); }
 		timeout: 120 + i,
 		bytes: 4096 * (i + 1)
 	}));
+	let requests = [], waiting = null, slow = false;
+	const graphData = {
+		devices: Array.from({ length: 10 }, (_, i) => ({ key: 'device-' + i, ip: '192.168.31.' + (i + 2), name: '设备 ' + i,
+			count: 80 - i, bytes: 100000, rx_rate: (10 - i) * 10000, tx_rate: i * 200, established: 70, connecting: 3, closing: 7 })),
+		targets: Array.from({ length: 15 }, (_, i) => ({ key: '8.8.0.' + (i + 1), label: '8.8.0.' + (i + 1),
+			count: 50, device_count: 2, protocols: ['TCP:443 HTTPS', 'UDP:443 QUIC'], bytes: 20000,
+			rx_rate: (15 - i) * 2000, tx_rate: 200, established: 40, connecting: 4, closing: 6 })),
+		edges: Array.from({ length: 30 }, (_, i) => ({ source: 'device-' + (i % 2 === 0 ? 0 : (i % 9 + 1)), target: '8.8.0.' + (Math.floor(i / 2) + 1),
+			count: 25, bytes: 10000, rx_rate: (30 - i) * 1000, tx_rate: 100, established: 20, connecting: 2, closing: 3 })),
+		ignored: 7, excluded: 9, device_count: 10, target_count: 15, accounting: true, sampled: true
+	};
 	const api = {
-		connections: async () => ({
+		connections: async opts => {
+			requests.push(opts);
+			if (slow) await new Promise(resolve => { waiting = resolve; });
+			return {
 			summary: { total: 241, max: 65536, tcp: 121, tcp_established: 63, tcp_closing: 55, udp: 116, udp_assured: 9, other: 4 },
 			devices: [
 				{ is_router: true, name: '路由器自身', ip: '192.168.31.1', count: 121, tcp: 70, udp: 51 },
 				{ mac: 'aa:bb:cc:00:00:02', name: 'HP-FnOS', ip: '192.168.31.10', count: 80, tcp: 40, udp: 40 },
 				{ mac: 'aa:bb:cc:00:00:03', name: 'iPhone 16', ip: '192.168.31.20', count: 40, tcp: 11, udp: 25 }
 			],
-			matched: entries.length,
+			matched: 750,
+			filtered_summary: { total: 750, tcp: 700, udp: 50, tcp_established: 500, tcp_closing: 150 },
+			graph: graphData,
 			entries
-		})
+		}; }
 	};
 	const modal = load('connections').createConnectionsModal(root, api, {
 		...controls, icon: icons.icon, guessIcon: format.guessDeviceIcon
@@ -62,6 +79,10 @@ function check(value, message) { if (!value) throw Error(message); }
 	modal.open('');
 	await new Promise(resolve => setTimeout(resolve, 60));
 
+	const button = text => Array.from(root.querySelectorAll('button')).find(b => b.textContent.trim() === text);
+	const tick = () => new Promise(resolve => setTimeout(resolve, 30));
+	const graphMode = ${JSON.stringify(mode)}.startsWith('graph');
+	if (!graphMode) button('连接列表').click();
 	const backdrop = root.querySelector('.mf-overlay-backdrop');
 	const dialog = root.querySelector('.mf-modal');
 	const body = root.querySelector('.mf-cm-body');
@@ -73,8 +94,99 @@ function check(value, message) { if (!value) throw Error(message); }
 
 	const dialogRect = dialog.getBoundingClientRect();
 	const footerRect = footer.getBoundingClientRect();
+	check(dialogRect.left >= -1 && dialogRect.right <= window.innerWidth + 1, 'dialog must stay inside the visible viewport');
+	const closeRect = root.querySelector('[aria-label="关闭"]').getBoundingClientRect();
+	check(closeRect.right <= window.innerWidth && closeRect.left >= 0, 'close action must remain on screen');
 	check(footerRect.height >= 24 && footerRect.bottom <= dialogRect.bottom + 1, 'footer must stay fully visible inside modal');
 
+	if (graphMode) {
+		check(!root.querySelector('.mf-cg').hidden && tableWrap.hidden, 'graph is the default view');
+		check(root.querySelector('.mf-cm-val').textContent === '700', 'summary cards reflect matched connections');
+		check(root.querySelectorAll('.mf-cg-node.is-source').length === 8, 'device display is bounded');
+		check(root.querySelectorAll('.mf-cg-node.is-target').length === 12, 'target display is bounded');
+		check(root.querySelector('.mf-cg-summary').textContent.includes('其余 3 个目标'), 'folded targets are counted');
+		check(root.querySelector('.mf-cg-summary').textContent.includes('回环 7 条'), 'ignored traffic is counted');
+		for (const kind of ['down', 'up', 'connecting', 'closing'])
+			check(root.querySelector('.mf-cg-edge.is-' + kind), 'renders ' + kind + ' channel');
+		check(root.querySelector('.mf-cg-labels') === root.querySelector('.mf-cg-links').lastElementChild, 'rate labels stay above every path');
+		const watched = root.querySelector('.mf-cg-node.is-source');
+		const watchedKey = watched.dataset.key, watchedTop = watched.style.top;
+		watched.focus();
+		watched.dispatchEvent(new Event('pointerenter'));
+		check(root.querySelector('.mf-cg-node.is-dimmed'), 'hover and keyboard focus dim unrelated nodes');
+		graphData.devices[9].rx_rate = 99999999;
+		graphData.devices.reverse(); graphData.targets.reverse();
+		button('刷新').click(); await tick();
+		check(root.querySelector('.mf-cg-node[data-key="' + watchedKey + '"]') === watched, 'refresh reuses node DOM');
+		check(watched.style.top === watchedTop && document.activeElement === watched, 'refresh retains slot and focus');
+		button('重新排序').click();
+		check(root.querySelector('.mf-cg-node[data-key="device-9"]').style.top === watchedTop, 'manual sorting promotes a busy new device');
+		const callCount = requests.length;
+		button('按连接数').click();
+		check(requests.length === callCount && root.querySelector('.mf-cg-width-note').textContent === '线宽=连接数', 'width changes locally');
+		button('按流量').click();
+		check(root.querySelector('.mf-cg-width-note').textContent === '线宽=流量', 'traffic width legend updates');
+		button('IP:端口').click(); await tick();
+		check(requests.at(-1).graph === 'port', 'port aggregation reaches API');
+		button('/24 网段').click(); await tick();
+		check(requests.at(-1).graph === 'subnet', 'subnet aggregation reaches API');
+		button('含内网').click(); await tick();
+		check(requests.at(-1).scope === 'all', 'scope reaches shared API');
+		root.querySelector('.mf-cg-node.is-source').click(); await tick();
+		check(requests.at(-1).ip.startsWith('device-'), 'device node filters source');
+		root.querySelector('.mf-cm-chip').click(); await tick();
+		const edge = root.querySelector('.mf-cg-edge');
+		edge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick();
+		check(!tableWrap.hidden && root.querySelector('.mf-cg').hidden, 'keyboard edge activation drills into list');
+		check(requests.at(-1).target && requests.at(-1).ip, 'edge drilldown has exact source and target');
+		check(!root.querySelector('.mf-cm-target-filter').hidden, 'drilldown shows removable target');
+		check(document.activeElement === button('清除下钻'), 'keyboard drilldown keeps focus inside the visible modal');
+		button('清除下钻').click(); await tick();
+		check(requests.at(-1).target === '', 'target filter clears');
+		button('关系图').click();
+		button('暂停刷新').click();
+		check(footer.textContent.includes('已暂停'), 'pause updates footer immediately');
+		button('刷新').click(); await tick();
+		check(button('继续刷新'), 'manual refresh preserves paused state');
+		// A filter change while a previous request is in flight must queue a new request.
+		slow = true; button('刷新').click();
+		button('TCP').click();
+		const release = waiting; slow = false; release(); await tick();
+		check(requests.at(-1).proto === 'tcp', 'in-flight filter change fetches latest criteria');
+		graphData.accounting = false;
+		button('刷新').click(); await tick();
+		check(root.querySelector('.mf-cg-node-rate').textContent === '速率不可用', 'missing accounting is explicit');
+		check(footer.textContent.includes('速率不可用'), 'missing accounting appears in footer');
+		graphData.accounting = true; graphData.sampled = false;
+		button('刷新').click(); await tick();
+		check(root.querySelector('.mf-cg-node-rate').textContent === '速率采样中', 'first sample does not invent rate');
+		graphData.sampled = true;
+		const partialKey = root.querySelector('.mf-cg-node.is-source').dataset.key;
+		const partial = graphData.devices.find(n => n.key === partialKey);
+		partial.rx_rate = null; partial.tx_rate = 123;
+		button('刷新').click(); await tick();
+		check(root.querySelector('.mf-cg-node[data-key="' + partialKey + '"] .mf-cg-node-rate').textContent.includes('↓ —'), 'partial accounting preserves unknown direction');
+		const scroller = root.querySelector('.mf-cg-viewport');
+		check(scroller.clientHeight >= 200, 'graph has usable scroll viewport');
+		check(dialog.scrollWidth <= dialog.clientWidth + 1, 'graph modal never overflows horizontally');
+		if (${JSON.stringify(mode)}.includes('mobile')) {
+			check(scroller.scrollWidth > scroller.clientWidth, 'narrow graph scrolls horizontally');
+			scroller.scrollLeft = 400;
+			check(scroller.scrollLeft > 0, 'mobile targets can be reached by scrolling');
+		}
+		graphData.devices = []; graphData.targets = []; graphData.edges = [];
+		button('刷新').click(); await tick();
+		check(!root.querySelector('.mf-cg-empty').hidden && !root.querySelector('.mf-cg-node'), 'empty graph removes stale nodes and gives filter guidance');
+		modal.close();
+		api.connections = async () => ({ summary: { total: 1 }, entries, matched: 30 });
+		modal.open(); await tick();
+		check(root.querySelector('.mf-cg-empty').textContent.includes('升级 maofan-data'), 'older backend has actionable fallback');
+		button('连接列表').click();
+		check(!tableWrap.hidden && rows.length === 30, 'older backend still supports connection list');
+		modal.close();
+		document.getElementById('result').textContent = JSON.stringify({ ok: true });
+		return;
+	}
 	if (${JSON.stringify(mode)} === 'mobile') {
 		check(dialog.scrollWidth <= dialog.clientWidth + 1, 'mobile modal must not overflow horizontally');
 		check(body.scrollWidth <= body.clientWidth + 1, 'mobile modal body must not overflow horizontally');
@@ -104,7 +216,7 @@ async function runCase(t, mode, windowSize) {
 	const server = createServer((req, res) => {
 		if (req.url === '/') {
 			res.setHeader('Content-Type', 'text/html; charset=utf-8');
-			res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style><div id="root" class="mf-dashboard"></div><pre id="result">pending</pre><script src="/fixture.js"></script>');
+			res.end('<!doctype html><html' + (mode.includes('dark') ? ' data-darkmode="true"' : '') + '><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style><div id="root" class="mf-dashboard"></div><pre id="result">pending</pre><script src="/fixture.js"></script>');
 		} else if (req.url === '/fixture.js') {
 			res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
 			res.end(script);
@@ -115,20 +227,22 @@ async function runCase(t, mode, windowSize) {
 	server.listen(0, '127.0.0.1');
 	await once(server, 'listening');
 	t.after(() => { server.close(); server.closeAllConnections(); });
-	const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-		'--disable-background-networking', `--window-size=${windowSize}`, '--virtual-time-budget=8000', '--dump-dom',
-		`--user-data-dir=${directory}`, `http://127.0.0.1:${server.address().port}/`], { stdio: ['ignore', 'pipe', 'pipe'] });
-	t.after(() => {
-		if (child.exitCode === null) child.kill();
+	const [width, height] = windowSize.split(',').map(Number);
+	const runtime = await openBrowser({ browser, profile: directory, width, height, mobile: mode.includes('mobile'),
+		url: `http://127.0.0.1:${server.address().port}/` });
+	t.after(async () => {
+		await runtime.close();
 		rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	});
-	let output = '', errors = '';
-	child.stdout.setEncoding('utf8'); child.stdout.on('data', text => { output += text; });
-	child.stderr.setEncoding('utf8'); child.stderr.on('data', text => { errors += text; });
-	const [code] = await once(child, 'exit');
-	assert.equal(code, 0, errors);
-	const result = output.match(/<pre id="result">([\s\S]*?)<\/pre>/)?.[1];
-	assert.equal(result, '{"ok":true}', result || output.slice(-2000));
+	let result;
+	const deadline = Date.now() + 10000;
+	do {
+		result = await runtime.evaluate('document.getElementById("result")?.textContent');
+		if (result && result !== 'pending') break;
+		await new Promise(resolve => setTimeout(resolve, 30));
+	} while (Date.now() < deadline);
+	assert.equal(await runtime.evaluate('innerWidth'), width, 'test must use the requested CSS viewport width');
+	assert.equal(result, '{"ok":true}', result || 'Browser fixture timed out');
 }
 
 test('Connections monitor modal scrolls cleanly on mobile viewports without clipping footer',
@@ -140,6 +254,13 @@ test('Connections monitor modal preserves independent table scrolling on desktop
 	{ skip: !browser && 'Set MAOFAN_TEST_BROWSER for native browser tests', timeout: 30000 }, async t => {
 		await runCase(t, 'desktop', '1280,860');
 	});
+
+for (const [mode, size] of [['graph-desktop', '1440,1000'], ['graph-mobile', '390,740'], ['graph-dark', '1280,860'], ['graph-short-mobile', '340,600']]) {
+	test('Connections graph interactions, stable sampling and responsive layout: ' + mode,
+		{ skip: !browser && 'Set MAOFAN_TEST_BROWSER for native browser tests', timeout: 30000 }, async t => {
+			await runCase(t, mode, size);
+		});
+}
 
 const themeBase = new URL('../packages/luci-theme-maofan/', import.meta.url);
 const bootstrapCss = readFileSync(new URL('htdocs/luci-static/maofan/bootstrap.css', themeBase), 'utf8');

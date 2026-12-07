@@ -32,6 +32,10 @@ if command -v ubus >/dev/null 2>&1; then
 	rpc_schema="$$(ubus -v list maofan 2>/dev/null)"
 	if ! printf '%s\n' "$$rpc_schema" | grep -q '"network_save"' || \
 		! printf '%s\n' "$$rpc_schema" | grep -q '"oui_icons"' || \
+		! printf '%s\n' "$$rpc_schema" | grep -q '"wifi_query"' || \
+		! printf '%s\n' "$$rpc_schema" | grep -q '"graph"' || \
+		! printf '%s\n' "$$rpc_schema" | grep -q '"scope"' || \
+		! printf '%s\n' "$$rpc_schema" | grep -q '"target"' || \
 		! ubus list network.rrdns 2>/dev/null | grep -Fxq 'network.rrdns'; then
 		/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 	fi

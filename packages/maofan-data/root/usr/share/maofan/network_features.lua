@@ -12,12 +12,18 @@ local FIELDS = { offload = true, congestion = true, fullcone = true }
 local ENGINES = { fast_classifier = "sfe", shortcut_fe_cm = "sfe", mediatek_hnat = "hw" }
 local OFFLOAD_LABELS = { hw = "硬件加速", sfe = "SFE 加速", sw = "软件流量卸载", off = "未开启加速" }
 
+local function is_on(value)
+	if type(value) == "string" then value = value:lower() end
+	return value == true or value == 1 or value == "1" or value == "on" or value == "true" or value == "yes" or value == "y"
+end
+
 local function configured(cfg)
 	local defaults, turbo
 	if cfg then
 		cfg:foreach("firewall", "defaults", function(s) defaults = defaults or s end)
 		cfg:foreach("turboacc", "turboacc", function(s)
-			if s[".name"] == "config" or s.fastpath or s.sw_flow or s.hw_flow or s.sfe_flow or s.fullcone or s.fullcone_nat then
+			if s[".name"] == "config" or s.fastpath or s.sw_flow or s.hw_flow or s.sfe_flow
+				or s.flow_offloading or s.flow_offloading_hw or s.fast_classifier or s.shortcut_fe or s.fullcone or s.fullcone_nat then
 				turbo = s
 			end
 		end)
@@ -26,45 +32,89 @@ local function configured(cfg)
 end
 
 local function flow_mode(fw)
-	return fw.flow_offloading == "1" and (fw.flow_offloading_hw == "1" and "hw" or "sw") or "off"
+	return is_on(fw.flow_offloading) and (is_on(fw.flow_offloading_hw) and "hw" or "sw") or "off"
 end
 
 local function turbo_enabled(script)
-	local start = script and script:match("\nSTART=(%d+)")
+	local start = script and ("\n" .. script):match("\nSTART=['\"]?(%d+)")
 	return start and common.fs_access("/etc/rc.d/S" .. start .. "turboacc", "x") or false
 end
 
 local function offload_mode(fw, turbo)
 	local path = type(turbo.fastpath) == "string" and turbo.fastpath:lower() or nil
 	if path == "flow_offloading" then
-		return (turbo.fastpath_fo_hw or fw.flow_offloading_hw) == "1" and "hw" or "sw"
+		local hw = turbo.fastpath_fo_hw
+		if hw == nil then hw = fw.flow_offloading_hw end
+		return is_on(hw) and "hw" or "sw"
 	elseif path == "disabled" or path == "none" or path == "off" or path == "0" then
 		return "off"
 	elseif ENGINES[path] then
 		return ENGINES[path]
-	elseif path == "hw" or path == "hnat" or path == "flow_offloading_hw" or turbo.hw_flow == "1" then
+	elseif path == "hw" or path == "hnat" or path == "flow_offloading_hw" then
 		return "hw"
-	elseif path == "sfe" or (path and path:find("shortcut_fe", 1, true)) or turbo.sfe_flow == "1" then
+	elseif path == "sfe" or path == "shortcut_fe" or path == "shortcut-fe" then
 		return "sfe"
-	elseif path == "sw" or turbo.sw_flow == "1" then
+	elseif path == "sw" then
 		return "sw"
-	elseif turbo.sw_flow == "0" or turbo.hw_flow == "0" or turbo.sfe_flow == "0" then
-		return "off"
 	end
+	-- Older TurboACC uses flags instead of a fastpath selector. The HW flag
+	-- modifies flow offloading; it cannot enable it when the base flag is off.
+	local sw = turbo.flow_offloading
+	if sw == nil then sw = turbo.sw_flow end
+	if is_on(turbo.sfe_flow) or is_on(turbo.fast_classifier) or is_on(turbo.shortcut_fe) then return "sfe" end
+	if (sw == nil or is_on(sw)) and is_on(turbo.hw_flow) then return "hw" end
+	if is_on(sw) then
+		return is_on(turbo.flow_offloading_hw) and "hw" or "sw"
+	end
+	if sw ~= nil or turbo.sfe_flow ~= nil or turbo.fast_classifier ~= nil or turbo.shortcut_fe ~= nil then return "off" end
 	return flow_mode(fw)
+end
+
+local function runtime_mode()
+	-- These are explicit runtime switches. A module's presence alone only
+	-- proves support (e.g. shortcut_fe can be loaded without a classifier).
+	for _, module in ipairs({ "fast_classifier", "shortcut_fe_cm" }) do
+		if is_on(common.read_str("/sys/module/" .. module .. "/parameters/enabled")) then return "sfe" end
+	end
+end
+
+local function offload_support()
+	local support = { sw = false, sfe = false, hw = false }
+	local modules = {
+		sw = { "xt_FLOWOFFLOAD", "nft_flow_offload", "nf_flow_table" },
+		sfe = { "fast_classifier", "shortcut_fe", "shortcut_fe_cm", "shortcut_fe_ipv6" },
+		hw = { "mtkhnat", "mediatek_hnat" }
+	}
+	local loaded = {}
+	for name in (common.readfile("/proc/modules") or ""):gmatch("([^\n]+)") do
+		local module = name:match("^(%S+)%s")
+		if module then loaded[module:gsub("%-", "_")] = true end
+	end
+	for mode, names in pairs(modules) do
+		for _, name in ipairs(names) do
+			if loaded[name] or common.fs_access("/sys/module/" .. name) then support[mode] = true end
+		end
+	end
+	return common.obj(support)
 end
 
 function M.collect(cfg)
 	local fw, turbo = configured(cfg)
 	fw = fw or {}
-	if turbo and not turbo_enabled(common.readfile(TURBOACC)) then turbo = nil end
-	turbo = turbo or {}
-	local mode = offload_mode(fw, turbo)
+	if turbo and (not turbo_enabled(common.readfile(TURBOACC))
+		or (turbo.enabled ~= nil and not is_on(turbo.enabled))) then turbo = nil end
+	local mode = offload_mode(fw, turbo or {})
+	local source = turbo and "turboacc" or "firewall"
+	if not turbo then
+		local runtime = runtime_mode()
+		if runtime then mode, source = runtime, "runtime" end
+	end
 	local cca = common.read_str(TCP) or ""
 	local bbr = cca:match("^bbr[23]?$") ~= nil
-	local fullcone = turbo.fullcone or turbo.fullcone_nat or fw.fullcone
+	local fullcone = turbo and (turbo.fullcone or turbo.fullcone_nat) or fw.fullcone
 	return common.obj({
-		offload = common.obj({ enabled = mode ~= "off", mode = mode, label = OFFLOAD_LABELS[mode] }),
+		offload = common.obj({ enabled = mode ~= "off", mode = mode, label = OFFLOAD_LABELS[mode],
+			source = source, supported = offload_support() }),
 		congestion = common.obj({ enabled = bbr, algo = cca ~= "" and cca or nil,
 			label = cca ~= "" and (cca:upper() .. (bbr and " 拥塞控制" or " 算法")) or nil }),
 		fullcone = common.obj({ enabled = fullcone == "1" or fullcone == "2", label = "FullCone NAT" })
@@ -80,7 +130,7 @@ end
 local function context(cfg)
 	local fw, turbo = configured(cfg)
 	local script = turbo and common.readfile(TURBOACC)
-	local enabled = turbo_enabled(script)
+	local enabled = turbo_enabled(script) and (turbo.enabled == nil or is_on(turbo.enabled))
 	-- The ImmortalWrt 21.02 service owns these keys and reapplies them at boot.
 	local known = enabled and turbo[".name"] == "config" and script:find("fastpath_fo_hw", 1, true)
 		and script:find("tcpcca", 1, true) and script:find("firewall.@defaults[0].fullcone", 1, true)

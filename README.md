@@ -23,6 +23,10 @@
   - 原生兼容 OpenWrt / ImmortalWrt 21.02 的 LuCI Client-Side JS View（`menu.d`、`acl.d`、`view/maofan/overview.js`），软件管理快捷跳转优先适配 `admin/system/opkg`。
   - 路由器状态卡片采用紧凑 SVG 环形图展示内存与存储使用率（支持浅/深色、阈值告警、缺失/异常值保护与 `prefers-reduced-motion`）。
   - 客户端列表与详情抽屉支持 16 项浅/深色彩色品类图标及可选的本地系统 OUI 品牌 Logo；在线/离线客户端展开与收起提供平滑高度与行过渡动画。
+  - 实时连接监控支持「关系图 / 连接列表」切换，共享终端、协议、连接状态和搜索条件；关系图按目标 IP、IP:端口或 IPv4 /24 网段汇总全部匹配连接，线宽可切换实时速率、连接数或当前连接累计流量。
+  - 关系图默认仅展示外网，最多显示 8 台终端与 12 个目标；其余节点折叠并计数。每 3 秒刷新保留已有节点位置，点击「重新排序」重新选择并排列 Top 节点；悬停/键盘聚焦查看关联路径，点击目标或连线下钻到精确连接列表。
+  - 连接速率使用 conntrack 原始/回复方向逐连接字节差分，除以实际采样秒数得到 B/s；首次采样、新流或计数重置为 0，缺少计数的方向保持未知，仍可按连接数观察。开机周期内的 `/tmp` 基线缓存最多保留 16,384 条当前存活流，180 秒过期；关闭的连接在下次完整扫描时淘汰。
+  - 关系图与列表共用连接归属、范围和下钻筛选，支持「连接中」及 `SYN_SENT` / `SYN_RECV` 状态筛选；摘要按筛选结果显示，连接池容量仍使用全局数据。后端最多聚合 256 台终端、512 个目标和 2,048 条关系，超限时报告省略的连接数。IPv6 在 /24 聚合中保留单个地址；列表默认保留前 200 条明细，关系图扫描全部连接，不受明细上限影响。关系图需要同步更新 `luci-app-maofan` 和 `maofan-data`；未请求关系图时保留旧 API 行为，旧后端仍可使用连接列表。
   - 默认更新检查指向本仓库的 GitHub Releases API，避免误提示与 21.02 Lua LuCI 不兼容的上游 ucode 版本。
 
 ---
@@ -194,7 +198,7 @@ python3 scripts/check-js.py --check
 node --test tests/*.test.mjs
 ```
 
-后端 Lua 回归测试需要真实 Lua 5.1（安装 `lua5.1`、通过 `LUA51` 指定解释器，或通过 `PYTHON` 指定安装了 `lupa.lua51` 的 Python）；设置 `MAOFAN_TEST_BROWSER` 为 Chrome / Chromium 路径可执行浏览器布局与交互回归测试。
+后端 Lua 回归测试需要真实 Lua 5.1（安装 `lua5.1`、通过 `LUA51` 指定解释器，或通过 `PYTHON` 指定安装了 `lupa.lua51` 的 Python）；设置 `MAOFAN_TEST_BROWSER` 为 Chrome / Chromium 路径可执行浏览器布局与交互回归测试。`connections_graph_backend.test.mjs` 会运行真实 `connections.lua` 入口，覆盖完整扫描、按秒速率、缓存与聚合上限、IPv4/IPv6 归属和筛选；`tests/fixtures/connections_legacy.lua` 是关系图引入前的冻结入口，仅用于旧 API 完整响应对照，不参与打包。
 
 ---
 

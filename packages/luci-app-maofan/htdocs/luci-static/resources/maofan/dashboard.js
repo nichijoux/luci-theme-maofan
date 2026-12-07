@@ -12,6 +12,7 @@
 'require maofan.dashboard_layout as layout';
 'require maofan.release_updates as releaseUpdates';
 'require maofan.settings_dialog as settingsDialog';
+'require maofan.board_info as boardInfo';
 
 var el = dom.el;
 var add = dom.add;
@@ -207,6 +208,7 @@ function mount(root, api) {
 				if (stopped) return;
 				settingsEpoch++;
 				if (latest) latest.features = features;
+				ui.offloadNotice.update(features);
 				if (!busy) schedule(80);
 			}
 		});
@@ -340,8 +342,7 @@ function mount(root, api) {
 
 		latest = s;
 
-		var modelName = (s.board && s.board.model) || 'OpenWrt';
-		setText(ui.modelEl, modelName);
+		setText(ui.modelEl, boardInfo.model(s.board));
 		if (s.update)
 			releaseUpdate.check(s.update);
 
@@ -655,6 +656,7 @@ function mount(root, api) {
 		setText(ui.emptyClientsEl, isOfflineTab ? '暂无离线客户端记录' : '暂无在线客户端');
 		ui.emptyClientsEl.style.display = activeList.length ? 'none' : '';
 		ui.nlbwNoticeEl.style.display = (s.accounting && s.accounting.available) ? 'none' : '';
+		ui.offloadNotice.update(s.features);
 
 		ui.hardware.update(s);
 
