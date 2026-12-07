@@ -92,17 +92,17 @@ python3 scripts/build-ipk.py --bundle
 开发时，在主题包的 `src/cascade/` 和仪表盘包的 `src/dashboard/` 中按职责维护样式，打包时按文件名前缀合并以保持 CSS 覆盖顺序；主题脚本位于 `src/theme/` 与 `src/theme-pages/`。`scripts/build-ipk.py` 默认会在打包阶段对非第三方 CSS/JS 进行零依赖安全压缩（保留 LuCI `'require ...'` 头部与 `calc()` 语义；调试时可加 `--no-minify` 关闭），并将 `LICENSE` 与 `NOTICE` 同步打入每个 `.ipk` 的 `/usr/share/doc/<pkg>/`。`python3 tests/check_source_size.py` 检查源码行数上限（新文件上限 1,200 行）。
 
 执行后会在 `dist/` 目录生成 3 个架构无关（`all`）安装包、`SHA256SUMS` 与一键压缩包：
-- `dist/maofan-data_1.4.2-r2_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
-- `dist/luci-app-maofan_1.4.2-r2_all.ipk`（家庭网络仪表盘页面）
-- `dist/luci-theme-maofan_1.4.2-r2_all.ipk`（MaoFan 主题外壳与登录页）
-- `dist/maofan_1.4.2-r2_all-bundle.tar.gz`（包含上述 3 个 `.ipk`、`SHA256SUMS`、`install.sh`、`LICENSE`、`NOTICE` 的一键包）
+- `dist/maofan-data_1.4.2-r3_all.ipk`（Lua 5.1 后台采集与 RPC 服务）
+- `dist/luci-app-maofan_1.4.2-r3_all.ipk`（家庭网络仪表盘页面）
+- `dist/luci-theme-maofan_1.4.2-r3_all.ipk`（MaoFan 主题外壳与登录页）
+- `dist/maofan_1.4.2-r3_all-bundle.tar.gz`（包含上述 3 个 `.ipk`、`SHA256SUMS`、`install.sh`、`LICENSE`、`NOTICE` 的一键包）
 
 #### 2. 上传到路由器 `/tmp/`
 
-上传一键包 `maofan_1.4.2-r2_all-bundle.tar.gz` 到路由器 `/tmp/`（下例中的 `-O` 适用于未提供 SFTP 服务的 SSH 设备，请将地址替换为路由器的实际管理地址）：
+上传一键包 `maofan_1.4.2-r3_all-bundle.tar.gz` 到路由器 `/tmp/`（下例中的 `-O` 适用于未提供 SFTP 服务的 SSH 设备，请将地址替换为路由器的实际管理地址）：
 
 ```sh
-scp -O dist/maofan_1.4.2-r2_all-bundle.tar.gz root@192.168.1.1:/tmp/
+scp -O dist/maofan_1.4.2-r3_all-bundle.tar.gz root@192.168.1.1:/tmp/
 ```
 
 #### 3. 在路由器 SSH 中解压、安装并启用
@@ -110,20 +110,20 @@ scp -O dist/maofan_1.4.2-r2_all-bundle.tar.gz root@192.168.1.1:/tmp/
 **安装完整套件（主题 + 仪表盘 + 采集器，推荐）：**
 
 ```sh
-tar -xzf /tmp/maofan_1.4.2-r2_all-bundle.tar.gz -C /tmp
-sh /tmp/maofan-1.4.2-r2/install.sh --no-enable
+tar -xzf /tmp/maofan_1.4.2-r3_all-bundle.tar.gz -C /tmp
+sh /tmp/maofan-1.4.2-r3/install.sh --no-enable
 ```
 
 如果使用散包上传，也可以直接通过 `opkg` 安装完整套件：
 
 ```sh
-opkg install /tmp/maofan-data_1.4.2-r2_all.ipk /tmp/luci-app-maofan_1.4.2-r2_all.ipk /tmp/luci-theme-maofan_1.4.2-r2_all.ipk
+opkg install /tmp/maofan-data_1.4.2-r3_all.ipk /tmp/luci-app-maofan_1.4.2-r3_all.ipk /tmp/luci-theme-maofan_1.4.2-r3_all.ipk
 ```
 
 **仅安装纯主题（不需要仪表盘和后台采集器）：**
 
 ```sh
-sh /tmp/maofan-1.4.2-r2/install.sh --theme-only --no-enable
+sh /tmp/maofan-1.4.2-r3/install.sh --theme-only --no-enable
 ```
 
 安装后，在 LuCI 的「系统 → 系统 → 语言和界面」选择 `Maofan` 并保存，再强制刷新浏览器（`Ctrl+F5`）。SSH 中也可以切换：

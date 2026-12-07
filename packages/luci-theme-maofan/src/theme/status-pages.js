@@ -567,4 +567,404 @@ function mountThemeStatusPages(observeLuciContainers) {
 	}
 
 	initActionButtonLabelPolish();
+
+	/* ============================================================================
+	 * Status → Overview: Memory & Storage Progress Bars -> SVG Ring Metric Cards
+	 * Page gated: zero work (no observer, no query) outside admin-status-overview
+	 * ============================================================================ */
+	function initOverviewResourceRings() {
+		function isOverviewPage() {
+			var page = (document.body && (document.body.getAttribute('data-page')
+				|| (document.body.dataset && document.body.dataset.page))) || '';
+			if (page === 'admin-status-overview')
+				return true;
+			var path = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+			return /\/admin\/status\/overview\/?$/.test(path);
+		}
+
+		if (!isOverviewPage())
+			return;
+
+		var MEMORY_HEADING_RE = /(?:内存|內存|memory|\bram\b)/i;
+		var STORAGE_HEADING_RE = /(?:存储|存儲|磁盘|磁碟|storage|disk)/i;
+		var MEMORY_ROW_RE = /(?:总可用|總可用|total\s*available|已使用|已用|已缓冲|已緩衝|buffered|已缓存|已緩存|cached|交换|交換|swap)/i;
+		var STORAGE_ROW_RE = /(?:磁盘空间|磁碟空間|disk\s*space|临时空间|臨時空間|temp(?:orary)?\s*space|overlay|tmpfs|rootfs|^\/)/i;
+		var AVAIL_LABEL_RE = /(?:总可用|總可用|可用|空闲|空閒|available|\bfree\b)/i;
+		var BUFFER_LABEL_RE = /(?:缓冲|緩衝|buffer)/i;
+		var CACHE_LABEL_RE = /(?:缓存|緩存|cache)/i;
+		var INTERACTIVE_RE = 'button, input, select, textarea, a';
+
+		function directChildren(el) {
+			return Array.prototype.slice.call((el && el.children) || []);
+		}
+
+		function sectionHeadingText(section) {
+			var kids = directChildren(section);
+			for (var i = 0; i < kids.length; i++) {
+				var tag = kids[i].tagName;
+				if (tag === 'H3' || tag === 'LEGEND' || tag === 'H4')
+					return normalizeText(kids[i].textContent);
+			}
+			return '';
+		}
+
+		function tableDataRows(table) {
+			var rows = [];
+			var candidates = table.querySelectorAll('.tr, tr');
+			for (var i = 0; i < candidates.length; i++) {
+				var row = candidates[i];
+				if (row.closest && row.closest('.table, table.table') !== table)
+					continue;
+				if (row.classList && (row.classList.contains('table-titles')
+					|| row.classList.contains('cbi-section-table-titles')
+					|| row.classList.contains('placeholder')))
+					continue;
+				var cells = directChildren(row).filter(function(c) {
+					return c.tagName === 'TD' || c.tagName === 'TH'
+						|| (c.classList && (c.classList.contains('td') || c.classList.contains('th')));
+				});
+				if (!cells.length)
+					continue;
+				var isHeader = cells.some(function(c) {
+					return c.tagName === 'TH' || (c.classList && c.classList.contains('th'));
+				});
+				if (isHeader)
+					continue;
+				rows.push(cells);
+			}
+			return rows;
+		}
+
+		function parseBarMetric(label, bar) {
+			var rawTitle = normalizeText(bar.getAttribute('title') || '');
+			var percent = null;
+			var kids = directChildren(bar);
+			for (var i = 0; i < kids.length; i++) {
+				if (kids[i].tagName === 'DIV' && kids[i].style && kids[i].style.width) {
+					var wm = String(kids[i].style.width).match(/(\d+(?:\.\d+)?)\s*%/);
+					if (wm) {
+						percent = parseFloat(wm[1]);
+						break;
+					}
+				}
+			}
+			if (percent === null) {
+				var tm = rawTitle.match(/\(\s*(\d+(?:\.\d+)?)\s*%\s*\)/) || rawTitle.match(/(\d+(?:\.\d+)?)\s*%/);
+				if (tm)
+					percent = parseFloat(tm[1]);
+			}
+			if (percent !== null && Number.isFinite(percent))
+				percent = Math.max(0, Math.min(100, percent));
+			else
+				percent = null;
+
+			var clean = rawTitle.replace(/\s*\(\s*\d+(?:\.\d+)?\s*%\s*\)\s*$/, '').trim();
+			var leadPct = clean.match(/^\d+(?:\.\d+)?\s*%\s*\((.+)\)$/);
+			if (leadPct)
+				clean = leadPct[1].trim();
+			var usedText = '';
+			var totalText = '';
+			var slash = clean.indexOf('/');
+			if (slash !== -1) {
+				usedText = clean.slice(0, slash).trim();
+				var right = clean.slice(slash + 1).trim();
+				totalText = right ? ('/ ' + right) : '';
+			} else if (clean && !/^\d+(?:\.\d+)?\s*%$/.test(clean)) {
+				usedText = clean;
+			}
+
+			return {
+				label: label,
+				rawTitle: rawTitle,
+				percent: percent,
+				usedText: usedText,
+				totalText: totalText
+			};
+		}
+
+		function extractProgressTable(table) {
+			var rows = tableDataRows(table);
+			if (!rows.length)
+				return null;
+			var items = [];
+			for (var i = 0; i < rows.length; i++) {
+				var cells = rows[i];
+				if (cells.length !== 2)
+					return null;
+				var bar = cells[1].querySelector('.cbi-progressbar');
+				if (!bar || cells[1].querySelector(INTERACTIVE_RE))
+					return null;
+				var label = normalizeText(cells[0].textContent);
+				if (!label)
+					return null;
+				items.push(parseBarMetric(label, bar));
+			}
+			return items;
+		}
+
+		function classifySection(section, items) {
+			var heading = sectionHeadingText(section);
+			if (heading) {
+				if (MEMORY_HEADING_RE.test(heading))
+					return 'memory';
+				if (STORAGE_HEADING_RE.test(heading))
+					return 'storage';
+				return null;
+			}
+			if (items.every(function(item) { return MEMORY_ROW_RE.test(item.label); }))
+				return 'memory';
+			if (items.every(function(item) { return STORAGE_ROW_RE.test(item.label); }))
+				return 'storage';
+			return null;
+		}
+
+		function resolveTone(label, percent) {
+			if (percent === null)
+				return 'unknown';
+			if (BUFFER_LABEL_RE.test(label))
+				return 'buffer';
+			if (CACHE_LABEL_RE.test(label))
+				return 'cache';
+			if (AVAIL_LABEL_RE.test(label)) {
+				if (percent <= 10)
+					return 'danger';
+				if (percent <= 25)
+					return 'warn';
+				return 'ok';
+			}
+			if (percent >= 90)
+				return 'danger';
+			if (percent >= 75)
+				return 'warn';
+			return 'accent';
+		}
+
+		function createRingCard() {
+			var card = document.createElement('div');
+			card.className = 'mf-ov-ring-card tone-unknown';
+			card.setAttribute('role', 'listitem');
+
+			var track = createSvgEl('circle', {
+				'class': 'mf-ov-ring-track', cx: '30', cy: '30', r: '24'
+			});
+			var arc = createSvgEl('circle', {
+				'class': 'mf-ov-ring-arc', cx: '30', cy: '30', r: '24',
+				pathLength: '100', 'stroke-dasharray': '100 100',
+				'stroke-dashoffset': '100', transform: 'rotate(-90 30 30)',
+				visibility: 'hidden'
+			});
+			var pct = createSvgEl('text', {
+				'class': 'mf-ov-ring-pct', x: '30', y: '30',
+				'text-anchor': 'middle', 'dominant-baseline': 'central'
+			});
+			pct.textContent = '—';
+
+			var svg = createSvgEl('svg', {
+				'class': 'mf-ov-ring-svg', viewBox: '0 0 60 60', width: '58', height: '58',
+				'aria-hidden': 'true', focusable: 'false'
+			});
+			svg.appendChild(track);
+			svg.appendChild(arc);
+			svg.appendChild(pct);
+
+			var info = document.createElement('div');
+			info.className = 'mf-ov-ring-info';
+
+			var head = document.createElement('div');
+			head.className = 'mf-ov-ring-head';
+			var dot = document.createElement('span');
+			dot.className = 'mf-ov-ring-dot';
+			dot.setAttribute('aria-hidden', 'true');
+			var labelEl = document.createElement('span');
+			labelEl.className = 'mf-ov-ring-label';
+			head.appendChild(dot);
+			head.appendChild(labelEl);
+
+			var meta = document.createElement('div');
+			meta.className = 'mf-ov-ring-meta';
+			var usedEl = document.createElement('span');
+			usedEl.className = 'mf-ov-ring-used';
+			var totalEl = document.createElement('span');
+			totalEl.className = 'mf-ov-ring-total';
+			meta.appendChild(usedEl);
+			meta.appendChild(totalEl);
+
+			info.appendChild(head);
+			info.appendChild(meta);
+			card.appendChild(svg);
+			card.appendChild(info);
+
+			return {
+				el: card,
+				arc: arc,
+				pct: pct,
+				label: labelEl,
+				meta: meta,
+				used: usedEl,
+				total: totalEl,
+				sig: ''
+			};
+		}
+
+		function updateRingCard(ref, item) {
+			var tone = resolveTone(item.label, item.percent);
+			var pctDisplay = item.percent === null ? '—' : (Math.round(item.percent) + '%');
+			var offset = item.percent === null ? '100' : (100 - item.percent).toFixed(3);
+			var vis = item.percent !== null && item.percent > 0 ? 'visible' : 'hidden';
+			var desc = item.label + '：' + (item.rawTitle || pctDisplay);
+			var sig = tone + '|' + pctDisplay + '|' + offset + '|' + item.label + '|' + item.usedText + '|' + item.totalText + '|' + desc;
+			if (ref.sig === sig)
+				return;
+			ref.sig = sig;
+
+			ref.el.className = 'mf-ov-ring-card tone-' + tone;
+			setAttrIfChanged(ref.el, 'title', desc);
+			setAttrIfChanged(ref.el, 'aria-label', desc);
+			setAttrIfChanged(ref.arc, 'stroke-dashoffset', offset);
+			setAttrIfChanged(ref.arc, 'visibility', vis);
+			setTextIfChanged(ref.pct, pctDisplay);
+			setTextIfChanged(ref.label, item.label);
+
+			var hasMeta = Boolean(item.usedText || item.totalText);
+			ref.meta.hidden = !hasMeta;
+			setTextIfChanged(ref.used, item.usedText);
+			setTextIfChanged(ref.total, item.totalText);
+			ref.total.hidden = !item.totalText;
+		}
+
+		function findDirectGrid(section) {
+			var kids = directChildren(section);
+			for (var i = 0; i < kids.length; i++) {
+				if (kids[i].classList && kids[i].classList.contains('mf-ov-rings'))
+					return kids[i];
+			}
+			return null;
+		}
+
+		function resolveSourceNode(section, table, matchedTables) {
+			var parent = table.parentElement;
+			if (parent && parent !== section && parent.parentElement === section && parent.tagName === 'DIV') {
+				var onlyMatched = directChildren(parent).every(function(child) {
+					return matchedTables.indexOf(child) !== -1;
+				});
+				if (onlyMatched)
+					return parent;
+			}
+			return table;
+		}
+
+		function clearSection(section) {
+			var grid = findDirectGrid(section);
+			if (grid && grid.parentNode)
+				grid.parentNode.removeChild(grid);
+			removeAttrIfPresent(section, 'data-mf-ov-rings');
+			var hidden = section.querySelectorAll('[data-mf-ov-source="1"]');
+			for (var i = 0; i < hidden.length; i++) {
+				if (!hidden[i].closest || hidden[i].closest('.cbi-section') === section)
+					removeAttrIfPresent(hidden[i], 'data-mf-ov-source');
+			}
+		}
+
+		function enhanceSection(section) {
+			if (!section || section.nodeType !== 1)
+				return;
+			var allTables = section.querySelectorAll('.table, table.table');
+			var matchedTables = [];
+			var items = [];
+			for (var i = 0; i < allTables.length; i++) {
+				var tbl = allTables[i];
+				if (tbl.closest && tbl.closest('.cbi-section') !== section)
+					continue;
+				if (tbl.closest && tbl.closest('.mf-ov-rings'))
+					continue;
+				var extracted = extractProgressTable(tbl);
+				if (extracted && extracted.length) {
+					matchedTables.push(tbl);
+					for (var j = 0; j < extracted.length; j++)
+						items.push(extracted[j]);
+				}
+			}
+
+			if (!items.length) {
+				if (section.getAttribute('data-mf-ov-rings'))
+					clearSection(section);
+				return;
+			}
+
+			var kind = classifySection(section, items);
+			if (!kind) {
+				if (section.getAttribute('data-mf-ov-rings'))
+					clearSection(section);
+				return;
+			}
+
+			var sourceNodes = [];
+			for (var t = 0; t < matchedTables.length; t++) {
+				var src = resolveSourceNode(section, matchedTables[t], matchedTables);
+				if (sourceNodes.indexOf(src) === -1) {
+					sourceNodes.push(src);
+					setAttrIfChanged(src, 'data-mf-ov-source', '1');
+				}
+			}
+			var prevHidden = section.querySelectorAll('[data-mf-ov-source="1"]');
+			for (var h = 0; h < prevHidden.length; h++) {
+				if (sourceNodes.indexOf(prevHidden[h]) === -1
+					&& (!prevHidden[h].closest || prevHidden[h].closest('.cbi-section') === section))
+					removeAttrIfPresent(prevHidden[h], 'data-mf-ov-source');
+			}
+
+			var grid = findDirectGrid(section);
+			if (!grid) {
+				grid = document.createElement('div');
+				grid.className = 'mf-ov-rings';
+				grid.setAttribute('role', 'list');
+				grid._mfCards = [];
+				var anchor = sourceNodes[sourceNodes.length - 1];
+				if (anchor && anchor.parentElement === section)
+					section.insertBefore(grid, anchor.nextSibling);
+				else
+					section.appendChild(grid);
+			}
+			setAttrIfChanged(section, 'data-mf-ov-rings', kind);
+			setAttrIfChanged(grid, 'data-mf-ov-kind', kind);
+			setAttrIfChanged(grid, 'data-count', String(items.length));
+
+			var cards = grid._mfCards || [];
+			while (cards.length < items.length) {
+				var cardRef = createRingCard();
+				cards.push(cardRef);
+				grid.appendChild(cardRef.el);
+			}
+			while (cards.length > items.length) {
+				var removed = cards.pop();
+				if (removed && removed.el && removed.el.parentNode === grid)
+					grid.removeChild(removed.el);
+			}
+			grid._mfCards = cards;
+
+			for (var k = 0; k < items.length; k++)
+				updateRingCard(cards[k], items[k]);
+		}
+
+		function scan(container) {
+			if (!container || container.nodeType !== 1)
+				return;
+			if (container.closest && container.closest('.mf-ov-rings'))
+				return;
+			var sec = (container.matches && container.matches('.cbi-section'))
+				? container
+				: (container.closest && container.closest('.cbi-section'));
+			if (sec)
+				enhanceSection(sec);
+			if (container.querySelectorAll) {
+				var list = container.querySelectorAll('.cbi-section');
+				for (var i = 0; i < list.length; i++)
+					enhanceSection(list[i]);
+			}
+		}
+
+		observeLuciContainers(scan);
+	}
+
+	initOverviewResourceRings();
 }

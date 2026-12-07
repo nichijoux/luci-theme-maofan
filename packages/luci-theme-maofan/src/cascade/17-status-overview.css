@@ -1,0 +1,323 @@
+/* ============================================================================
+ * Status → Overview: Memory & Storage SVG Ring Metric Cards
+ * Replaces stretched .cbi-progressbar rows with MaoFan ring tiles.
+ * ============================================================================ */
+body[data-page="admin-status-overview"] .cbi-section[data-mf-ov-rings] {
+	container-type: inline-size;
+}
+
+body[data-page="admin-status-overview"] .cbi-section[data-mf-ov-rings] [data-mf-ov-source="1"] {
+	display: none !important;
+}
+
+.mf-ov-rings {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+	gap: 12px;
+	margin: 2px 0 0;
+	--mf-ov-track: rgba(15, 23, 42, 0.08);
+	--mf-ov-sub: #57606a;
+}
+
+html[data-darkmode="true"] .mf-ov-rings {
+	--mf-ov-track: rgba(255, 255, 255, 0.10);
+	--mf-ov-sub: #a3adbd;
+}
+
+.mf-ov-rings[data-count="1"] {
+	grid-template-columns: minmax(0, 340px);
+}
+
+.mf-ov-rings[data-count="2"] {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mf-ov-rings[data-count="3"] {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mf-ov-rings[data-count="4"] {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.mf-ov-ring-card {
+	--mf-ov-tone: var(--mf-accent);
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+	padding: 14px 16px;
+	border-radius: 13px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	box-sizing: border-box;
+	transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.mf-ov-ring-card:hover {
+	border-color: var(--border-color-high);
+}
+
+.mf-ov-ring-card.tone-ok {
+	--mf-ov-tone: var(--mf-green);
+}
+
+.mf-ov-ring-card.tone-accent {
+	--mf-ov-tone: var(--mf-accent);
+}
+
+.mf-ov-ring-card.tone-buffer {
+	--mf-ov-tone: #2563eb;
+}
+
+.mf-ov-ring-card.tone-cache {
+	--mf-ov-tone: #6366f1;
+}
+
+.mf-ov-ring-card.tone-warn {
+	--mf-ov-tone: var(--mf-down);
+}
+
+.mf-ov-ring-card.tone-danger {
+	--mf-ov-tone: var(--mf-danger);
+}
+
+.mf-ov-ring-card.tone-unknown {
+	--mf-ov-tone: var(--mf-muted);
+}
+
+html[data-darkmode="true"] .mf-ov-ring-card.tone-buffer {
+	--mf-ov-tone: #60a5fa;
+}
+
+html[data-darkmode="true"] .mf-ov-ring-card.tone-cache {
+	--mf-ov-tone: #818cf8;
+}
+
+.mf-ov-ring-svg {
+	display: block;
+	flex: 0 0 auto;
+	width: 58px;
+	height: 58px;
+	overflow: visible;
+}
+
+.mf-ov-ring-track,
+.mf-ov-ring-arc {
+	fill: none;
+	stroke-width: 5.5;
+}
+
+.mf-ov-ring-track {
+	stroke: var(--mf-ov-track);
+}
+
+.mf-ov-ring-arc {
+	stroke: var(--mf-ov-tone);
+	stroke-linecap: round;
+	transition: stroke-dashoffset 0.36s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.2s ease;
+}
+
+.mf-ov-ring-pct {
+	fill: var(--mf-ink);
+	font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 12.5px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.mf-ov-ring-info {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.mf-ov-ring-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.mf-ov-ring-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	flex: 0 0 auto;
+	background: var(--mf-ov-tone);
+}
+
+.mf-ov-ring-label {
+	color: var(--mf-ink);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.35;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mf-ov-ring-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 5px;
+	min-width: 0;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.35;
+}
+
+.mf-ov-ring-meta[hidden] {
+	display: none;
+}
+
+.mf-ov-ring-used {
+	color: var(--mf-ink);
+	font-size: 13px;
+	font-weight: 650;
+	white-space: nowrap;
+}
+
+.mf-ov-ring-total {
+	color: var(--mf-ov-sub);
+	font-size: 11.5px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.mf-ov-ring-total[hidden] {
+	display: none;
+}
+
+@container (max-width: 859px) {
+	.mf-ov-rings[data-count="4"] {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.mf-ov-rings:not([data-count="1"]):not([data-count="2"]):not([data-count="3"]):not([data-count="4"]) {
+		grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+	}
+}
+
+@container (max-width: 639px) {
+	.mf-ov-rings[data-count="3"] {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.mf-ov-rings[data-count="3"] > .mf-ov-ring-card:last-child {
+		grid-column: 1 / -1;
+	}
+}
+
+@container (max-width: 479px) {
+	.mf-ov-rings {
+		gap: 10px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.mf-ov-rings[data-count="1"] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.mf-ov-rings[data-count="5"] > .mf-ov-ring-card:last-child {
+		grid-column: 1 / -1;
+	}
+
+	.mf-ov-rings:not([data-count="1"]) > .mf-ov-ring-card {
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		gap: 8px;
+		padding: 13px 10px;
+	}
+
+	.mf-ov-rings:not([data-count="1"]) > .mf-ov-ring-card .mf-ov-ring-svg {
+		width: 54px;
+		height: 54px;
+	}
+
+	.mf-ov-rings:not([data-count="1"]) > .mf-ov-ring-card .mf-ov-ring-info {
+		align-items: center;
+		width: 100%;
+	}
+
+	.mf-ov-rings:not([data-count="1"]) > .mf-ov-ring-card .mf-ov-ring-head {
+		justify-content: center;
+		max-width: 100%;
+	}
+
+	.mf-ov-rings:not([data-count="1"]) > .mf-ov-ring-card .mf-ov-ring-meta {
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 1px;
+	}
+
+	/* Odd trailing full-span card stays horizontal so it fills its row naturally */
+	.mf-ov-rings[data-count="3"] > .mf-ov-ring-card:last-child,
+	.mf-ov-rings[data-count="5"] > .mf-ov-ring-card:last-child {
+		flex-direction: row;
+		align-items: center;
+		text-align: left;
+		gap: 14px;
+		padding: 13px 14px;
+	}
+
+	.mf-ov-rings[data-count="3"] > .mf-ov-ring-card:last-child .mf-ov-ring-info,
+	.mf-ov-rings[data-count="5"] > .mf-ov-ring-card:last-child .mf-ov-ring-info {
+		align-items: flex-start;
+	}
+
+	.mf-ov-rings[data-count="3"] > .mf-ov-ring-card:last-child .mf-ov-ring-head,
+	.mf-ov-rings[data-count="5"] > .mf-ov-ring-card:last-child .mf-ov-ring-head {
+		justify-content: flex-start;
+	}
+
+	.mf-ov-rings[data-count="3"] > .mf-ov-ring-card:last-child .mf-ov-ring-meta,
+	.mf-ov-rings[data-count="5"] > .mf-ov-ring-card:last-child .mf-ov-ring-meta {
+		flex-direction: row;
+		align-items: baseline;
+		justify-content: flex-start;
+		gap: 2px 5px;
+	}
+}
+
+@container (max-width: 280px) {
+	.mf-ov-rings,
+	.mf-ov-rings[data-count="2"],
+	.mf-ov-rings[data-count="3"],
+	.mf-ov-rings[data-count="4"] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.mf-ov-rings > .mf-ov-ring-card {
+		flex-direction: row !important;
+		text-align: left !important;
+		padding: 12px 14px !important;
+	}
+
+	.mf-ov-rings > .mf-ov-ring-card .mf-ov-ring-info {
+		align-items: flex-start !important;
+	}
+
+	.mf-ov-rings > .mf-ov-ring-card .mf-ov-ring-head {
+		justify-content: flex-start !important;
+	}
+
+	.mf-ov-rings > .mf-ov-ring-card .mf-ov-ring-meta {
+		flex-direction: row !important;
+		align-items: baseline !important;
+		justify-content: flex-start !important;
+		gap: 2px 5px !important;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mf-ov-ring-card,
+	.mf-ov-ring-arc {
+		transition: none;
+	}
+}

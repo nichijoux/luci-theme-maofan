@@ -22,7 +22,7 @@ var formatWanProto = format.formatWanProto;
 var guessDeviceIcon = format.guessDeviceIcon;
 var copyText = dom.copyText;
 
-var VERSION = '1.4.2-r2';
+var VERSION = '1.4.2-r3';
 
 function mount(root, api) {
 	var control = controls.create();
@@ -65,7 +65,7 @@ function mount(root, api) {
 	}
 	css._maofanUsers = (css._maofanUsers || 0) + 1;
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-6';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION;
 	root.classList.add('mf-dashboard');
 
 	var observer = new MutationObserver(function() {
