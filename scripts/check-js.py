@@ -42,17 +42,10 @@ def main():
 			bundles.append(('theme.min.js', builder.bundle_asset(theme, 'theme', '.js', minify=True)))
 		for page, names in builder.PAGE_BUNDLES.items():
 			base = theme / 'src/theme-pages'
-			if not base.exists():
-				# During the Wave 2A move, check the assembled legacy fragments too.
-				base = theme / 'src/theme'
 			if not all((base / name).is_file() for name in names):
 				parser.exit(1, f'Missing sources for pages/{page}.js\n')
-			if base.name == 'theme-pages':
-				bundles.append((f'pages/{page}.raw.js', builder.bundle_asset(theme, base.name, '.js', names, minify=False)))
-				bundles.append((f'pages/{page}.min.js', builder.bundle_asset(theme, base.name, '.js', names, minify=True)))
-			else:
-				bundles.append((f'pages/{page}.raw.js', b'(function() {\n"use strict";\n' +
-					b''.join((base / name).read_bytes().replace(b'\r\n', b'\n') for name in names) + b'})();\n'))
+			bundles.append((f'pages/{page}.raw.js', builder.bundle_asset(theme, base.name, '.js', names, minify=False)))
+			bundles.append((f'pages/{page}.min.js', builder.bundle_asset(theme, base.name, '.js', names, minify=True)))
 		for path in sorted((ROOT / 'packages').rglob('*.js')):
 			rel = path.relative_to(ROOT)
 			if 'htdocs' in rel.parts and 'vendor' not in rel.parts:

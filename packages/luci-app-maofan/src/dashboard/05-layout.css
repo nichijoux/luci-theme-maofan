@@ -291,12 +291,6 @@
 	border-radius: 4px;
 }
 
-.mf-hw-bar {
-	width: 100%;
-	height: 7px;
-	flex: none;
-}
-
 .mf-hw-right {
 	text-align: right;
 	font-size: 11px;
