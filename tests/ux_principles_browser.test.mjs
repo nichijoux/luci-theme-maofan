@@ -20,12 +20,15 @@ const themeCss = readdirSync(new URL('src/cascade/', themeBase)).filter(name => 
 const shellCss = readFileSync(new URL('src/cascade/01-shell.css', themeBase), 'utf8').replace('@import url("bootstrap.css");', '');
 const themeJs = '(function(){"use strict";\n' + readdirSync(new URL('src/theme/', themeBase)).filter(name => name.endsWith('.js')).sort()
 	.map(name => readFileSync(new URL('src/theme/' + name, themeBase), 'utf8')).join('\n') + '\nmountTheme();\n})();';
+const appearanceJs = readFileSync(new URL('htdocs/luci-static/maofan/appearance.js', themeBase), 'utf8');
+const themeModeHtml = readFileSync(new URL('luasrc/view/themes/maofan/theme_mode.htm', themeBase), 'utf8');
 
 function buildFixtureHtml() {
 	return `<!doctype html>
 <html lang="zh-cn" data-darkmode="false">
 <head>
 <meta charset="utf-8">
+<script>${appearanceJs.replace(/<\/script>/gi, '<\\/script>')}</script>
 <style>${shellCss}\n${themeCss}\n${dashboardCss}</style>
 </head>
 <body data-page="admin-dashboard">
@@ -49,11 +52,7 @@ function buildFixtureHtml() {
 		</li>
 	</ul>
 	<div class="mf-sidebar-foot">
-		<div class="mf-mode-switch">
-			<button type="button" class="mf-mode-btn is-active" data-mode="light">L</button>
-			<button type="button" class="mf-mode-btn" data-mode="auto">A</button>
-			<button type="button" class="mf-mode-btn" data-mode="dark">D</button>
-		</div>
+		${themeModeHtml}
 		<div class="mf-foot-actions">
 			<button type="button" id="mf-cmd-trigger" class="mf-foot-icon-btn">K</button>
 			<button type="button" id="mf-settings-trigger" class="mf-foot-icon-btn">S</button>
@@ -328,4 +327,38 @@ test('UX principles browser suite: skeleton/error recovery, command palette, int
 		})()`);
 		const dirtyText = await session.evaluate(`document.querySelector('.mf-set-dirty-pill')?.textContent`);
 		assert.equal(dirtyText, '1 项待应用更改');
+
+		// 11. Single theme-mode button cycles light -> dark -> auto and shows only active icon
+		const modeCheck = await session.evaluate(`(() => {
+			const btns = document.querySelectorAll('.mf-mode-switch button');
+			window.maofanAppearance.setMode('light');
+			const states = [];
+			for (let i = 0; i < 3; i++) {
+				const btn = btns[0];
+				const visibleIcons = Array.from(btn.querySelectorAll('.mf-mode-ico'))
+					.filter(el => getComputedStyle(el).display !== 'none')
+					.map(el => el.className.baseVal);
+				states.push({
+					mode: document.documentElement.getAttribute('data-theme-mode'),
+					dark: document.documentElement.getAttribute('data-darkmode'),
+					label: btn.getAttribute('aria-label'),
+					visibleIcons
+				});
+				btn.click();
+			}
+			return { count: btns.length, states, finalMode: document.documentElement.getAttribute('data-theme-mode') };
+		})()`);
+		assert.equal(modeCheck.count, 1, 'theme switcher renders a single button');
+		assert.equal(modeCheck.states[0].mode, 'light');
+		assert.equal(modeCheck.states[0].dark, 'false');
+		assert.equal(modeCheck.states[0].visibleIcons.length, 1);
+		assert.match(modeCheck.states[0].visibleIcons[0], /mf-mode-ico-light/);
+		assert.equal(modeCheck.states[1].mode, 'dark');
+		assert.equal(modeCheck.states[1].dark, 'true');
+		assert.equal(modeCheck.states[1].visibleIcons.length, 1);
+		assert.match(modeCheck.states[1].visibleIcons[0], /mf-mode-ico-dark/);
+		assert.equal(modeCheck.states[2].mode, 'auto');
+		assert.equal(modeCheck.states[2].visibleIcons.length, 1);
+		assert.match(modeCheck.states[2].visibleIcons[0], /mf-mode-ico-auto/);
+		assert.equal(modeCheck.finalMode, 'light');
 	});

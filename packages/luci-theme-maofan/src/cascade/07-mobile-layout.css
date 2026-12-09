@@ -84,17 +84,16 @@
 		display: none;
 	}
 	.mf-mode-switch {
-		height: 34px;
-		padding: 3px;
-		box-sizing: border-box;
+		flex: none;
 	}
 	.mf-mode-btn {
-		width: 28px;
-		height: 26px;
+		width: 34px;
+		height: 34px;
+		border-radius: 9px;
 	}
 	.mf-mode-btn svg {
-		width: 13px;
-		height: 13px;
+		width: 16px;
+		height: 16px;
 	}
 	header #indicators {
 		order: 4;

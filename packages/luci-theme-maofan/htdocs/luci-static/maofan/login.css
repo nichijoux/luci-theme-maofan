@@ -326,11 +326,6 @@ html[data-darkmode="true"] .mf-login-cat {
 .mf-mode-switch {
 	display: inline-flex;
 	align-items: center;
-	padding: 3px;
-	border-radius: 999px;
-	background: var(--mf-subtle);
-	border: 1px solid var(--mf-border);
-	gap: 2px;
 	flex: none;
 }
 
@@ -338,20 +333,25 @@ html[data-darkmode="true"] .mf-login-cat {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 29px;
-	height: 25px;
+	width: 34px;
+	height: 34px;
 	padding: 0;
-	border: 0;
-	border-radius: 999px;
-	background: transparent;
+	border-radius: 10px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-subtle);
 	color: var(--mf-muted);
 	cursor: pointer;
-	transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+	transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.mf-mode-btn:hover {
+	color: var(--mf-ink);
+	border-color: var(--mf-muted);
 }
 
 .mf-mode-btn svg {
-	width: 14px;
-	height: 14px;
+	width: 16px;
+	height: 16px;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.85;
@@ -359,15 +359,15 @@ html[data-darkmode="true"] .mf-login-cat {
 	stroke-linejoin: round;
 }
 
-.mf-mode-btn.is-active {
-	background: var(--mf-primary);
-	color: var(--mf-primary-fg);
-	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
+.mf-mode-btn .mf-mode-ico {
+	display: none;
 }
 
-.mf-mode-btn[data-mode="auto"] {
-	font-size: 10px;
-	font-weight: 650;
+html[data-theme-mode="light"] .mf-mode-btn .mf-mode-ico-light,
+html[data-theme-mode="dark"] .mf-mode-btn .mf-mode-ico-dark,
+html[data-theme-mode="auto"] .mf-mode-btn .mf-mode-ico-auto,
+html:not([data-theme-mode]) .mf-mode-btn .mf-mode-ico-auto {
+	display: block;
 }
 
 .mf-mode-btn:focus-visible {

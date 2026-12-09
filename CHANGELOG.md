@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v1.4.6-r2（2026-12-09）
+
+### 优化
+
+- 将全站（侧边栏、折叠图标栏、顶部导航栏、移动端顶栏与登录页）主题外观切换器合并为单个图标按钮，点击按「浅色 → 深色 → 跟随系统」循环切换并实时更新 Tooltip 与无障碍标签，首帧通过 CSS 仅显示当前模式图标。
+
+### 修复
+
+- 升级安装（`postinst`）、后端快照（`snapshot.lua`）、页脚模板（`footer.htm`）及前端检查逻辑自动迁移并重定向遗留上游 `update_url`（`mao.fan` / `huladabang/luci-theme-maofan`）至 `nichijoux/luci-theme-maofan` GitHub Releases，彻底避免旧版升级后沿用历史配置检查上游地址。
+
+---
+
 ## v1.4.6（2026-12-09）· `v1.4.5 → v1.4.6`
 
 ### 新增

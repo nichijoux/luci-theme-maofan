@@ -63,7 +63,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 
 function mountTheme() {
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.4.6-r1';
+	var THEME_VER = '1.4.6-r2';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -108,6 +108,11 @@ function mountTheme() {
 			collapseBtn.setAttribute('aria-label', tipLabel);
 		}
 		var tipPos = collapsed ? 'right' : 'top';
+		var modeBtn = document.querySelector('.mf-mode-switch button[data-mode-toggle]');
+		if (modeBtn) {
+			var modeTip = modeBtn.getAttribute('data-mf-tooltip') || modeBtn.getAttribute('aria-label') || '切换外观主题';
+			setTooltip(modeBtn, modeTip, tipPos);
+		}
 		var cmdBtn = document.getElementById('mf-cmd-trigger');
 		if (cmdBtn) {
 			var cmdShortcut = (window.mfCommandPalette && window.mfCommandPalette.shortcutLabel) || 'Ctrl+K';

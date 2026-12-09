@@ -57,6 +57,11 @@
 			</div>
 			<div id="mf-changelog-update" class="mf-changelog-update" hidden aria-live="polite"></div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.4.6-r2</h3>
+				<ul>
+					<li>将全站（侧边栏、折叠图标栏、顶部导航栏、移动端顶栏与登录页）主题外观切换器合并为单个三态循环图标按钮（浅色 → 深色 → 跟随系统），支持动态 Tooltip 状态提示并与快捷指令面板联动。</li>
+					<li>升级安装及前后端自动将遗留上游 `update_url`（`mao.fan` / `huladabang`）迁移并重定向至 `nichijoux/luci-theme-maofan` GitHub Releases。</li>
+				</ul>
 				<h3>1.4.6-r1</h3>
 				<ul>
 					<li>新增全站快捷指令面板（`Ctrl+K` / `⌘K`），自动索引全部 LuCI 导航菜单、外观/侧栏控制、仪表盘快捷操作与实时在线/离线终端，支持自然意图同义词匹配与最近使用记忆。</li>
@@ -206,8 +211,8 @@
 				<a href="https://github.com/nichijoux/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/tooltip.js?v=1.4.6-r1"></script>
-		<script src="<%=media%>/theme.js?v=1.4.6-r1"></script>
+		<script src="<%=media%>/tooltip.js?v=1.4.6-r2"></script>
+		<script src="<%=media%>/theme.js?v=1.4.6-r2"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

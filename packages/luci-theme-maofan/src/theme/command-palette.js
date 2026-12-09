@@ -140,11 +140,13 @@ function mountThemeCommandPalette(options) {
 				keywords: item.title + ' ' + item.kw,
 				badge: '外观',
 				run: function() {
-					var btn = document.querySelector('.mf-mode-btn[data-mode="' + item.mode + '"]');
-					if (btn)
-						btn.click();
-					else if (window.maofanAppearance && typeof window.maofanAppearance.setMode === 'function')
+					if (window.maofanAppearance && typeof window.maofanAppearance.setMode === 'function') {
 						window.maofanAppearance.setMode(item.mode);
+					} else {
+						var btn = document.querySelector('.mf-mode-btn[data-mode="' + item.mode + '"]');
+						if (btn)
+							btn.click();
+					}
 					if (window.mfToast)
 						window.mfToast.show({ message: item.title, tone: 'ok', duration: 2400 });
 				}

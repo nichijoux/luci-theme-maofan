@@ -538,7 +538,7 @@ header #indicators:not(:has(> :not([data-indicator="poll-status"]))) {
 	display: none;
 }
 
-/* Sidebar Footer: Light/Auto/Dark Pill Switch + Collapse Button */
+/* Sidebar Footer: Single Appearance Toggle + Action Buttons */
 .mf-sidebar-foot {
 	margin-top: 16px;
 	padding-top: 14px;
@@ -552,51 +552,48 @@ header #indicators:not(:has(> :not([data-indicator="poll-status"]))) {
 .mf-mode-switch {
 	display: inline-flex;
 	align-items: center;
-	padding: 2px;
-	border-radius: 999px;
-	background: var(--mf-card-subtle);
-	border: 1px solid var(--mf-border);
-	gap: 1px;
+	flex: none;
 }
 
 .mf-mode-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 27px;
-	height: 25px;
+	width: 31px;
+	height: 31px;
 	padding: 0;
-	border: 0;
-	border-radius: 999px;
-	background: transparent;
+	border-radius: 9px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
 	color: var(--mf-muted);
 	cursor: pointer;
-	transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+	transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .mf-mode-btn svg {
-	width: 14px;
-	height: 14px;
+	width: 15px;
+	height: 15px;
 	fill: none;
 	stroke: currentColor;
-	stroke-width: 1.85;
+	stroke-width: 1.8;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
 
 .mf-mode-btn:hover {
 	color: var(--mf-ink);
+	border-color: var(--border-color-high) !important;
 }
 
-.mf-mode-btn[data-mode="auto"] {
-	font-size: 10px;
-	font-weight: 650;
+.mf-mode-btn .mf-mode-ico {
+	display: none;
 }
 
-.mf-mode-btn.is-active {
-	background: var(--mf-primary);
-	color: var(--mf-primary-fg);
-	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
+html[data-theme-mode="light"] .mf-mode-btn .mf-mode-ico-light,
+html[data-theme-mode="dark"] .mf-mode-btn .mf-mode-ico-dark,
+html[data-theme-mode="auto"] .mf-mode-btn .mf-mode-ico-auto,
+html:not([data-theme-mode]) .mf-mode-btn .mf-mode-ico-auto {
+	display: block;
 }
 
 .mf-foot-actions {
@@ -925,12 +922,14 @@ html:has(.mf-changelog[open]) body {
 		width: 16px;
 		height: 16px;
 	}
-	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-mode-switch {
-		flex-direction: column;
-	}
 	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-mode-btn {
-		width: 30px;
-		height: 26px;
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+	}
+	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-mode-btn svg {
+		width: 16px;
+		height: 16px;
 	}
 	html[data-sidebar="collapsed"]:not([data-nav="top"]) .mf-collapse-arrow {
 		transform: rotate(180deg);
@@ -1099,13 +1098,14 @@ html:has(.mf-changelog[open]) body {
 		flex: none;
 		gap: 8px;
 	}
-	html[data-nav="top"] .mf-mode-switch {
-		padding: 3px;
-		gap: 2px;
-	}
 	html[data-nav="top"] .mf-mode-btn {
-		width: 32px;
-		height: 28px;
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+	}
+	html[data-nav="top"] .mf-mode-btn svg {
+		width: 16px;
+		height: 16px;
 	}
 	html[data-nav="top"] .mf-foot-actions {
 		gap: 6px;
