@@ -11,7 +11,12 @@
 	local ok_uci, uci_mod = pcall(require, "luci.model.uci")
 	local raw_update_url = ok_uci and uci_mod and uci_mod.cursor():get("maofan", "main", "update_url") or ""
 	local update_url = tostring(raw_update_url or ""):gsub("^%s+", ""):gsub("%s+$", "")
-	if update_url == "" or not update_url:match("^https?://") then
+	local lower_update_url = update_url:lower()
+	if update_url == ""
+		or not lower_update_url:match("^https?://")
+		or lower_update_url:match("^https?://[^/]*mao%.fan/")
+		or lower_update_url:find("huladabang/luci-theme-maofan", 1, true)
+	then
 		update_url = "https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest"
 	end
 	local is_sysauth = (duser ~= nil) and (not disp.context.authsession)

@@ -155,3 +155,46 @@ test('checkNow reports up-to-date and formats HTTP 404 / rate-limit / network er
 	assert.equal(errNet.status, 'error');
 	assert.match(errNet.message, /无法连接 GitHub/);
 });
+
+test('legacy upstream update URLs automatically redirect to nichijoux repository releases', async () => {
+	const expectedUrl = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';
+	const fetched = [];
+	const { mod, instance } = mount('1.4.5-r1', async reqUrl => {
+		fetched.push(reqUrl);
+		return {
+			ok: true,
+			status: 200,
+			json: async () => ({
+				tag_name: 'v1.4.6',
+				published_at: '2026-12-09T00:00:00Z',
+				html_url: 'https://github.com/nichijoux/luci-theme-maofan/releases/tag/v1.4.6'
+			})
+		};
+	}, {
+		'maofan-update-cache': JSON.stringify({
+			url: 'https://mao.fan/openwrt/theme/latest.json',
+			ts: Date.now(),
+			info: { version: '9.9.9' }
+		})
+	});
+
+	for (const legacy of [
+		'',
+		'invalid-url',
+		'https://mao.fan/openwrt/theme/latest.json',
+		'https://api.github.com/repos/huladabang/luci-theme-maofan/releases/latest',
+		'https://github.com/huladabang/luci-theme-maofan/releases/latest'
+	]) {
+		assert.equal(mod.resolveUpdateUrl(legacy), expectedUrl, legacy);
+	}
+	assert.equal(
+		mod.resolveUpdateUrl('https://mirror.example.com/nichijoux/luci-theme-maofan/latest.json'),
+		'https://mirror.example.com/nichijoux/luci-theme-maofan/latest.json'
+	);
+
+	const res = await instance.checkNow({ url: 'https://mao.fan/openwrt/theme/latest.json' });
+	assert.deepEqual(fetched, [expectedUrl]);
+	assert.equal(res.status, 'update');
+	assert.equal(res.latest, '1.4.6');
+	assert.equal(res.releaseUrl, 'https://github.com/nichijoux/luci-theme-maofan/releases/tag/v1.4.6');
+});

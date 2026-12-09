@@ -9,6 +9,14 @@ var setText = dom.setText;
 
 var DEFAULT_UPDATE_URL = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';
 var DEFAULT_RELEASES_PAGE = 'https://github.com/nichijoux/luci-theme-maofan/releases';
+var LEGACY_UPSTREAM_URL_RE = /^https?:\/\/(?:[^/]*\.)?mao\.fan\/|^https?:\/\/(?:api\.)?github\.com\/(?:repos\/)?huladabang\/luci-theme-maofan(?:\/|$)/i;
+
+function resolveUpdateUrl(raw) {
+	var url = String(raw || '').trim();
+	if (!url || !/^https?:\/\//i.test(url) || LEGACY_UPSTREAM_URL_RE.test(url))
+		return DEFAULT_UPDATE_URL;
+	return url;
+}
 
 function cleanNoteLine(line) {
 	return String(line || '')
@@ -266,9 +274,7 @@ function create(root, version, helpers) {
 	function check(cfgObj) {
 		if (stopped || updateChecked || !cfgObj || cfgObj.enabled === false)
 			return;
-		var url = String(cfgObj.url || DEFAULT_UPDATE_URL).trim();
-		if (!/^https?:\/\//i.test(url))
-			return;
+		var url = resolveUpdateUrl(cfgObj.url);
 		updateChecked = true;
 
 		var nowMs = Date.now();
@@ -296,16 +302,8 @@ function create(root, version, helpers) {
 	}
 
 	function checkNow(cfgObj) {
-		var url = String((cfgObj && cfgObj.url) || DEFAULT_UPDATE_URL).trim();
+		var url = resolveUpdateUrl(cfgObj && cfgObj.url);
 		var releasesPage = resolveReleasesPage(url);
-		if (!/^https?:\/\//i.test(url)) {
-			return Promise.resolve({
-				status: 'error',
-				current: version,
-				message: '更新地址配置无效',
-				releaseUrl: releasesPage
-			});
-		}
 		updateChecked = true;
 		return fetchLatest(url, 10000).then(function(info) {
 			if (stopped)
@@ -356,5 +354,6 @@ function create(root, version, helpers) {
 
 return baseclass.extend({
 	create: create,
-	normalizeUpdatePayload: normalizeUpdatePayload
+	normalizeUpdatePayload: normalizeUpdatePayload,
+	resolveUpdateUrl: resolveUpdateUrl
 });

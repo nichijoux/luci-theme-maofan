@@ -28,6 +28,15 @@ endef
 define Package/maofan-data/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
+if command -v uci >/dev/null 2>&1; then
+	cur_upd="$$(uci -q get maofan.main.update_url || true)"
+	case "$$cur_upd" in
+		""|*mao.fan/*|*huladabang/luci-theme-maofan*)
+			uci set maofan.main.update_url='https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest' >/dev/null 2>&1 || true
+			uci commit maofan >/dev/null 2>&1 || true
+			;;
+	esac
+fi
 if command -v ubus >/dev/null 2>&1; then
 	rpc_schema="$$(ubus -v list maofan 2>/dev/null)"
 	if ! printf '%s\n' "$$rpc_schema" | grep -q '"network_save"' || \

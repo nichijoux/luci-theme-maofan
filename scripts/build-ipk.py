@@ -568,6 +568,15 @@ def build(out, minify=True, bundle=False):
 			post += 'rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache\n'
 		else:
 			post += (
+				'if command -v uci >/dev/null 2>&1; then\n'
+				'  cur_upd="$(uci -q get maofan.main.update_url || true)"\n'
+				'  case "$cur_upd" in\n'
+				'    ""|*mao.fan/*|*huladabang/luci-theme-maofan*)\n'
+				'      uci set maofan.main.update_url=\'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest\' >/dev/null 2>&1 || true\n'
+				'      uci commit maofan >/dev/null 2>&1 || true\n'
+				'      ;;\n'
+				'  esac\n'
+				'fi\n'
 				'if command -v ubus >/dev/null 2>&1; then\n'
 				'  rpc_schema="$(ubus -v list maofan 2>/dev/null)"\n'
 				'  if ! printf \'%s\\n\' "$rpc_schema" | grep -q \'"network_save"\' || \\\n'

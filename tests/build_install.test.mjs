@@ -348,5 +348,23 @@ with tarfile.open(p) as outer:
 			assert.equal(check.status, 0, `${name}: ${check.stderr}`);
 			assert.equal(check.stdout.includes('rpcd-reload'), reload, `${name}: ${schema}`);
 		}
+		for (const [currentUrl, shouldMigrate] of [
+			['', true],
+			['https://mao.fan/openwrt/theme/latest.json', true],
+			['https://api.github.com/repos/huladabang/luci-theme-maofan/releases/latest', true],
+			['https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest', false],
+			['https://mirror.example.com/custom/latest.json', false]
+		]) {
+			const mig = spawnSync(shBin, ['-s'], {
+				input: `IPKG_INSTROOT=''\nuci() { if [ "$1" = -q ] && [ "$2" = get ]; then printf '%s' "$MAOFAN_CUR_UPD"; elif [ "$1" = set ]; then printf 'uci-set:%s\\n' "$2"; elif [ "$1" = commit ]; then printf 'uci-commit:%s\\n' "$2"; fi; }\nubus() { if [ "$1" = list ] && [ "$2" = network.rrdns ]; then printf 'network.rrdns'; else printf '{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"}}'; fi; }\n${safe}`,
+				encoding: 'utf8', env: { ...process.env, MAOFAN_CUR_UPD: currentUrl }
+			});
+			assert.equal(mig.status, 0, `${name} migrate ${currentUrl}: ${mig.stderr}`);
+			assert.equal(
+				mig.stdout.includes('uci-set:maofan.main.update_url=https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest'),
+				shouldMigrate,
+				`${name}: ${currentUrl}`
+			);
+		}
 	}
 });

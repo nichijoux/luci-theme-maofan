@@ -6,6 +6,14 @@ function mountThemeChangelog() {
 
 	var DEFAULT_API = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';
 	var DEFAULT_RELEASES = 'https://github.com/nichijoux/luci-theme-maofan/releases';
+	var LEGACY_UPSTREAM_RE = /^https?:\/\/(?:[^/]*\.)?mao\.fan\/|^https?:\/\/(?:api\.)?github\.com\/(?:repos\/)?huladabang\/luci-theme-maofan(?:\/|$)/i;
+
+	function resolveUpdateUrl(raw) {
+		var u = String(raw || '').trim();
+		if (!u || !/^https?:\/\//i.test(u) || LEGACY_UPSTREAM_RE.test(u))
+			return DEFAULT_API;
+		return u;
+	}
 
 	function parseVer(v) {
 		var m = String(v || '').trim().match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-r?(\d+))?/i);
@@ -55,7 +63,7 @@ function mountThemeChangelog() {
 			if (checking)
 				return;
 			var current = (dialog.getAttribute('data-version') || '').trim().replace(/^v/i, '');
-			var url = (dialog.getAttribute('data-update-url') || DEFAULT_API).trim();
+			var url = resolveUpdateUrl(dialog.getAttribute('data-update-url'));
 			var fallbackUrl = releasesPage(url);
 			if (typeof fetch !== 'function' || !/^https?:\/\//i.test(url)) {
 				renderStatus(box, 'err', '检查失败：当前环境不支持在线检查', fallbackUrl, '手动查看 ↗');
