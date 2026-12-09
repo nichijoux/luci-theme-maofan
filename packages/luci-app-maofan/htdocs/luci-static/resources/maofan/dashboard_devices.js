@@ -57,6 +57,8 @@ function create(ui, rowMap, onOpen) {
 
 	function createDeviceRow(mac) {
 		var tr = el('tr');
+		tr.tabIndex = 0;
+		tr.setAttribute('role', 'button');
 
 		var devIcoBox = el('span', 'mf-dev-ico-box');
 		var nameStrong = el('strong', 'mf-dev-name', '');
@@ -90,7 +92,24 @@ function create(ui, rowMap, onOpen) {
 		add(tr, [nameTd, accessTd, downTd, upTd, lastSeenTd, totalTd]);
 
 		tr.onclick = function() {
-			onOpen(mac);
+			onOpen(mac, tr);
+		};
+		tr.onkeydown = function(ev) {
+			if (ev.key === 'Enter' || ev.key === ' ') {
+				ev.preventDefault();
+				onOpen(mac, tr);
+			} else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+				var rows = Array.from(ui.tableBody.children || []).filter(function(n) {
+					return n.style.display !== 'none';
+				});
+				var idx = rows.indexOf(tr);
+				if (idx !== -1 && rows.length > 1) {
+					ev.preventDefault();
+					var next = rows[(idx + (ev.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length];
+					if (next && typeof next.focus === 'function')
+						next.focus();
+				}
+			}
 		};
 
 		return {
@@ -160,6 +179,7 @@ function create(ui, rowMap, onOpen) {
 			entry.tr.classList.toggle('mf-row-offline', isOfflineTab);
 			setText(entry.nameStrong, d.client.name);
 			setText(entry.ipSmall, d.client.ip || d.client.mac);
+			entry.tr.setAttribute('aria-label', (d.client.name || d.client.mac) + '，' + (d.client.ip || d.client.mac) + '，点击查看终端详情');
 
 			var rawAccess = d.client.access || d.client.device || '';
 			var isWifi = rawAccess.indexOf('Wi-Fi') !== -1;

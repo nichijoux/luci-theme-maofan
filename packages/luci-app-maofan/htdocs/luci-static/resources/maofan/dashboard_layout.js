@@ -34,32 +34,146 @@ function cardHeader(iconName, title, iconCls, extra) {
 function create(root, api, events) {
 	root.replaceChildren();
 
-	// Top bar: Model + optional Update Pill + Reboot
+	// Top bar: Model + optional Update Pill + Command Palette + Undoable Reboot
 	var modelEl = el('strong', 'mf-model', 'OpenWrt');
 	var topLeft = add(el('div', 'mf-top-left'), [modelEl]);
-	var rebootBtn = button('重启路由器', async function() {
+	var isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+	var cmdBtn = el('button', 'mf-btn mf-cmd-pill');
+	cmdBtn.type = 'button';
+	cmdBtn.setAttribute('aria-label', '打开快捷指令面板');
+	add(cmdBtn, [
+		icon('search', 'mf-btn-ico'),
+		el('span', 'mf-cmd-pill-label', '快捷指令'),
+		el('kbd', 'mf-kbd-chip', isMac ? '⌘K' : 'Ctrl+K')
+	]);
+	cmdBtn.onclick = function() {
+		if (typeof window !== 'undefined' && window.mfCommandPalette && typeof window.mfCommandPalette.open === 'function')
+			window.mfCommandPalette.open('');
+	};
+	if (typeof window === 'undefined' || !window.mfCommandPalette)
+		cmdBtn.style.display = 'none';
+
+	var rebootPending = null;
+	var rebootLabelEl = el('span', '', '重启路由器');
+	var rebootBtn = el('button', 'mf-btn mf-primary mf-reboot-btn');
+	rebootBtn.type = 'button';
+	add(rebootBtn, [icon('reboot', 'mf-btn-ico'), rebootLabelEl]);
+
+	function cancelRebootCountdown(silent) {
+		if (!rebootPending)
+			return;
+		var pending = rebootPending;
+		rebootPending = null;
+		clearInterval(pending.interval);
+		clearTimeout(pending.timer);
+		if (pending.toast && typeof pending.toast.dismiss === 'function')
+			pending.toast.dismiss('cancel-btn');
+		rebootBtn.classList.remove('is-armed');
+		dom.setText(rebootLabelEl, '重启路由器');
+		if (!silent)
+			dom.toast({ message: '已取消重启路由器', tone: 'info', duration: 2400 });
+	}
+
+	async function executeReboot() {
+		rebootBtn.disabled = true;
+		dom.setText(rebootLabelEl, '正在重启…');
 		try {
-			await api.reboot();
+			if (api && typeof api.rebootNow === 'function')
+				await api.rebootNow();
+			else if (api && typeof api.reboot === 'function')
+				await api.reboot();
 		} catch (e) {
 			events.onError('重启失败：' + (e.message || e));
+		} finally {
+			rebootBtn.disabled = false;
+			rebootBtn.classList.remove('is-armed');
+			dom.setText(rebootLabelEl, '重启路由器');
 		}
-	}, 'mf-btn mf-primary mf-reboot-btn', 'reboot');
-	var top = add(el('div', 'mf-top'), [topLeft, rebootBtn]);
+	}
 
-	// Status banner
+	function triggerRebootFlow() {
+		if (rebootPending) {
+			cancelRebootCountdown(false);
+			return;
+		}
+		// If direct rebootNow is unavailable (legacy bridge), fall back directly
+		if (!api || typeof api.rebootNow !== 'function') {
+			executeReboot();
+			return;
+		}
+		var left = 5;
+		rebootBtn.classList.add('is-armed');
+		dom.setText(rebootLabelEl, left + 's 后重启（点击取消）');
+		var pending = { interval: null, timer: null, toast: null };
+		rebootPending = pending;
+		pending.interval = setInterval(function() {
+			left--;
+			if (left > 0 && rebootPending === pending)
+				dom.setText(rebootLabelEl, left + 's 后重启（点击取消）');
+		}, 1000);
+		pending.toast = dom.toast({
+			id: 'mf-reboot-countdown',
+			tone: 'warn',
+			countdownSec: 5,
+			formatCountdown: function(sec) { return '路由器将在 ' + sec + ' 秒后重启'; },
+			detail: '重启期间网络会短暂断开，按 Esc 或点击右侧按钮可随时撤销',
+			actionLabel: '取消重启',
+			onAction: function() { cancelRebootCountdown(false); },
+			secondaryLabel: '立即重启',
+			onSecondary: function() {
+				cancelRebootCountdown(true);
+				executeReboot();
+			},
+			onCancel: function() {
+				if (rebootPending === pending)
+					cancelRebootCountdown(false);
+			},
+			onComplete: function() {
+				if (rebootPending === pending) {
+					cancelRebootCountdown(true);
+					executeReboot();
+				}
+			}
+		});
+	}
+
+	rebootBtn.onclick = triggerRebootFlow;
+	var topActions = add(el('div', 'mf-top-actions'), [cmdBtn, rebootBtn]);
+	var top = add(el('div', 'mf-top'), [topLeft, topActions]);
+
+	// Status banner (context-aware & intent-driven jump targets)
 	var statusDot = el('span', 'mf-pulse-dot');
 	var statusWanText = el('strong', '', '网络检测中');
 	var statusDevText = el('span', '', '0 台已发现设备');
+	var statusDevBtn = add(el('button', 'mf-status-item mf-status-jump'), [icon('devices', 'mf-status-ico'), statusDevText]);
+	statusDevBtn.type = 'button';
+	dom.setTooltip(statusDevBtn, '定位到客户端列表', 'top');
 	var statusUptimeText = el('span', '', '已运行 —');
+	var statusActionLink = el('a', 'mf-status-action', '检查接口配置 ›');
+	statusActionLink.href = (api && api.urls && api.urls.network) || '/cgi-bin/luci/admin/network/network';
+	statusActionLink.style.display = 'none';
 	var statusEl = add(el('div', 'mf-status'), [
 		add(el('span', 'mf-status-item'), [statusDot, statusWanText]),
 		el('span', 'mf-status-sep', ''),
-		add(el('span', 'mf-status-item'), [icon('devices', 'mf-status-ico'), statusDevText]),
+		statusDevBtn,
 		el('span', 'mf-status-sep', ''),
-		add(el('span', 'mf-status-item'), [icon('clock', 'mf-status-ico'), statusUptimeText])
+		add(el('span', 'mf-status-item'), [icon('clock', 'mf-status-ico'), statusUptimeText]),
+		statusActionLink
 	]);
 
-	var errorEl = el('div', 'mf-notice warn', '');
+	var errorMsgEl = el('span', 'mf-error-msg', '');
+	var errorRetryBtn = el('button', 'mf-btn mf-btn-xs mf-error-retry', '立即重试');
+	errorRetryBtn.type = 'button';
+	errorRetryBtn.onclick = function() {
+		if (events && typeof events.onRetry === 'function')
+			events.onRetry();
+	};
+	var errorEl = add(el('div', 'mf-notice warn mf-error-banner'), [
+		icon('alert', 'mf-notice-svg'),
+		errorMsgEl,
+		errorRetryBtn
+	]);
+	errorEl.setAttribute('role', 'alert');
 	errorEl.style.display = 'none';
 
 	// 4 KPI metric cards
@@ -85,10 +199,16 @@ function create(root, api, events) {
 	connCard.setAttribute('role', 'button');
 	connCard.setAttribute('tabindex', '0');
 	dom.setTooltip(connCard, '点击查看实时连接明细', 'top');
+	var connGraphLink = el('a', 'mf-kpi-graph-link', '关系图 ↗');
+	connGraphLink.href = (api && api.urls && api.urls.connectionsGraph) || '/cgi-bin/luci/admin/status/connections_graph';
+	dom.setTooltip(connGraphLink, '在独立页面打开完整连接关系图', 'top');
+	connGraphLink.onclick = function(ev) {
+		ev.stopPropagation();
+	};
 	var connHead = add(el('div', 'mf-kpi-head'), [
 		icon('link', 'mf-kpi-ico'),
 		el('span', 'mf-kpi-title', '连接数'),
-		el('span', 'mf-kpi-link', '查看明细 ›')
+		add(el('span', 'mf-kpi-links'), [connGraphLink, el('span', 'mf-kpi-link', '明细 ›')])
 	]);
 	var connNumEl = el('span', 'mf-kpi-num', '—');
 	var connMaxEl = el('span', 'mf-kpi-max', '');
@@ -200,15 +320,39 @@ function create(root, api, events) {
 	var wanProtoPill = add(el('span', 'mf-inet-pill'), [wanProtoDot, wanProtoText]);
 	var internetHeadExtra = add(el('div', 'mf-inet-head-extra'), [wanTabsEl, wanProtoPill]);
 
-	function makeInfoRow(label) {
+	function makeCopyableInfoRow(label, copyHint) {
 		var labelEl = el('span', 'mf-row-label', label);
-		var valEl = el('strong', 'mf-row-val', '—');
-		var rowEl = add(el('div', 'mf-row'), [labelEl, valEl]);
-		return { row: rowEl, labelEl: labelEl, valEl: valEl };
+		var valBtn = el('button', 'mf-row-val mf-copy-val', '—');
+		valBtn.type = 'button';
+		valBtn.onclick = function() {
+			var raw = valBtn.dataset.copyVal || '';
+			if (!raw)
+				return;
+			dom.copyText(raw).then(function(ok) {
+				if (!ok) return;
+				var prev = valBtn.dataset.copyVal;
+				valBtn.classList.add('is-copied');
+				dom.setText(valBtn, '已复制 ✓');
+				clearTimeout(valBtn._copyTimer);
+				valBtn._copyTimer = setTimeout(function() {
+					valBtn.classList.remove('is-copied');
+					if (valBtn.dataset.copyVal === prev)
+						dom.setText(valBtn, prev || '—');
+				}, 1300);
+			});
+		};
+		if (copyHint)
+			dom.setTooltip(valBtn, copyHint, 'top');
+		var valWrap = add(el('div', 'mf-row-val-wrap'), [valBtn]);
+		var rowEl = add(el('div', 'mf-row'), [labelEl, valWrap]);
+		return { row: rowEl, labelEl: labelEl, valEl: valBtn, valWrap: valWrap };
 	}
-	var wanIpRow = makeInfoRow('WAN IPv4');
-	var pubIpRow = makeInfoRow('公网 IPv4');
-	var gwRow = makeInfoRow('默认网关');
+	var wanIpRow = makeCopyableInfoRow('WAN IPv4', '点击复制 WAN IPv4');
+	var pubIpRow = makeCopyableInfoRow('公网 IPv4', '点击复制公网 IPv4');
+	var pubIpTag = el('span', 'mf-badge-sm muted mf-pub-tag', '');
+	pubIpTag.style.display = 'none';
+	pubIpRow.valWrap.insertBefore(pubIpTag, pubIpRow.valEl);
+	var gwRow = makeCopyableInfoRow('默认网关', '点击复制默认网关');
 	var gwLatPill = el('span', 'mf-badge-sm muted mf-gw-lat-pill', '—');
 	var gwLatRow = add(el('div', 'mf-row'), [
 		el('span', 'mf-row-label', '网关延迟'),
@@ -260,7 +404,15 @@ function create(root, api, events) {
 	periodBtnMonth.onclick = function() {
 		events.setTrafficPeriod('period');
 	};
+	var devFilterToggle = el('button', 'mf-icon-btn mf-dev-filter-toggle');
+	devFilterToggle.type = 'button';
+	devFilterToggle.setAttribute('aria-label', '筛选客户端');
+	devFilterToggle.setAttribute('aria-expanded', 'false');
+	dom.setTooltip(devFilterToggle, '按名称、IP 或 MAC 筛选客户端 (/)', 'top');
+	devFilterToggle.appendChild(icon('search', 'mf-ico'));
+
 	var devHeadRight = add(el('div', 'mf-dev-head-right'), [
+		devFilterToggle,
 		add(el('div', 'mf-seg mf-seg-xs'), [periodBtnToday, periodBtnMonth])
 	]);
 	var devCardIco = icon('devices', 'mf-card-ico mf-clients-card-ico');
@@ -271,6 +423,57 @@ function create(root, api, events) {
 		add(el('div', 'mf-seg mf-seg-xs mf-client-tabs'), [tabOnlineBtn, tabOfflineBtn])
 	]);
 	var devHead = add(el('div', 'mf-card-head'), [devHeaderLeft, devHeadRight]);
+
+	// Progressive inline client filter bar
+	var devFilterInput = el('input', 'mf-dev-filter-input');
+	devFilterInput.type = 'search';
+	devFilterInput.placeholder = '筛选设备名、IP、MAC 或接入方式…';
+	devFilterInput.setAttribute('aria-label', '筛选客户端');
+	devFilterInput.setAttribute('data-mf-slash-search', '1');
+	var devBandChip = el('button', 'mf-dev-band-chip', '');
+	devBandChip.type = 'button';
+	devBandChip.style.display = 'none';
+	var devFilterClearBtn = el('button', 'mf-btn mf-btn-xs mf-dev-filter-clear', '清空');
+	devFilterClearBtn.type = 'button';
+	devFilterClearBtn.style.display = 'none';
+	var devFilterBar = add(el('div', 'mf-dev-filter-bar'), [
+		add(el('div', 'mf-dev-filter-input-wrap'), [
+			icon('search', 'mf-dev-filter-ico'),
+			devFilterInput
+		]),
+		devBandChip,
+		devFilterClearBtn
+	]);
+	devFilterBar.style.display = 'none';
+
+	devFilterToggle.onclick = function() {
+		if (events && typeof events.toggleClientFilter === 'function')
+			events.toggleClientFilter();
+	};
+	devFilterInput.oninput = function() {
+		if (events && typeof events.setClientQuery === 'function')
+			events.setClientQuery(devFilterInput.value);
+	};
+	devFilterInput.addEventListener('keydown', function(ev) {
+		if (ev.key === 'Escape') {
+			ev.preventDefault();
+			if (events && typeof events.clearClientFilter === 'function')
+				events.clearClientFilter(true);
+		}
+	});
+	devBandChip.onclick = function() {
+		if (events && typeof events.setClientBand === 'function')
+			events.setClientBand('');
+	};
+	devFilterClearBtn.onclick = function() {
+		if (events && typeof events.clearClientFilter === 'function')
+			events.clearClientFilter(false);
+	};
+
+	statusDevBtn.onclick = function() {
+		if (devicesCard && typeof devicesCard.scrollIntoView === 'function')
+			devicesCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	};
 
 	var tableWrap = el('div', 'mf-table-wrap');
 	var table = el('table', 'mf-table');
@@ -287,7 +490,19 @@ function create(root, api, events) {
 	table.appendChild(tableBody);
 	tableWrap.appendChild(table);
 
-	var emptyClientsEl = el('p', 'mf-note mf-empty', '暂无已发现设备');
+	var emptyClientsText = el('span', 'mf-empty-text', '暂无已发现设备');
+	var emptyClientsResetBtn = el('button', 'mf-btn mf-btn-xs mf-empty-reset', '清空筛选');
+	emptyClientsResetBtn.type = 'button';
+	emptyClientsResetBtn.style.display = 'none';
+	emptyClientsResetBtn.onclick = function() {
+		if (events && typeof events.clearClientFilter === 'function')
+			events.clearClientFilter(false);
+	};
+	var emptyClientsEl = add(el('div', 'mf-note mf-empty'), [
+		icon('devices', 'mf-empty-ico'),
+		emptyClientsText,
+		emptyClientsResetBtn
+	]);
 	emptyClientsEl.style.display = 'none';
 	var toggleMoreBtn = el('button', 'mf-more-btn', '');
 	toggleMoreBtn.type = 'button';
@@ -301,7 +516,7 @@ function create(root, api, events) {
 	]);
 	nlbwNoticeEl.style.display = 'none';
 	var offloadWarning = offloadNotice.create();
-	add(devicesCard, [devHead, offloadWarning.el, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl]);
+	add(devicesCard, [devHead, devFilterBar, offloadWarning.el, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl]);
 
 	var hardware = routerStatus.create(cardHeader('router', '路由器状态', ''), api, events.onFeatures);
 
@@ -353,7 +568,11 @@ function create(root, api, events) {
 		statusWanText: statusWanText,
 		statusDevText: statusDevText,
 		statusUptimeText: statusUptimeText,
+		statusActionLink: statusActionLink,
 		errorEl: errorEl,
+		errorMsgEl: errorMsgEl,
+		triggerReboot: triggerRebootFlow,
+		cancelReboot: function() { cancelRebootCountdown(true); },
 		downNum: downCard.numEl,
 		downUnit: downCard.unitEl,
 		downNote: downCard.noteEl,
@@ -385,6 +604,7 @@ function create(root, api, events) {
 		wanIpLabel: wanIpRow.labelEl,
 		wanIpEl: wanIpRow.valEl,
 		pubIpEl: pubIpRow.valEl,
+		pubIpTag: pubIpTag,
 		gwEl: gwRow.valEl,
 		gwLatPill: gwLatPill,
 		dnsEl: dnsRow.valEl,
@@ -399,9 +619,16 @@ function create(root, api, events) {
 		colLastSeenTh: colLastSeenTh,
 		totalColTh: totalColTh,
 		devicesCard: devicesCard,
+		devFilterToggle: devFilterToggle,
+		devFilterBar: devFilterBar,
+		devFilterInput: devFilterInput,
+		devBandChip: devBandChip,
+		devFilterClearBtn: devFilterClearBtn,
 		tableWrap: tableWrap,
 		tableBody: tableBody,
 		emptyClientsEl: emptyClientsEl,
+		emptyClientsText: emptyClientsText,
+		emptyClientsResetBtn: emptyClientsResetBtn,
 		toggleMoreBtn: toggleMoreBtn,
 		nlbwNoticeEl: nlbwNoticeEl,
 		offloadNotice: offloadWarning,

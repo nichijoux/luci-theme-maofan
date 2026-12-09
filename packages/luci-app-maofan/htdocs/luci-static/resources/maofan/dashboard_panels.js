@@ -63,9 +63,10 @@ function createPortSvg(media) {
 	return svg;
 }
 
-function create(ui) {
+function create(ui, callbacks) {
 	var lastPortsSig = null;
 	var lastRadiosSig = null;
+	var onSelectBand = callbacks && typeof callbacks.onSelectBand === 'function' ? callbacks.onSelectBand : null;
 	function makePortNode(p, isWide) {
 		var up = !!p.up;
 		var isUsb = p.media === 'usb';
@@ -148,10 +149,10 @@ function create(ui) {
 		}
 	}
 
-	function updateRadios(radios) {
+	function updateRadios(radios, activeBand) {
 		var sig = JSON.stringify((radios || []).map(function(r) {
 			return [r.ssid, r.band, r.channel, r.htmode, r.encryption, r.clients || 0];
-		}));
+		})) + '|' + String(activeBand || '');
 		if (sig === lastRadiosSig) return;
 		lastRadiosSig = sig;
 		var list = radios || [];
@@ -164,7 +165,9 @@ function create(ui) {
 		ui.quickCard.style.display = 'none';
 		var rows = list.map(function(r) {
 			var is5g = r.band === '5 GHz';
-			var badge = el('span', 'mf-badge-sm ' + (is5g ? 'info' : 'ok'), is5g ? '5G' : '2.4G');
+			var is6g = r.band === '6 GHz';
+			var isSelected = !!activeBand && activeBand === r.band;
+			var badge = el('span', 'mf-badge-sm ' + (is6g ? 'info' : (is5g ? 'info' : 'ok')), is6g ? '6G' : (is5g ? '5G' : '2.4G'));
 			var subParts = [];
 			if (r.channel != null) subParts.push('信道 ' + r.channel);
 			if (r.htmode) subParts.push(formatHtmode(r.htmode));
@@ -177,7 +180,14 @@ function create(ui) {
 				el('span', 'mf-note', subParts.join(' · ') || r.band)
 			]);
 			var cnt = el('span', 'mf-wifi-cnt', (r.clients || 0) + ' 台');
-			return add(el('div', 'mf-wifi-row'), [badge, mid, cnt]);
+			var row = add(el(onSelectBand ? 'button' : 'div', 'mf-wifi-row' + (onSelectBand ? ' is-clickable' : '') + (isSelected ? ' is-active' : '')), [badge, mid, cnt]);
+			if (onSelectBand) {
+				row.type = 'button';
+				row.setAttribute('aria-pressed', String(isSelected));
+				dom.setTooltip(row, isSelected ? ('点击取消按 ' + r.band + ' 筛选客户端') : ('点击筛选 ' + r.band + ' 客户端'), 'top');
+				row.onclick = function() { onSelectBand(isSelected ? '' : r.band); };
+			}
+			return row;
 		});
 		ui.wifiListEl.replaceChildren.apply(ui.wifiListEl, rows);
 	}

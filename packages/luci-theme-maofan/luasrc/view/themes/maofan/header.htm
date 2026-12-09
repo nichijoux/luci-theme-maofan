@@ -178,14 +178,14 @@
 		<meta charset="utf-8">
 		<title><%=page_title%> - LuCI</title>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-		<script src="<%=media%>/appearance.js?v=1.4.5-r1"></script>
+		<script src="<%=media%>/appearance.js?v=1.4.6-r1"></script>
 		<script>
 			try {
 				if (localStorage.getItem('maofan-sidebar') === 'collapsed')
 					document.documentElement.setAttribute('data-sidebar', 'collapsed');
 			} catch (e) {}
 		</script>
-		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.4.5-r1">
+		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.4.6-r1">
 		<link rel="icon" href="<%=media%>/cat-logo.svg" type="image/svg+xml">
 		<% if node and node.css then %>
 		<link rel="stylesheet" href="<%=resource%>/<%=node.css%>">
@@ -238,6 +238,9 @@
 			<dialog id="mf-mobile-menu" aria-labelledby="mf-mobile-menu-title">
 				<div class="mf-mobile-menu-head">
 					<strong id="mf-mobile-menu-title">导航菜单</strong>
+					<button type="button" id="mf-mobile-cmd" class="mf-foot-icon-btn" aria-label="快捷指令与搜索" data-mf-tooltip="快捷指令与全局搜索" data-mf-tooltip-pos="bottom" aria-haspopup="dialog">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+					</button>
 					<button type="button" id="mf-mobile-guide" class="mf-guide-trigger mf-foot-icon-btn" aria-label="使用引导" data-mf-tooltip="使用引导" data-mf-tooltip-pos="bottom" aria-haspopup="dialog" disabled>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4M12 17h.01"></path></svg>
 					</button>
@@ -248,6 +251,9 @@
 			<div class="mf-sidebar-foot">
 				<%+themes/maofan/theme_mode%>
 				<div class="mf-foot-actions">
+					<button type="button" id="mf-cmd-trigger" class="mf-foot-icon-btn" data-mf-tooltip="快捷指令与全局搜索 (Ctrl+K)" data-mf-tooltip-pos="top" aria-label="快捷指令与全局搜索" aria-haspopup="dialog">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+					</button>
 					<button type="button" id="mf-guide-trigger" class="mf-guide-trigger mf-foot-icon-btn" data-media="<%=pcdata(media)%>" data-mf-tooltip="使用引导" data-mf-tooltip-pos="top" aria-label="使用引导" aria-haspopup="dialog" disabled>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4M12 17h.01"></path></svg>
 					</button>

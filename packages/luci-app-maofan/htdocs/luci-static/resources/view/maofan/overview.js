@@ -166,9 +166,16 @@ return view.extend({
 				network: resolveMenuUrl(menuTree, ['admin/network/network'], 'admin/network/network'),
 				firewall: resolveMenuUrl(menuTree, ['admin/network/firewall'], 'admin/network/firewall'),
 				syslog: resolveMenuUrl(menuTree, ['admin/status/logs/syslog', 'admin/status/logs', 'admin/status/syslog'], 'admin/status/syslog'),
-				software: resolveMenuUrl(menuTree, ['admin/system/opkg', 'admin/system/package-manager'], 'admin/system/opkg')
+				software: resolveMenuUrl(menuTree, ['admin/system/opkg', 'admin/system/package-manager'], 'admin/system/opkg'),
+				connectionsGraph: resolveMenuUrl(menuTree, ['admin/status/connections_graph'], 'admin/status/connections_graph')
 			},
 			nat: nat,
+			rebootNow: function() {
+				return reboot().then(function() {
+					ui.awaitReconnect();
+					return true;
+				});
+			},
 			reboot: function() {
 				return new Promise(function(resolve, reject) {
 					ui.showModal('重启路由器', [

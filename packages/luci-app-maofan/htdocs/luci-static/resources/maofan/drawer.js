@@ -86,6 +86,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	var chartMode = 'realtime'; // 'realtime' | 'daily'
 	var lastDailySig = null;
 	var lastRealtimeSig = null;
+	var previousFocus = null;
 
 	var backdrop = el('div', 'mf-overlay-backdrop mf-drawer-backdrop');
 	backdrop.style.display = 'none';
@@ -294,10 +295,12 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	viewConnsBtn.onclick = function() {
 		if (!currentData)
 			return;
-		var target = currentData.client.mac || currentData.client.ip;
+		var c = currentData.client;
+		var target = c.mac || c.ip;
+		var meta = { returnDeviceMac: c.mac, returnDeviceName: c.name || c.ip || c.mac };
 		close();
 		if (callbacks && callbacks.onViewConnections)
-			callbacks.onViewConnections(target);
+			callbacks.onViewConnections(target, meta);
 	};
 
 	var staticIpBtn = add(el('button', 'mf-btn mf-dr-foot-btn'), [
@@ -321,6 +324,55 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 
 	closeBtn.onclick = close;
 	dom.dismissOnBackdrop(backdrop, drawer, close);
+
+	drawer.onkeydown = function(ev) {
+		var tag = ev.target && ev.target.tagName;
+		var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+		if (ev.key === 'Tab') {
+			var focusable = Array.from(drawer.querySelectorAll('button,a[href],input,select,[tabindex="0"]')).filter(function(n) {
+				return !n.disabled && n.style.display !== 'none' && (!n.getClientRects || n.getClientRects().length);
+			});
+			if (focusable.length) {
+				var firstEl = focusable[0];
+				var lastEl = focusable[focusable.length - 1];
+				if (ev.shiftKey && document.activeElement === firstEl) {
+					ev.preventDefault();
+					lastEl.focus();
+				} else if (!ev.shiftKey && document.activeElement === lastEl) {
+					ev.preventDefault();
+					firstEl.focus();
+				}
+			}
+			return;
+		}
+		if (typing || ev.ctrlKey || ev.metaKey || ev.altKey)
+			return;
+		var k = String(ev.key || '').toLowerCase();
+		if (k === 'e') {
+			ev.preventDefault();
+			toggleEdit(!editOpen);
+		} else if (k === 's') {
+			ev.preventDefault();
+			staticIpBtn.click();
+		} else if (k === 'c') {
+			ev.preventDefault();
+			viewConnsBtn.click();
+		}
+	};
+
+	function handleEscape() {
+		if (editOpen) {
+			toggleEdit(false);
+			editBtn.focus();
+			return;
+		}
+		if (staticPanel.isOpen()) {
+			staticPanel.toggle(false);
+			staticIpBtn.focus();
+			return;
+		}
+		close();
+	}
 
 	function updateIconPickerSelection() {
 		Object.keys(iconPickerBtns).forEach(function(k) {
@@ -346,24 +398,63 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		}
 	}
 
+	function applyLocalDevicePatch(item, nextCustomName, nextIcon, fallbackName) {
+		if (!item || !item.client)
+			return;
+		var c = item.client;
+		c.custom_name = nextCustomName;
+		c.name = nextCustomName || fallbackName || c.hostname || c.ip || c.mac;
+		c.icon = nextIcon === 'auto' ? '' : nextIcon;
+		if (callbacks && typeof callbacks.onOptimisticUpdate === 'function')
+			callbacks.onOptimisticUpdate(c.mac, { custom_name: nextCustomName, name: c.name, icon: nextIcon });
+		else if (currentData && currentData.client.mac === c.mac)
+			render(currentData);
+	}
+
+	async function persistDeviceChoice(item, nextCustomName, nextIcon, prevCustomName, prevIcon, prevDisplayName, allowUndo) {
+		var mac = item.client.mac;
+		var nextFallback = !nextCustomName ? prevDisplayName : '';
+		applyLocalDevicePatch(item, nextCustomName, nextIcon, nextFallback);
+		var res = await api.deviceSave(mac, nextCustomName, nextIcon);
+		if (!res || !res.ok) {
+			applyLocalDevicePatch(item, prevCustomName, prevIcon, prevDisplayName);
+			throw Error((res && res.error) || '保存失败');
+		}
+		if (callbacks && callbacks.onSaved)
+			callbacks.onSaved();
+		if (allowUndo && (nextCustomName !== prevCustomName || nextIcon !== prevIcon)) {
+			var label = nextCustomName || item.client.name || item.client.hostname || mac;
+			dom.toast({
+				message: '已更新设备「' + label + '」',
+				tone: 'ok',
+				actionLabel: '撤销',
+				onAction: function() {
+					persistDeviceChoice(item, prevCustomName, prevIcon, nextCustomName, nextIcon, prevDisplayName, false).then(function() {
+						dom.toast({ message: '已撤销设备名称与图标修改', tone: 'info', duration: 2400 });
+					}).catch(function(err) {
+						dom.toast({ message: '撤销失败：' + (err.message || err), tone: 'danger' });
+					});
+				}
+			});
+		}
+	}
+
 	async function saveDeviceCustomization() {
 		if (!currentData || saving)
 			return;
+		var item = currentData;
+		var prevCustomName = item.client.custom_name || '';
+		var prevDisplayName = item.client.name || item.client.hostname || item.client.ip || item.client.mac;
+		var prevIcon = item.client.icon || 'auto';
+		var nextCustomName = editNameInput.value.trim();
+		var nextIcon = selectedIcon;
 		saving = true;
 		saveEditBtn.disabled = true;
 		saveEditBtn.textContent = '保存中…';
 		editErrorEl.style.display = 'none';
 		try {
-			var res = await api.deviceSave(
-				currentData.client.mac,
-				editNameInput.value.trim(),
-				selectedIcon
-			);
-			if (!res || !res.ok)
-				throw Error((res && res.error) || '保存失败');
+			await persistDeviceChoice(item, nextCustomName, nextIcon, prevCustomName, prevIcon, prevDisplayName, true);
 			toggleEdit(false);
-			if (callbacks && callbacks.onSaved)
-				callbacks.onSaved();
 		} catch (e) {
 			setText(editErrorEl, '保存失败：' + (e.message || e));
 			editErrorEl.style.display = '';
@@ -487,9 +578,10 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			: (c.dhcp_static ? '已配置静态绑定' : '无 DHCP 租约');
 		var openConnsFn = function() {
 			var target = c.mac || c.ip;
+			var meta = { returnDeviceMac: c.mac, returnDeviceName: c.name || c.ip || c.mac };
 			close();
 			if (callbacks && callbacks.onViewConnections)
-				callbacks.onViewConnections(target);
+				callbacks.onViewConnections(target, meta);
 		};
 
 		var tiles = [];
@@ -562,21 +654,29 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		setText(viewConnsText, '查看该设备连接 (' + connsCount + ')');
 	}
 
-	function open(item) {
+	function open(item, triggerEl) {
 		currentMac = item.client.mac;
 		lastRealtimeSig = null;
 		lastDailySig = null;
+		// Context-aware default: offline devices have 0 live rate, so show 7-day history when available
+		var c = item.client || {};
+		var isOffline = c.online === false || c.state === 'OFFLINE';
+		chartMode = (isOffline && Array.isArray(item.dailySeries) && item.dailySeries.length) ? 'daily' : 'realtime';
 		staticPanel.reset();
 		toggleEdit(false);
 		render(item);
 		if (!isOpen) {
+			previousFocus = triggerEl || document.activeElement;
 			isOpen = true;
 			if (helpers && helpers.lockScroll)
 				helpers.lockScroll();
 		}
 		backdrop.style.display = 'flex';
 		requestAnimationFrame(function() {
+			if (!isOpen) return;
 			backdrop.classList.add('is-open');
+			if (typeof closeBtn.focus === 'function')
+				closeBtn.focus({ preventScroll: true });
 		});
 		if (callbacks && callbacks.onChange)
 			callbacks.onChange(currentMac);
@@ -606,6 +706,10 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			if (!isOpen)
 				backdrop.style.display = 'none';
 		}, 200);
+		if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
+			try { previousFocus.focus({ preventScroll: true }); } catch (e) {}
+		}
+		previousFocus = null;
 		if (callbacks && callbacks.onChange)
 			callbacks.onChange(null);
 	}
@@ -614,6 +718,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		open: open,
 		sync: sync,
 		close: close,
+		handleEscape: handleEscape,
 		isOpen: function() { return isOpen; },
 		currentMac: function() { return currentMac; }
 	};

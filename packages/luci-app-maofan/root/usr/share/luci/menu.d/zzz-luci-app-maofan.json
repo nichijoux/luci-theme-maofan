@@ -9,5 +9,16 @@
 		"depends": {
 			"acl": [ "luci-app-maofan" ]
 		}
+	},
+	"admin/status/connections_graph": {
+		"title": "连接关系图",
+		"order": 45,
+		"action": {
+			"type": "view",
+			"path": "maofan/connections_graph"
+		},
+		"depends": {
+			"acl": [ "luci-app-maofan" ]
+		}
 	}
 }

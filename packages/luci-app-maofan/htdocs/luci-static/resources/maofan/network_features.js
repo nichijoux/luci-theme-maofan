@@ -133,29 +133,71 @@ function create(api, onSaved) {
 
 	add(row, [tile('offload', '流量加速'), tile('congestion', '拥塞控制'), tile('fullcone', 'FullCone NAT')]);
 	cancel.onclick = close;
+	if (typeof editor.addEventListener === 'function') {
+		editor.addEventListener('keydown', function(ev) {
+			if (ev.key === 'Escape') {
+				ev.preventDefault();
+				ev.stopPropagation();
+				close();
+			}
+		});
+	}
 	select.onchange = function() {
 		feedback(active !== 'congestion' && select.value !== setting.value ? '应用时会重新加载防火墙，现有连接可能短暂中断。' : '');
 		syncControls();
 	};
+	function labelFor(key, val) {
+		return (labels[key] && labels[key][val]) || String(val || '').toUpperCase();
+	}
 	editor.onsubmit = async function(ev) {
 		ev.preventDefault();
 		if (save.disabled)
 			return;
+		var featKey = active;
+		var featTitle = tiles[featKey].title;
+		var prevValue = setting.value;
 		var value = select.value;
+		var prevTileText = tiles[featKey].value.textContent;
+		var prevTileCls = tiles[featKey].button.className;
 		saving = true;
+		tiles[featKey].button.className = prevTileCls + ' is-pending';
+		setText(tiles[featKey].value, labelFor(featKey, value) + '…');
 		feedback('正在保存并应用…');
 		syncControls();
 		try {
-			var result = await api.networkSave(active, value, setting.value);
+			var result = await api.networkSave(featKey, value, prevValue);
 			if (!result || !result.ok)
 				throw Error(result && result.error || '设置接口不可用');
 			setting.value = value;
 			onSaved(result.features);
 			feedback('已保存并应用。');
+			dom.toast({
+				message: '已将「' + featTitle + '」更改为 ' + labelFor(featKey, value),
+				tone: 'ok',
+				actionLabel: '撤销',
+				onAction: function() {
+					api.networkSave(featKey, prevValue, value).then(function(reverted) {
+						if (!reverted || !reverted.ok)
+							throw Error((reverted && reverted.error) || '撤销失败');
+						if (active === featKey && setting) {
+							setting.value = prevValue;
+							select.value = prevValue;
+							syncControls();
+						}
+						onSaved(reverted.features);
+						dom.toast({ message: '已恢复「' + featTitle + '」为 ' + labelFor(featKey, prevValue), tone: 'info', duration: 2800 });
+					}).catch(function(err) {
+						dom.toast({ message: '撤销失败：' + (err.message || err), tone: 'danger' });
+					});
+				}
+			});
 		} catch (e) {
+			tiles[featKey].button.className = prevTileCls;
+			setText(tiles[featKey].value, prevTileText);
 			feedback('保存失败。' + (e.message || '请重新打开此项以读取当前设置。'), true);
 		} finally {
 			saving = false;
+			tiles[featKey].button.classList.remove('is-pending');
 			syncControls();
 			cancel.focus();
 		}

@@ -25,7 +25,7 @@ function endpoint(ip, port) {
 	return port == null ? ip : (String(ip).indexOf(':') >= 0 ? '[' + ip + ']' : ip) + ':' + port;
 }
 
-function createConnectionsModal(hostRoot, api, helpers) {
+function createConnectionsModal(hostRoot, api, helpers, callbacks) {
 	var isOpen = false;
 	var paused = false;
 	var loading = false;
@@ -34,11 +34,12 @@ function createConnectionsModal(hostRoot, api, helpers) {
 	var lastData = null;
 	var resetGraph = true;
 	var previousFocus = null;
+	var returnDevice = null;
 	var timer = null;
 	var searchTimer = null;
 	var state = { ip: '', proto: 'all', status: 'all', q: '', view: 'graph', aggregate: 'ip', metric: 'rate', scope: 'external', target: '' };
 
-	var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
+	var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop mf-connections-backdrop');
 	backdrop.style.display = 'none';
 	var modal = el('div', 'mf-modal mf-connections-modal');
 	modal.setAttribute('role', 'dialog');
@@ -57,6 +58,31 @@ function createConnectionsModal(hostRoot, api, helpers) {
 	closeBtn.setAttribute('aria-label', '关闭');
 	closeBtn.appendChild(helpers.icon('close', 'mf-ico'));
 
+	var standaloneLink = el('a', 'mf-btn mf-btn-sm mf-cg-standalone', '独立页面 ↗');
+	dom.setTooltip(standaloneLink, '在独立全屏页面中查看完整连接关系图', 'top');
+	function syncStandaloneHref() {
+		var baseUrl = (api && api.urls && api.urls.connectionsGraph) || '/cgi-bin/luci/admin/status/connections_graph';
+		var params = [];
+		if (state.ip) params.push('ip=' + encodeURIComponent(state.ip));
+		if (state.proto && state.proto !== 'all') params.push('proto=' + encodeURIComponent(state.proto));
+		if (state.status && state.status !== 'all') params.push('state=' + encodeURIComponent(state.status));
+		if (state.q) params.push('q=' + encodeURIComponent(state.q));
+		if (state.aggregate && state.aggregate !== 'ip') params.push('graph=' + encodeURIComponent(state.aggregate));
+		if (state.scope && state.scope !== 'external') params.push('scope=' + encodeURIComponent(state.scope));
+		standaloneLink.href = params.length ? (baseUrl + (baseUrl.indexOf('?') >= 0 ? '&' : '?') + params.join('&')) : baseUrl;
+	}
+	syncStandaloneHref();
+
+	var backDeviceBtn = el('button', 'mf-btn mf-btn-sm mf-cm-back-btn', '');
+	backDeviceBtn.type = 'button';
+	backDeviceBtn.style.display = 'none';
+	backDeviceBtn.onclick = function() {
+		var mac = returnDevice && returnDevice.mac;
+		close();
+		if (mac && callbacks && typeof callbacks.onReturnDevice === 'function')
+			callbacks.onReturnDevice(mac);
+	};
+
 	var viewButtons = {};
 	var viewSwitch = makeSegment('视图', [['graph', '关系图'], ['list', '连接列表']], state.view, function(value) {
 		state.view = value;
@@ -64,11 +90,12 @@ function createConnectionsModal(hostRoot, api, helpers) {
 	}, viewButtons);
 	var header = add(el('div', 'mf-modal-head'), [
 		add(el('div', 'mf-modal-title-wrap'), [
+			backDeviceBtn,
 			helpers.icon('link', 'mf-card-ico'),
 			el('h3', '', '实时连接监控'),
 			totalPill
 		]),
-		add(el('div', 'mf-modal-actions'), [viewSwitch, pauseBtn, refreshBtn, closeBtn])
+		add(el('div', 'mf-modal-actions'), [viewSwitch, standaloneLink, pauseBtn, refreshBtn, closeBtn])
 	]);
 
 	// 4 protocol summary mini-cards
@@ -169,6 +196,7 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		makeTool('粗细', [['rate', '按速率'], ['count', '按连接数'], ['bytes', '按流量']], 'metric'),
 		makeTool('范围', [['external', '仅外网'], ['all', '含内网']], 'scope')
 	]);
+	var expanded = false;
 	var reorder = el('button', 'mf-btn mf-btn-sm mf-cg-reorder', '重新排序');
 	reorder.type = 'button';
 	dom.setTooltip(reorder, '按当前粗细指标重新排序；自动刷新保留现有节点位置', 'top');
@@ -176,7 +204,15 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		resetGraph = true;
 		if (lastData) renderGraph(lastData);
 	};
-	graphTools.appendChild(reorder);
+	var expandBtn = el('button', 'mf-btn mf-btn-sm mf-cg-expand', '放大画布');
+	expandBtn.type = 'button';
+	expandBtn.setAttribute('aria-pressed', 'false');
+	dom.setTooltip(expandBtn, '收起上方统计与筛选区，为关系图腾出更大高度', 'top');
+	expandBtn.onclick = function() {
+		expanded = !expanded;
+		updateExpandBtn();
+	};
+	graphTools.appendChild(add(el('div', 'mf-cg-tool-actions'), [reorder, expandBtn]));
 
 	// Connections table
 	var table = el('table', 'mf-table mf-cm-table');
@@ -237,11 +273,20 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		resetGraph = false;
 	}
 
+	function updateExpandBtn() {
+		setText(expandBtn, expanded ? '显示概览' : '放大画布');
+		expandBtn.classList.toggle('is-active', expanded);
+		expandBtn.setAttribute('aria-pressed', String(expanded));
+		modal.classList.toggle('is-graph-expanded', expanded && state.view === 'graph');
+	}
+
 	function updateView() {
 		var isGraph = state.view === 'graph';
+		modal.classList.toggle('is-graph-view', isGraph);
 		tableWrap.hidden = isGraph;
 		graph.root.hidden = !isGraph;
 		graphTools.hidden = !isGraph;
+		updateExpandBtn();
 		Object.keys(viewButtons).forEach(function(key) {
 			viewButtons[key].classList.toggle('is-active', state.view === key);
 			viewButtons[key].setAttribute('aria-pressed', String(state.view === key));
@@ -255,6 +300,7 @@ function createConnectionsModal(hostRoot, api, helpers) {
 	function changeFilter() {
 		revision++;
 		resetGraph = true;
+		syncStandaloneHref();
 		targetFilter.hidden = !state.target && !state.ip;
 		var source = lastData && lastData.graph && (lastData.graph.devices || []).find(function(n) { return n.key === state.ip; });
 		setText(targetNote, [state.ip ? '终端：' + (source ? source.name || source.ip : state.ip) : '', state.target ? '目标：' + state.target : ''].filter(Boolean).join(' · '));
@@ -274,12 +320,42 @@ function createConnectionsModal(hostRoot, api, helpers) {
 	}
 
 	modal.onkeydown = function(event) {
-		if (event.key === 'Escape') { event.preventDefault(); close(); }
+		var tag = event.target && event.target.tagName;
+		var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			if (typing && searchInput.value) {
+				searchInput.value = '';
+				state.q = '';
+				changeFilter();
+				return;
+			}
+			close();
+			return;
+		}
 		if (event.key === 'Tab') {
-			var focusable = Array.from(modal.querySelectorAll('button,input,[tabindex="0"]')).filter(function(n) { return n.getClientRects().length && !n.disabled; });
+			var focusable = Array.from(modal.querySelectorAll('button,a[href],input,[tabindex="0"]')).filter(function(n) { return n.getClientRects().length && !n.disabled; });
 			var first = focusable[0], last = focusable[focusable.length - 1];
 			if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
 			else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+			return;
+		}
+		if (typing || event.ctrlKey || event.metaKey || event.altKey)
+			return;
+		var key = String(event.key || '').toLowerCase();
+		if (event.key === '/') {
+			event.preventDefault();
+			searchInput.focus({ preventScroll: true });
+		} else if (key === 'g') {
+			event.preventDefault();
+			state.view = state.view === 'graph' ? 'list' : 'graph';
+			updateView();
+		} else if (key === 'r') {
+			event.preventDefault();
+			fetchData();
+		} else if (event.key === ' ' && tag !== 'BUTTON' && tag !== 'A') {
+			event.preventDefault();
+			pauseBtn.click();
 		}
 	};
 
@@ -352,10 +428,15 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		var chips = [];
 		var allChip = el('button', 'mf-cm-chip' + (!state.ip ? ' is-active' : ''));
 		allChip.type = 'button';
+		var allBarFill = el('span', 'mf-cm-chip-bar-fill');
+		allBarFill.style.width = '100%';
 		add(allChip, [
-			helpers.icon('devices', 'mf-cm-chip-ico'),
-			el('span', 'mf-cm-chip-name', '全部设备'),
-			el('strong', 'mf-cm-chip-cnt', poolTotal.toLocaleString())
+			add(el('span', 'mf-cm-chip-top'), [
+				helpers.icon('devices', 'mf-cm-chip-ico'),
+				el('span', 'mf-cm-chip-name', '全部设备'),
+				el('strong', 'mf-cm-chip-cnt', poolTotal.toLocaleString())
+			]),
+			add(el('span', 'mf-cm-chip-bar'), [allBarFill])
 		]);
 		allChip.onclick = function() {
 			state.ip = '';
@@ -398,8 +479,26 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		var entries = data.entries || [];
 		if (!entries.length) {
 			var emptyRow = el('tr', 'mf-cm-empty-row');
-			var td = el('td', 'mf-note', '当前筛选条件下没有活跃连接');
+			var hasFilters = !!(state.ip || state.proto !== 'all' || state.status !== 'all' || state.q || state.target);
+			var td = el('td', 'mf-note');
 			td.colSpan = 6;
+			var emptyChildren = [el('span', '', hasFilters ? '当前筛选条件下没有活跃连接' : '暂无活跃网络连接')];
+			if (hasFilters) {
+				var resetAllBtn = el('button', 'mf-btn mf-btn-xs mf-cm-empty-reset', '重置全部筛选');
+				resetAllBtn.type = 'button';
+				resetAllBtn.onclick = function() {
+					state.ip = '';
+					state.proto = 'all';
+					state.status = 'all';
+					state.q = '';
+					state.target = '';
+					searchInput.value = '';
+					updateFilterButtons();
+					changeFilter();
+				};
+				emptyChildren.push(resetAllBtn);
+			}
+			td.appendChild(add(el('div', 'mf-cm-empty-box'), emptyChildren));
 			emptyRow.appendChild(td);
 			tbody.replaceChildren(emptyRow);
 		} else {
@@ -468,15 +567,26 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		}
 	}
 
-	function open(initialIp) {
+	function open(initialIp, meta) {
 		state.ip = initialIp || '';
 		state.proto = 'all';
 		state.status = 'all';
 		state.q = '';
 		state.target = '';
+		if (meta && meta.returnDeviceMac) {
+			returnDevice = { mac: meta.returnDeviceMac, name: meta.returnDeviceName || meta.returnDeviceMac };
+			setText(backDeviceBtn, '← 返回 ' + returnDevice.name);
+			backDeviceBtn.style.display = '';
+		} else {
+			returnDevice = null;
+			backDeviceBtn.style.display = 'none';
+		}
+		syncStandaloneHref();
 		revision++;
 		lastData = null;
 		resetGraph = true;
+		expanded = false;
+		updateExpandBtn();
 		graph.reset();
 		targetFilter.hidden = true;
 		clearTimeout(searchTimer);

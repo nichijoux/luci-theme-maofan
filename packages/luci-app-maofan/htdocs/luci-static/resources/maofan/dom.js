@@ -139,8 +139,74 @@ function copyText(text, triggerEl) {
 	return Promise.resolve(fallbackCopy()).then(showCopied);
 }
 
+function toast(opts) {
+	opts = opts || {};
+	if (typeof window !== 'undefined' && window.mfToast && typeof window.mfToast.show === 'function')
+		return window.mfToast.show(opts);
+	if (typeof document === 'undefined' || !document.body)
+		return { id: '', dismiss: function() {} };
+	var stack = document.getElementById('mf-local-toast-stack');
+	if (!stack) {
+		stack = el('div', 'mf-toast-stack');
+		stack.id = 'mf-local-toast-stack';
+		stack.setAttribute('aria-live', 'polite');
+		document.body.appendChild(stack);
+	}
+	var card = el('div', 'mf-toast is-open tone-' + (opts.tone || 'info'));
+	card.setAttribute('role', (opts.tone === 'danger' || opts.tone === 'warn') ? 'alert' : 'status');
+	var msg = el('div', 'mf-toast-msg', opts.message || '');
+	var body = add(el('div', 'mf-toast-body'), [msg, opts.detail ? el('div', 'mf-toast-detail', opts.detail) : null]);
+	var actions = el('div', 'mf-toast-actions');
+	var closed = false;
+	var timer = null;
+	function dismiss(reason) {
+		if (closed) return;
+		closed = true;
+		clearTimeout(timer);
+		if (reason === 'cancel' && typeof opts.onCancel === 'function')
+			opts.onCancel();
+		if (card.parentNode) card.remove();
+	}
+	if (opts.actionLabel && typeof opts.onAction === 'function') {
+		var aBtn = el('button', 'mf-toast-btn mf-toast-btn-primary', opts.actionLabel);
+		aBtn.type = 'button';
+		aBtn.onclick = function() { var fn = opts.onAction; dismiss('action'); fn(); };
+		actions.appendChild(aBtn);
+	}
+	if (opts.secondaryLabel && typeof opts.onSecondary === 'function') {
+		var sBtn = el('button', 'mf-toast-btn', opts.secondaryLabel);
+		sBtn.type = 'button';
+		sBtn.onclick = function() { var fn = opts.onSecondary; dismiss('secondary'); fn(); };
+		actions.appendChild(sBtn);
+	}
+	var closeBtn = el('button', 'mf-toast-close', '×');
+	closeBtn.type = 'button';
+	closeBtn.setAttribute('aria-label', opts.countdownSec > 0 ? '取消操作' : '关闭提示');
+	closeBtn.onclick = function() { dismiss(opts.countdownSec > 0 ? 'cancel' : 'close'); };
+	actions.appendChild(closeBtn);
+	add(card, [body, actions]);
+	stack.appendChild(card);
+	var ms = Number(opts.countdownSec) > 0
+		? Math.ceil(Number(opts.countdownSec)) * 1000
+		: (opts.duration != null ? Number(opts.duration) : (opts.actionLabel ? 6000 : 4000));
+	if (ms > 0) {
+		timer = setTimeout(function() {
+			if (closed) return;
+			if (Number(opts.countdownSec) > 0 && typeof opts.onComplete === 'function') {
+				var done = opts.onComplete;
+				dismiss('complete');
+				done();
+			} else {
+				dismiss('timeout');
+			}
+		}, ms);
+	}
+	return { id: opts.id || '', dismiss: dismiss };
+}
+
 return baseclass.extend({
 	copyText: copyText,
+	toast: toast,
 	el: el,
 	add: add,
 	setText: setText,

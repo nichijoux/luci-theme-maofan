@@ -63,7 +63,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 
 function mountTheme() {
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.4.5-r1';
+	var THEME_VER = '1.4.6-r1';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -78,6 +78,8 @@ function mountTheme() {
 	var mobile = document.getElementById('mf-menu-toggle');
 	mountThemeChangelog();
 	mountThemeGuide();
+	mountThemeToast();
+	mountThemeCommandPalette();
 
 	function isTopNav() {
 		return root.getAttribute('data-nav') === 'top' && window.innerWidth > 800;
@@ -106,6 +108,11 @@ function mountTheme() {
 			collapseBtn.setAttribute('aria-label', tipLabel);
 		}
 		var tipPos = collapsed ? 'right' : 'top';
+		var cmdBtn = document.getElementById('mf-cmd-trigger');
+		if (cmdBtn) {
+			var cmdShortcut = (window.mfCommandPalette && window.mfCommandPalette.shortcutLabel) || 'Ctrl+K';
+			setTooltip(cmdBtn, '快捷指令与全局搜索 (' + cmdShortcut + ')', tipPos);
+		}
 		var guideBtn = document.getElementById('mf-guide-trigger');
 		if (guideBtn)
 			setTooltip(guideBtn, '使用引导', tipPos);

@@ -51,3 +51,29 @@ test('one relation may expose both traffic directions and pending/closing sessio
 	assert.ok(graph.widthFor(100, 100) > graph.widthFor(1, 100));
 	assert.ok(Number.isFinite(graph.widthFor(0, 0)));
 });
+
+test('sparse source columns stay near the initial viewport instead of centering off-screen', () => {
+	const singleY = graph.slotY(0, 1, 12);
+	assert.ok(singleY >= 100 && singleY <= 200, 'single source against 12 targets stays in initial viewport: ' + singleY);
+	const twoSecondY = graph.slotY(1, 2, 12);
+	assert.ok(twoSecondY <= 260, 'second of two sources stays visible near top: ' + twoSecondY);
+	assert.ok(graph.slotY(7, 8, 12) > 550, 'dense columns still distribute across the full scene height');
+});
+
+test('standalone connections_graph LuCI view declares RPC and forwards query parameters', () => {
+	const source = readFileSync(new URL('../view/maofan/connections_graph.js', base), 'utf8');
+	let mountedApi, mountedInitial;
+	const fakeWindow = { location: { search: '?ip=aa%3Abb%3Acc%3A00%3A00%3A02&proto=tcp&graph=port&scope=all' } };
+	const view = new Function('view', 'rpc', 'graphPage', 'E', 'window', source)(
+		{ extend: x => x },
+		{ declare: definition => (...args) => ({ definition, args }) },
+		{ mount: (_, api, initial) => { mountedApi = api; mountedInitial = initial; } },
+		() => ({}),
+		fakeWindow
+	);
+	view.render();
+	assert.deepEqual(mountedInitial, { ip: 'aa:bb:cc:00:00:02', proto: 'tcp', graph: 'port', scope: 'all' });
+	const result = mountedApi.connections({ ip: 'aa:bb:cc:00:00:02', proto: 'tcp', state: '', q: '', limit: 200, graph: 'port', scope: 'all', target: '' });
+	assert.deepEqual(result.definition.params, ['ip', 'proto', 'state', 'q', 'limit', 'graph', 'scope', 'target']);
+	assert.deepEqual(result.args, ['aa:bb:cc:00:00:02', 'tcp', '', '', 200, 'port', 'all', '']);
+});

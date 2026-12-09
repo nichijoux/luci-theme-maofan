@@ -52,6 +52,13 @@
 			</div>
 			<div id="mf-changelog-update" class="mf-changelog-update" hidden aria-live="polite"></div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.4.6-r1</h3>
+				<ul>
+					<li>新增全站快捷指令面板（`Ctrl+K` / `⌘K`），自动索引全部 LuCI 导航菜单、外观/侧栏控制、仪表盘快捷操作与实时在线/离线终端，支持自然意图同义词匹配与最近使用记忆。</li>
+					<li>新增全站非阻塞 Action Toast 与撤销体系：设备改名/换图标即时乐观更新并支持失败回滚与一键撤销；取消静态 IP 绑定、修改流量加速/拥塞控制/FullCone NAT 与隐藏硬件加速提示均支持一键撤销；重启路由器升级为 5 秒可撤销倒计时。</li>
+					<li>全面打磨仪表盘自解释、上下文感知与边缘状态：首屏加载与静态 IP 面板接入几何匹配骨架屏；首屏/轮询失败提供带滞后提示与重试按钮的恢复卡片；上网信息自动标注公网直连/经上级 NAT 且全部地址支持点击复制；支持按关键词与点击无线频段卡片直达客户端筛选、客户端行与抽屉/弹窗全键盘导航，以及从终端抽屉下钻连接监控后一键返回原终端。</li>
+					<li>新增独立「状态 → 连接关系图」全页视图，以完整页面高度展示全部源终端与目标节点，支持主页连接数卡片、实时连接监控弹窗一键跳转（保留筛选条件）及点击目标/连线内联展开连接明细，并新增「放大画布 / 显示概览」切换。</li>
+				</ul>
 				<h3>1.4.5-r1</h3>
 				<ul>
 					<li>实时连接监控弹窗新增「关系图 / 连接列表」双视图切换，支持按目标 IP、IP:端口、/24 网段聚合与按速率/连接数/流量映射连线粗细，支持外网/内网筛选、3 秒刷新稳定槽位、手动重新排序、双向速率胶囊标注及点击下钻。</li>
@@ -194,8 +201,8 @@
 				<a href="https://github.com/nichijoux/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/tooltip.js?v=1.4.5-r1"></script>
-		<script src="<%=media%>/theme.js?v=1.4.5-r1"></script>
+		<script src="<%=media%>/tooltip.js?v=1.4.6-r1"></script>
+		<script src="<%=media%>/theme.js?v=1.4.6-r1"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

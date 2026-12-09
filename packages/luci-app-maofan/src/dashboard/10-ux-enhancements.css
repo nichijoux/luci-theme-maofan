@@ -1,0 +1,509 @@
+/* ============================================================================
+ * UX Enhancements: Skeleton Continuity, Intent Filters, Undo States & Keyboard Focus
+ * ============================================================================ */
+
+/* Top bar command trigger & armed reboot state */
+.mf-top-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex: none;
+}
+
+.mf-cmd-pill {
+	padding: 5px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+	color: var(--mf-muted);
+	gap: 6px;
+}
+
+.mf-cmd-pill:hover:not(:disabled) {
+	color: var(--mf-ink);
+	border-color: var(--mf-accent);
+}
+
+.mf-kbd-chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 1px 5px;
+	border-radius: 5px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.mf-reboot-btn.is-armed {
+	background: var(--mf-danger);
+	color: #ffffff;
+	border-color: transparent;
+}
+
+.mf-reboot-btn.is-armed:hover:not(:disabled) {
+	background: var(--mf-danger-fg);
+	filter: none;
+}
+
+/* Status banner interactive jump & contextual action */
+.mf-status-jump {
+	border: 0;
+	padding: 2px 6px;
+	margin: -2px -6px;
+	border-radius: 7px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	transition: background 0.14s ease;
+}
+
+.mf-status-jump:hover {
+	background: rgba(127, 127, 127, 0.12);
+}
+
+.mf-status-action {
+	margin-left: auto;
+	padding: 2px 9px;
+	border-radius: 999px;
+	border: 1px solid currentColor;
+	color: inherit;
+	font-size: 11.5px;
+	font-weight: 650;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background 0.14s ease;
+}
+
+.mf-status-action:hover {
+	background: rgba(127, 127, 127, 0.14);
+	text-decoration: none;
+}
+
+/* Error recovery banner & initial failure card */
+.mf-error-banner {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.mf-error-msg {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.mf-error-retry {
+	flex: none;
+	border-color: currentColor;
+	background: transparent;
+	color: inherit;
+}
+
+.mf-init-error {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 18px 20px;
+	border-radius: 16px;
+	max-width: 560px;
+	margin: 28px auto;
+}
+
+.mf-init-error-body {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.mf-init-error-body p {
+	margin: 0;
+}
+
+.mf-init-error-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 6px;
+}
+
+/* Geometry-matched loading skeleton (spatial continuity) */
+.mf-skel-shell {
+	display: flex;
+	flex-direction: column;
+}
+
+.mf-skel-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 14px;
+}
+
+.mf-skel-bar {
+	display: block;
+	border-radius: 8px;
+	background: linear-gradient(90deg, var(--mf-card-subtle) 25%, var(--mf-border) 50%, var(--mf-card-subtle) 75%);
+	background-size: 200% 100%;
+	animation: mf-shimmer 1.4s ease-in-out infinite;
+}
+
+.mf-skel-title {
+	width: 180px;
+	height: 24px;
+}
+
+.mf-skel-btn {
+	width: 104px;
+	height: 30px;
+}
+
+.mf-skel-banner {
+	width: 100%;
+	height: 40px;
+	border-radius: 12px;
+	margin-bottom: 16px;
+}
+
+.mf-skel-card {
+	gap: 12px;
+}
+
+.mf-skel-sm {
+	width: 72px;
+	height: 13px;
+}
+
+.mf-skel-lg {
+	width: 120px;
+	height: 28px;
+}
+
+.mf-skel-xs {
+	width: 96px;
+	height: 11px;
+}
+
+.mf-skel-chart {
+	width: 100%;
+	height: 196px;
+	border-radius: 10px;
+}
+
+.mf-skel-row {
+	width: 100%;
+	height: 20px;
+}
+
+.mf-skel-form {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 4px 0;
+}
+
+.mf-skel-input {
+	width: 100%;
+	height: 34px;
+	border-radius: 9px;
+}
+
+@keyframes mf-shimmer {
+	0% { background-position: 200% 0; }
+	100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mf-skel-bar {
+		animation: none;
+	}
+}
+
+/* Self-explanatory copyable Internet Info values */
+.mf-row-val-wrap {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+
+.mf-copy-val {
+	border: 0;
+	padding: 2px 6px;
+	margin: -2px -6px;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--mf-ink);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.14s ease, color 0.14s ease;
+}
+
+.mf-copy-val:hover:not(:disabled) {
+	background: var(--mf-card-subtle);
+	color: var(--mf-accent);
+}
+
+.mf-copy-val:disabled {
+	cursor: default;
+	color: var(--mf-muted);
+}
+
+.mf-copy-val.is-copied {
+	color: var(--mf-ok-fg);
+}
+
+.mf-pub-tag {
+	font-size: 10.5px;
+	padding: 1px 7px;
+}
+
+.mf-dns-chip.is-copyable {
+	cursor: pointer;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.mf-dns-chip.is-copyable:hover {
+	border-color: var(--mf-accent);
+	color: var(--mf-accent);
+}
+
+.mf-dns-chip.is-copied {
+	border-color: var(--mf-ok-fg);
+	background: var(--mf-ok-bg);
+	color: var(--mf-ok-fg);
+}
+
+/* Progressive inline client filter bar & keyboard rows */
+.mf-dev-filter-toggle {
+	width: 28px;
+	height: 28px;
+	border-radius: 8px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+}
+
+.mf-dev-filter-toggle.is-active {
+	border-color: var(--mf-accent);
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+}
+
+.mf-dev-filter-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: -2px 0 12px;
+	flex-wrap: wrap;
+}
+
+.mf-dev-filter-input-wrap {
+	position: relative;
+	flex: 1 1 200px;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+}
+
+.mf-dev-filter-ico {
+	position: absolute;
+	left: 10px;
+	width: 14px;
+	height: 14px;
+	color: var(--mf-muted);
+	pointer-events: none;
+}
+
+.mf-dashboard input.mf-dev-filter-input {
+	width: 100%;
+	height: 32px;
+	padding: 0 10px 0 30px;
+	border-radius: 9px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+	font: inherit;
+	font-size: 12.5px;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.mf-dashboard input.mf-dev-filter-input:focus-visible {
+	outline: none !important;
+	border-color: var(--mf-accent);
+	background: var(--mf-card);
+	box-shadow: 0 0 0 3px rgba(24, 163, 186, 0.15);
+}
+
+.mf-dev-band-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 28px;
+	padding: 0 10px;
+	border-radius: 999px;
+	border: 1px solid rgba(24, 163, 186, 0.34);
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+	font: inherit;
+	font-size: 11.5px;
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.mf-dev-filter-clear {
+	margin-left: 0;
+}
+
+.mf-table tbody tr:focus-visible {
+	outline: 2px solid var(--mf-accent);
+	outline-offset: -2px;
+	background: var(--mf-card-subtle);
+}
+
+/* Polished empty states */
+.mf-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 24px 12px 14px;
+	text-align: center;
+}
+
+.mf-empty-ico {
+	width: 24px;
+	height: 24px;
+	opacity: 0.45;
+}
+
+.mf-empty-reset {
+	margin-left: 0;
+}
+
+/* Intent-driven Wi-Fi band filter rows */
+.mf-wifi-row.is-clickable {
+	width: 100%;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.mf-wifi-row.is-clickable:hover {
+	border-color: var(--mf-accent);
+}
+
+.mf-wifi-row.is-active {
+	border-color: var(--mf-accent);
+	background: var(--mf-info-bg);
+}
+
+/* Optimistic pending feedback on network feature tiles */
+.mf-dashboard .mf-feat-tile.is-pending {
+	opacity: 0.78;
+	border-style: dashed;
+	border-color: var(--mf-accent);
+}
+
+/* Static IP error retry layout */
+.mf-dr-static-msg {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.mf-dr-static-msg-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+/* Connections modal spatial back chip & empty reset */
+.mf-cm-back-btn {
+	padding: 4px 10px;
+	font-size: 12px;
+	border-color: rgba(24, 163, 186, 0.34);
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+}
+
+.mf-cm-back-btn:hover:not(:disabled) {
+	border-color: var(--mf-accent);
+	background: var(--mf-info-bg);
+}
+
+.mf-cm-empty-box {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.mf-cm-empty-reset {
+	margin-left: 0;
+}
+
+/* Settings dialog progressive section grouping & dirty indicator */
+.mf-set-section {
+	display: flex;
+	flex-direction: column;
+	gap: 11px;
+	padding-bottom: 12px;
+	border-bottom: 1px solid var(--mf-border);
+}
+
+.mf-set-section:last-of-type {
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+
+.mf-set-section-title {
+	font-size: 11.5px;
+	font-weight: 700;
+	color: var(--mf-muted);
+	letter-spacing: 0.02em;
+}
+
+.mf-set-foot {
+	justify-content: space-between;
+}
+
+.mf-set-foot-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+}
+
+.mf-set-dirty-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: var(--mf-warn-bg);
+	color: var(--mf-warn-fg);
+	font-size: 11.5px;
+	font-weight: 600;
+}
+
+@media (max-width: 680px) {
+	.mf-cmd-pill-label,
+	.mf-kbd-chip {
+		display: none;
+	}
+	.mf-cmd-pill {
+		padding: 5px 8px;
+	}
+}

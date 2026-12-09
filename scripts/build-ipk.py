@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import tarfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPS = {
@@ -72,11 +73,17 @@ def build_mtime():
 	value = os.environ.get('SOURCE_DATE_EPOCH')
 	if value is None:
 		try:
-			value = subprocess.check_output(
-				['git', 'log', '-1', '--format=%ct'], cwd=ROOT, stderr=subprocess.DEVNULL, text=True
+			dirty = subprocess.check_output(
+				['git', 'status', '--porcelain'], cwd=ROOT, stderr=subprocess.DEVNULL, text=True
 			).strip()
+			if dirty:
+				value = str(int(time.time()))
+			else:
+				value = subprocess.check_output(
+					['git', 'log', '-1', '--format=%ct'], cwd=ROOT, stderr=subprocess.DEVNULL, text=True
+				).strip()
 		except (OSError, subprocess.CalledProcessError):
-			value = '0'
+			value = str(int(time.time()))
 	if not re.fullmatch(r'[0-9]+', value) or int(value) > 0xffffffff:
 		raise ValueError('SOURCE_DATE_EPOCH / git timestamp must be an unsigned 32-bit integer')
 	return int(value)

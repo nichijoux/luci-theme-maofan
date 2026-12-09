@@ -50,6 +50,16 @@ function status(item) {
 	return item.closing > 0 ? 'closing' : 'idle';
 }
 
+var ROW_PITCH = 58;
+var NODE_HALF = 26;
+var TOP_PAD = 28;
+
+function slotY(index, count, rows) {
+	var total = rows * ROW_PITCH;
+	var span = Math.min(total, Math.max(count * 130, 260));
+	return TOP_PAD + (index + 0.5) * (span / Math.max(1, count));
+}
+
 function widthFor(value, max) {
 	return 1.2 + 5.8 * Math.sqrt(Math.max(0, value) / Math.max(1, max));
 }
@@ -70,11 +80,11 @@ function create(helpers, select) {
 	viewport.setAttribute('aria-label', '连接关系图，可滚动查看全部节点');
 	var scene = el('div', 'mf-cg-scene');
 	var links = svg('svg', { 'class': 'mf-cg-links', 'aria-label': '终端与目标之间的连接' });
-	var labelLayer = svg('g', { 'class': 'mf-cg-labels', 'pointer-events': 'none' });
-	links.appendChild(labelLayer);
+	var labelLayer = el('div', 'mf-cg-labels');
+	labelLayer.setAttribute('aria-hidden', 'true');
 	var leftLabel = el('span', 'mf-cg-column mf-cg-column-source', '源终端');
 	var rightLabel = el('span', 'mf-cg-column mf-cg-column-target', '目标');
-	add(scene, [links, leftLabel, rightLabel]);
+	add(scene, [links, labelLayer, leftLabel, rightLabel]);
 	viewport.appendChild(scene);
 	var empty = el('div', 'mf-cg-empty');
 	empty.hidden = true;
@@ -115,6 +125,7 @@ function create(helpers, select) {
 			record.group.classList.toggle('is-dimmed', !active);
 			record.tag.classList.toggle('is-dimmed', !active);
 			record.group.classList.toggle('is-highlighted', !!value && active);
+			record.tag.classList.toggle('is-highlighted', !!value && active);
 		});
 		dom.setText(hint, value ? value.detail : defaultHint);
 	}
@@ -142,12 +153,13 @@ function create(helpers, select) {
 		var visibleTargets = new Set(targetSlots.filter(Boolean));
 		var visibleEdges = edges.filter(function(e) { return visibleSources.has(e.source) && visibleTargets.has(e.target); });
 		var rows = Math.max(sourceSlots.length, targetSlots.length, 4);
-		var height = 34 + rows * 60;
+		var height = TOP_PAD + rows * ROW_PITCH + 8;
 		scene.style.height = height + 'px';
 		links.setAttribute('viewBox', '0 0 1000 ' + height);
 		links.setAttribute('preserveAspectRatio', 'none');
 		empty.hidden = visibleEdges.length > 0;
 		scene.hidden = !visibleEdges.length;
+		if (reset) viewport.scrollTop = 0;
 		dom.setText(empty, '当前范围没有可展示的连接。可切换“含内网”或调整上方筛选。');
 		var liveNodes = new Set(), livePaths = new Set();
 
@@ -162,8 +174,8 @@ function create(helpers, select) {
 				nodes.set(key, node);
 				scene.appendChild(node);
 			}
-			var y = 30 + (index + 0.5) * (rows * 60 / slots.length);
-			node.style.top = (y - 25) + 'px';
+			var y = slotY(index, slots.length, rows);
+			node.style.top = (y - NODE_HALF) + 'px';
 			node.dataset.key = item.key;
 			node.dataset.status = status(item);
 			var title = source ? (item.name || item.ip || item.key) : (item.label || item.ip || item.key);
@@ -191,8 +203,8 @@ function create(helpers, select) {
 		var maxScore = Math.max.apply(null, [1].concat(visibleEdges.map(function(e) { return score(e, metric); })));
 		var labels = [];
 		visibleEdges.forEach(function(edge) {
-			var sy = 30 + (sourceSlots.indexOf(edge.source) + 0.5) * (rows * 60 / sourceSlots.length);
-			var ty = 30 + (targetSlots.indexOf(edge.target) + 0.5) * (rows * 60 / targetSlots.length);
+			var sy = slotY(sourceSlots.indexOf(edge.source), sourceSlots.length, rows);
+			var ty = slotY(targetSlots.indexOf(edge.target), targetSlots.length, rows);
 			var detail = ((bySource.get(edge.source) || {}).name || edge.source) + ' → '
 				+ ((byTarget.get(edge.target) || {}).label || edge.target) + ' · ' + edge.count + ' 条连接 · '
 				+ rateText(edge, graph) + ' · ' + (graph.accounting === false ? '流量不可用' : '当前连接流量 ' + core.bytes(edge.bytes || 0))
@@ -206,12 +218,10 @@ function create(helpers, select) {
 					var group = svg('g', { 'class': 'mf-cg-edge is-' + part.kind, tabindex: '0', role: 'button' });
 					var line = svg('path', { 'class': 'mf-cg-line', fill: 'none' });
 					var hit = svg('path', { 'class': 'mf-cg-hit', fill: 'none', 'stroke-width': '16' });
-					var tag = svg('g', { 'class': 'mf-cg-tag is-' + part.kind, 'aria-hidden': 'true' });
-					var rect = svg('rect', { x: -60, y: -11, width: 120, height: 22, rx: 11 });
-					var text = svg('text', { 'text-anchor': 'middle', y: 4 });
+					var tag = el('span', 'mf-cg-tag is-' + part.kind);
 					var title = svg('title');
-					add(tag, [rect, text]); add(group, [title, line, hit]); links.insertBefore(group, labelLayer); labelLayer.appendChild(tag);
-					record = { group: group, line: line, hit: hit, tag: tag, text: text, rect: rect, title: title };
+					add(group, [title, line, hit]); links.appendChild(group); labelLayer.appendChild(tag);
+					record = { group: group, line: line, hit: hit, tag: tag, title: title };
 					paths.set(key, record);
 				}
 				record.edge = edge;
@@ -238,11 +248,8 @@ function create(helpers, select) {
 			if (occupied.length >= 6 || occupied.some(function(y) { return Math.abs(y - label.y) < 26; })) return;
 			occupied.push(label.y);
 			label.record.tag.style.display = '';
-			label.record.tag.setAttribute('transform', 'translate(500 ' + label.y + ')');
-			dom.setText(label.record.text, label.text);
-			var tagWidth = Math.max(80, label.text.length * 7 + 20);
-			label.record.rect.setAttribute('width', tagWidth);
-			label.record.rect.setAttribute('x', -tagWidth / 2);
+			label.record.tag.style.top = label.y + 'px';
+			dom.setText(label.record.tag, label.text);
 		});
 		dom.setText(widthNote, '线宽=' + ({ rate: '实时速率', count: '连接数', bytes: '流量' })[metric]);
 		var foldedTargets = Math.max(0, (graph.target_count || targets.length) - visibleTargets.size);
@@ -268,4 +275,4 @@ function create(helpers, select) {
 	return { root: root, draw: draw, unavailable: unavailable, reset: function() { sourceSlots = []; targetSlots = []; highlight(null); } };
 }
 
-return baseclass.extend({ create: create, stableSlots: stableSlots, channels: channels, widthFor: widthFor });
+return baseclass.extend({ create: create, stableSlots: stableSlots, channels: channels, widthFor: widthFor, slotY: slotY });

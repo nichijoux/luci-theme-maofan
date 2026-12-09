@@ -25,7 +25,13 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 		staticExtLink
 	]);
 
-	var staticLoadingEl = el('div', 'mf-note mf-dr-static-loading', '正在读取静态 IP 配置…');
+	var staticLoadingEl = add(el('div', 'mf-dr-static-loading mf-skel-form'), [
+		el('span', 'mf-skel-bar mf-skel-sm'),
+		el('span', 'mf-skel-bar mf-skel-input'),
+		el('span', 'mf-skel-bar mf-skel-sm'),
+		el('span', 'mf-skel-bar mf-skel-input')
+	]);
+	staticLoadingEl.setAttribute('aria-label', '正在读取静态 IP 配置');
 	staticLoadingEl.style.display = 'none';
 
 	var staticIpInput = el('input', 'mf-dr-input');
@@ -93,7 +99,12 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 		staticDnsCustomRow
 	]);
 
-	var staticMsgEl = el('div', 'mf-dr-static-msg', '');
+	var staticMsgText = el('span', 'mf-dr-static-msg-text', '');
+	var staticRetryBtn = el('button', 'mf-btn mf-btn-xs mf-dr-static-retry', '重试');
+	staticRetryBtn.type = 'button';
+	staticRetryBtn.style.display = 'none';
+	staticRetryBtn.onclick = function() { loadStaticIpInfo(); };
+	var staticMsgEl = add(el('div', 'mf-dr-static-msg'), [staticMsgText, staticRetryBtn]);
 	staticMsgEl.style.display = 'none';
 
 	var unbindStaticBtn = el('button', 'mf-btn mf-btn-sm mf-btn-danger-soft', '取消静态绑定');
@@ -129,13 +140,15 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 	]);
 	staticIpPanel.style.display = 'none';
 
-	function showStaticMsg(text, kind) {
+	function showStaticMsg(text, kind, showRetry) {
 		if (!text) {
 			staticMsgEl.style.display = 'none';
+			staticRetryBtn.style.display = 'none';
 			return;
 		}
 		staticMsgEl.className = 'mf-dr-static-msg ' + (kind || 'err');
-		setText(staticMsgEl, text);
+		setText(staticMsgText, text);
+		staticRetryBtn.style.display = showRetry ? '' : 'none';
 		staticMsgEl.style.display = '';
 	}
 
@@ -236,7 +249,7 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 			staticLoadingEl.style.display = 'none';
 			staticFormBody.style.display = 'none';
 			staticActions.style.display = 'none';
-			showStaticMsg('读取失败：' + (e.message || e), 'err');
+			showStaticMsg('读取失败：' + (e.message || e), 'err', true);
 		} finally {
 			if (request === loadRequest) staticLoading = false;
 		}
@@ -278,6 +291,21 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 			return;
 		}
 
+		var prevBinding = (staticInfo && staticInfo.binding && staticInfo.binding.bound)
+			? Object.assign({}, staticInfo.binding)
+			: null;
+		var targetMac = currentData.client.mac;
+		var devLabel = currentData.client.name || currentData.client.ip || targetMac;
+		var payload = {
+			mac: targetMac,
+			action: isDelete ? 'delete' : 'save',
+			ip: ipVal,
+			name: staticNameInput.value.trim(),
+			gateway_mode: isDg ? staticGwSelect.value : 'inherit',
+			dns_mode: dnsMode,
+			dns: dnsVal
+		};
+
 		staticSaving = true;
 		saveStaticBtn.disabled = true;
 		unbindStaticBtn.disabled = true;
@@ -286,21 +314,48 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 		unbindStaticBtn.textContent = isDelete ? '解绑中…' : '取消静态绑定';
 		showStaticMsg('');
 		try {
-			var res = await api.staticIpSave({
-				mac: currentData.client.mac,
-				action: isDelete ? 'delete' : 'save',
-				ip: ipVal,
-				name: staticNameInput.value.trim(),
-				gateway_mode: isDg ? staticGwSelect.value : 'inherit',
-				dns_mode: dnsMode,
-				dns: dnsVal
-			});
+			var res = await api.staticIpSave(payload);
 			if (!res || !res.ok)
 				throw Error((res && res.error) || '保存失败');
-			var fresh = await api.staticIpGet(currentData.client.mac);
+			if (callbacks && typeof callbacks.onOptimisticUpdate === 'function')
+				callbacks.onOptimisticUpdate(targetMac, { dhcp_static: !isDelete, ip: isDelete ? undefined : ipVal });
+			var fresh = await api.staticIpGet(targetMac);
 			if (fresh && fresh.ok)
 				applyStaticInfo(fresh);
 			showStaticMsg(res.message || (isDelete ? '已取消静态绑定' : '静态 IP 配置已生效'), 'ok');
+			if (isDelete && prevBinding && prevBinding.ip) {
+				dom.toast({
+					message: '已取消「' + devLabel + '」的静态 IP 绑定',
+					detail: '原绑定地址 ' + prevBinding.ip,
+					tone: 'info',
+					actionLabel: '撤销',
+					onAction: function() {
+						api.staticIpSave({
+							mac: targetMac,
+							action: 'save',
+							ip: prevBinding.ip,
+							name: prevBinding.name || '',
+							gateway_mode: prevBinding.gateway_mode || 'inherit',
+							dns_mode: prevBinding.dns_mode || 'inherit',
+							dns: prevBinding.dns || ''
+						}).then(function(restored) {
+							if (!restored || !restored.ok)
+								throw Error((restored && restored.error) || '恢复失败');
+							if (callbacks && typeof callbacks.onOptimisticUpdate === 'function')
+								callbacks.onOptimisticUpdate(targetMac, { dhcp_static: true, ip: prevBinding.ip });
+							if (callbacks && callbacks.onSaved)
+								callbacks.onSaved();
+							if (staticOpen && getData() && getData().client.mac === targetMac)
+								loadStaticIpInfo();
+							dom.toast({ message: '已恢复「' + devLabel + '」的静态 IP 绑定', tone: 'ok', duration: 2800 });
+						}).catch(function(err) {
+							dom.toast({ message: '恢复静态绑定失败：' + (err.message || err), tone: 'danger' });
+						});
+					}
+				});
+			} else if (!isDelete) {
+				dom.toast({ message: '已为「' + devLabel + '」绑定静态 IP ' + ipVal, tone: 'ok', duration: 3000 });
+			}
 			if (callbacks && callbacks.onSaved)
 				callbacks.onSaved();
 		} catch (e) {

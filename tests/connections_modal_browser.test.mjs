@@ -108,7 +108,7 @@ function check(value, message) { if (!value) throw Error(message); }
 		check(root.querySelector('.mf-cg-summary').textContent.includes('回环 7 条'), 'ignored traffic is counted');
 		for (const kind of ['down', 'up', 'connecting', 'closing'])
 			check(root.querySelector('.mf-cg-edge.is-' + kind), 'renders ' + kind + ' channel');
-		check(root.querySelector('.mf-cg-labels') === root.querySelector('.mf-cg-links').lastElementChild, 'rate labels stay above every path');
+		check(Number(getComputedStyle(root.querySelector('.mf-cg-labels')).zIndex) > Number(getComputedStyle(root.querySelector('.mf-cg-links')).zIndex), 'rate labels stay above every path without SVG text stretching');
 		const watched = root.querySelector('.mf-cg-node.is-source');
 		const watchedKey = watched.dataset.key, watchedTop = watched.style.top;
 		watched.focus();
@@ -134,6 +134,7 @@ function check(value, message) { if (!value) throw Error(message); }
 		check(requests.at(-1).scope === 'all', 'scope reaches shared API');
 		root.querySelector('.mf-cg-node.is-source').click(); await tick();
 		check(requests.at(-1).ip.startsWith('device-'), 'device node filters source');
+		check(root.querySelector('.mf-cg-standalone').getAttribute('href').includes('ip=device-'), 'standalone link carries filtered device');
 		root.querySelector('.mf-cm-chip').click(); await tick();
 		const edge = root.querySelector('.mf-cg-edge');
 		edge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick();
@@ -168,6 +169,16 @@ function check(value, message) { if (!value) throw Error(message); }
 		check(root.querySelector('.mf-cg-node[data-key="' + partialKey + '"] .mf-cg-node-rate').textContent.includes('↓ —'), 'partial accounting preserves unknown direction');
 		const scroller = root.querySelector('.mf-cg-viewport');
 		check(scroller.clientHeight >= 200, 'graph has usable scroll viewport');
+		if (!${JSON.stringify(mode)}.includes('mobile')) {
+			check(scroller.clientHeight >= 320, 'desktop graph keeps generous viewport height: ' + scroller.clientHeight);
+			const legendRect = root.querySelector('.mf-cg-bottom').getBoundingClientRect();
+			check(legendRect.bottom <= footerRect.top + 2, 'graph legend stays visible above modal footer');
+			const beforeExpand = scroller.clientHeight;
+			button('放大画布').click();
+			check(scroller.clientHeight >= beforeExpand + 100, 'expand canvas toggle gives substantially more graph height');
+			button('显示概览').click();
+			check(scroller.clientHeight === beforeExpand, 'collapsing canvas restores summary and filter bar');
+		}
 		check(dialog.scrollWidth <= dialog.clientWidth + 1, 'graph modal never overflows horizontally');
 		if (${JSON.stringify(mode)}.includes('mobile')) {
 			check(scroller.scrollWidth > scroller.clientWidth, 'narrow graph scrolls horizontally');
@@ -255,7 +266,7 @@ test('Connections monitor modal preserves independent table scrolling on desktop
 		await runCase(t, 'desktop', '1280,860');
 	});
 
-for (const [mode, size] of [['graph-desktop', '1440,1000'], ['graph-mobile', '390,740'], ['graph-dark', '1280,860'], ['graph-short-mobile', '340,600']]) {
+for (const [mode, size] of [['graph-desktop', '1440,1000'], ['graph-laptop', '1280,766'], ['graph-mobile', '390,740'], ['graph-dark', '1280,860'], ['graph-short-mobile', '340,600']]) {
 	test('Connections graph interactions, stable sampling and responsive layout: ' + mode,
 		{ skip: !browser && 'Set MAOFAN_TEST_BROWSER for native browser tests', timeout: 30000 }, async t => {
 			await runCase(t, mode, size);
@@ -267,6 +278,103 @@ const bootstrapCss = readFileSync(new URL('htdocs/luci-static/maofan/bootstrap.c
 const cascadeBase = new URL('src/cascade/', themeBase);
 const cascadeCss = readdirSync(cascadeBase).filter(name => name.endsWith('.css')).sort()
 	.map(name => readFileSync(new URL(name, cascadeBase), 'utf8')).join('\n');
+
+test('Standalone connections graph page renders full-height graph without vertical clipping and supports inline drilldown',
+	{ skip: !browser && 'Set MAOFAN_TEST_BROWSER for native browser tests', timeout: 30000 }, async t => {
+		const directory = mkdtempSync(join(tmpdir(), 'maofan-cg-page-'));
+		const script = `
+const modules = ${JSON.stringify(modules)};
+const cache = new Map();
+function load(name) {
+	if (cache.has(name)) return cache.get(name);
+	const scope = { baseclass: { extend: value => value } };
+	for (const match of modules[name].matchAll(/'require maofan\\.([\\w_]+) as (\\w+)';/g))
+		scope[match[2]] = load(match[1]);
+	const value = new Function(...Object.keys(scope), modules[name])(...Object.values(scope));
+	cache.set(name, value); return value;
+}
+function check(value, message) { if (!value) throw Error(message); }
+(async () => {
+	const root = document.getElementById('root');
+	const entries = Array.from({ length: 12 }, (_, i) => ({
+		proto: 'tcp', state: 'ESTABLISHED', device_name: 'DESKTOP-G9GTEIR',
+		src_ip: '192.168.31.10', src_port: 50000 + i, dst_ip: '198.18.0.' + (i + 4), dst_port: 443,
+		service: 'HTTPS', timeout: 120, bytes: 8192 * (i + 1)
+	}));
+	const targets = Array.from({ length: 12 }, (_, i) => ({
+		key: '198.18.0.' + (i + 4), label: '198.18.0.' + (i + 4), count: 6, device_count: 1,
+		protocols: ['TCP:443 HTTPS'], bytes: 20000, rx_rate: (12 - i) * 500, tx_rate: 100,
+		established: 4, connecting: 0, closing: 2
+	}));
+	const devices = Array.from({ length: 8 }, (_, i) => ({
+		key: 'dev-' + i, ip: '192.168.31.' + (10 + i), name: '设备 ' + i, count: 40 - i,
+		bytes: 50000, rx_rate: (8 - i) * 1000, tx_rate: 200, established: 30, connecting: 1, closing: 5
+	}));
+	const edges = targets.map((t, i) => ({
+		source: 'dev-' + (i % 8), target: t.key, count: 6, bytes: 20000,
+		rx_rate: t.rx_rate, tx_rate: t.tx_rate, established: 4, connecting: 0, closing: 2
+	}));
+	const requests = [];
+	const api = {
+		homeUrl: '/cgi-bin/luci/admin/dashboard',
+		connections: async opts => {
+			requests.push(opts);
+			return {
+				summary: { total: 838, max: 65536, tcp: 108, tcp_established: 47, tcp_closing: 61, udp: 1, udp_assured: 0, other: 0 },
+				filtered_summary: { total: 109, tcp: 108, tcp_established: 47, tcp_closing: 61, udp: 1, udp_assured: 0, other: 0 },
+				devices: devices.map(d => ({ mac: d.key, name: d.name, ip: d.ip, count: d.count, tcp: d.count, udp: 0 })),
+				matched: 109,
+				graph: { devices, targets, edges, ignored: 4, excluded: 10, device_count: 8, target_count: 12, accounting: true, sampled: true },
+				entries
+			};
+		}
+	};
+	const cleanup = load('connections_graph_page').mount(root, api, { ip: 'dev-0', scope: 'all' });
+	await new Promise(r => setTimeout(r, 80));
+	check(requests[0].ip === 'dev-0' && requests[0].scope === 'all', 'initial URL filters reach API');
+	const viewport = root.querySelector('.mf-cg-viewport');
+	const scene = root.querySelector('.mf-cg-scene');
+	check(viewport.clientHeight >= scene.clientHeight - 2, 'standalone page renders full graph height without vertical clipping: ' + viewport.clientHeight + ' vs ' + scene.clientHeight);
+	check(root.querySelectorAll('.mf-cg-node.is-target').length === 12, 'renders all 12 targets');
+	check(root.querySelector('.mf-cg-page-detail').hidden, 'detail table stays hidden until drilldown');
+	root.querySelector('.mf-cg-node.is-target').click();
+	await new Promise(r => setTimeout(r, 60));
+	check(!root.querySelector('.mf-cg-page-detail').hidden, 'clicking target reveals inline detail table');
+	check(root.querySelectorAll('.mf-cg-page-detail tbody tr').length === 12, 'detail table renders matching rows');
+	Array.from(root.querySelectorAll('button')).find(b => b.textContent.trim() === '关闭明细').click();
+	await new Promise(r => setTimeout(r, 60));
+	check(root.querySelector('.mf-cg-page-detail').hidden, 'closing detail hides table and clears target');
+	cleanup();
+	document.getElementById('result').textContent = JSON.stringify({ ok: true });
+})().catch(error => { document.getElementById('result').textContent = JSON.stringify({ error: error.stack }); });
+`;
+		const server = createServer((req, res) => {
+			if (req.url === '/') {
+				res.setHeader('Content-Type', 'text/html; charset=utf-8');
+				res.end('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + bootstrapCss + '\n' + cascadeCss + '\n' + css + '</style><body><div id="maincontent"><div id="root"></div></div><pre id="result">pending</pre><script src="/fixture.js"></script></body>');
+			} else if (req.url === '/fixture.js') {
+				res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+				res.end(script);
+			} else { res.writeHead(404); res.end(); }
+		});
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+		t.after(() => { server.close(); server.closeAllConnections(); });
+		const runtime = await openBrowser({ browser, profile: directory, width: 1280, height: 766,
+			url: `http://127.0.0.1:${server.address().port}/` });
+		t.after(async () => {
+			await runtime.close();
+			await removeProfileDir(directory);
+		});
+		let result;
+		const deadline = Date.now() + 10000;
+		do {
+			result = await runtime.evaluate('document.getElementById("result")?.textContent');
+			if (result && result !== 'pending') break;
+			await new Promise(resolve => setTimeout(resolve, 30));
+		} while (Date.now() < deadline);
+		assert.equal(result, '{"ok":true}', result || 'Browser fixture timed out');
+	});
 
 test('Theme overlays (#modal_overlay, changelog dialog, mobile menu) scroll cleanly on mobile',
 	{ skip: !browser && 'Set MAOFAN_TEST_BROWSER for native browser tests', timeout: 30000 }, async t => {

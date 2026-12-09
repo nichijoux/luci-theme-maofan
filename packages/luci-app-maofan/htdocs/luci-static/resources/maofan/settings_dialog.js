@@ -9,6 +9,8 @@ var setText = dom.setText;
 function create(root, saveSettings, helpers, onSaved) {
 	var openState = false;
 	var saving = false;
+	var previousFocus = null;
+	var initialSnapshot = null;
 	var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
 	backdrop.style.display = 'none';
 	var modal = el('div', 'mf-modal mf-update-modal mf-set-modal');
@@ -196,26 +198,121 @@ function create(root, saveSettings, helpers, onSaved) {
 		return f;
 	}
 
+	function makeSection(title, fields) {
+		var sec = el('div', 'mf-set-section');
+		sec.appendChild(el('div', 'mf-set-section-title', title));
+		fields.forEach(function(f) { sec.appendChild(f); });
+		return sec;
+	}
+
 	var body = add(el('div', 'mf-upd-body mf-set-body'), [
-		makeField('监控上联接口', [wanSelect.el, wanCustomInput, wanHint]),
-		makeField('导航栏位置', [navSelect.el]),
-		makeField('温度显示方式', [tempSelect.el]),
-		makeField('自定义品牌标题', [brandInput]),
-		makeField('登录页壁纸模式', [wpSelect.el]),
-		makeField('设备图标', [ouiLabel, ouiHint]),
-		makeField('版本更新', [updBar, updStatusEl, updLabel]),
+		makeSection('外观与布局', [
+			makeField('导航栏位置', [navSelect.el]),
+			makeField('温度显示方式', [tempSelect.el]),
+			makeField('自定义品牌标题', [brandInput]),
+			makeField('登录页壁纸模式', [wpSelect.el])
+		]),
+		makeSection('网络与识别', [
+			makeField('监控上联接口', [wanSelect.el, wanCustomInput, wanHint]),
+			makeField('设备图标', [ouiLabel, ouiHint])
+		]),
+		makeSection('版本与更新', [
+			add(el('div', 'mf-set-field'), [updBar, updStatusEl, updLabel])
+		]),
 		msgEl
 	]);
 
+	var dirtyPill = el('span', 'mf-set-dirty-pill', '');
+	dirtyPill.style.display = 'none';
 	var cancelBtn = el('button', 'mf-btn mf-btn-sm', '取消');
 	cancelBtn.type = 'button';
 	var saveBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '保存并应用');
 	saveBtn.type = 'button';
-	var foot = add(el('div', 'mf-upd-foot'), [cancelBtn, saveBtn]);
+	var foot = add(el('div', 'mf-upd-foot mf-set-foot'), [
+		dirtyPill,
+		add(el('div', 'mf-set-foot-actions'), [cancelBtn, saveBtn])
+	]);
 
 	add(modal, [head, body, foot]);
 	backdrop.appendChild(modal);
 	root.appendChild(backdrop);
+
+	function currentFormState() {
+		var wanVal = wanSelect.value === '__custom__'
+			? String(wanCustomInput.value || '').trim()
+			: wanSelect.value;
+		if (!wanVal)
+			wanVal = 'auto';
+		return {
+			wan: wanVal,
+			nav_layout: navSelect.value === 'top' ? 'top' : 'side',
+			temp_layout: tempSelect.value === 'stack' ? 'stack' : 'grid',
+			brand_title: String(brandInput.value || '').trim(),
+			wallpaper_mode: wpSelect.value || 'bing',
+			update_check: !!updCheck.checked,
+			oui_icons: !!ouiCheck.checked
+		};
+	}
+
+	function updateDirtyState() {
+		if (!initialSnapshot) {
+			dirtyPill.style.display = 'none';
+			return;
+		}
+		var cur = currentFormState();
+		var changed = 0;
+		Object.keys(initialSnapshot).forEach(function(k) {
+			if (cur[k] !== initialSnapshot[k])
+				changed++;
+		});
+		if (changed > 0) {
+			setText(dirtyPill, changed + ' 项待应用更改');
+			dirtyPill.style.display = '';
+		} else {
+			dirtyPill.style.display = 'none';
+		}
+	}
+
+	var prevWanChange = wanSelect.onchange;
+	wanSelect.onchange = function() {
+		if (prevWanChange) prevWanChange();
+		updateDirtyState();
+	};
+	navSelect.onchange = updateDirtyState;
+	tempSelect.onchange = updateDirtyState;
+	wpSelect.onchange = updateDirtyState;
+	[wanCustomInput, brandInput, updCheck, ouiCheck].forEach(function(ctrl) {
+		if (ctrl && typeof ctrl.addEventListener === 'function') {
+			ctrl.addEventListener('input', updateDirtyState);
+			ctrl.addEventListener('change', updateDirtyState);
+		}
+	});
+
+	if (typeof modal.addEventListener === 'function') {
+		modal.addEventListener('keydown', function(ev) {
+			if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+				ev.preventDefault();
+				saveBtn.onclick();
+				return;
+			}
+			if (ev.key === 'Tab' && typeof modal.querySelectorAll === 'function') {
+				var focusable = Array.from(modal.querySelectorAll('button,a[href],input,select,[tabindex="0"]')).filter(function(n) {
+					return !n.disabled && n.style.display !== 'none' && (!n.getClientRects || n.getClientRects().length);
+				});
+				if (focusable.length) {
+					var firstEl = focusable[0];
+					var lastEl = focusable[focusable.length - 1];
+					if (ev.shiftKey && document.activeElement === firstEl) {
+						ev.preventDefault();
+						lastEl.focus();
+					} else if (!ev.shiftKey && document.activeElement === lastEl) {
+						ev.preventDefault();
+						firstEl.focus();
+					}
+				}
+			}
+		});
+	}
 
 	function close() {
 		if (!openState)
@@ -228,6 +325,10 @@ function create(root, saveSettings, helpers, onSaved) {
 			if (!openState)
 				backdrop.style.display = 'none';
 		}, 180);
+		if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
+			try { previousFocus.focus({ preventScroll: true }); } catch (e) {}
+		}
+		previousFocus = null;
 	}
 
 	function populateWanOptions(curWan, ifaces) {
@@ -303,6 +404,8 @@ function create(root, saveSettings, helpers, onSaved) {
 			if (!res || res.ok !== true)
 				throw Error((res && res.error) || '未收到有效的保存结果');
 			onSaved(res.settings);
+			initialSnapshot = currentFormState();
+			updateDirtyState();
 			setMsg('已保存并生效' + (res.restarted ? '，正在重新采集上联数据…' : ''), false);
 			setTimeout(close, 700);
 		} catch (e) {
@@ -330,15 +433,21 @@ function create(root, saveSettings, helpers, onSaved) {
 			wpSelect.setOptions(options, wm);
 			updCheck.checked = st.update_check !== false;
 			ouiCheck.checked = st.oui_icons === true;
+			initialSnapshot = currentFormState();
+			updateDirtyState();
 			renderUpdateStatus(null);
 			setMsg('', false);
 			if (!openState) {
+				previousFocus = typeof document !== 'undefined' ? document.activeElement : null;
 				openState = true;
 				helpers.lockScroll();
 			}
 			backdrop.style.display = 'flex';
 			requestAnimationFrame(function() {
+				if (!openState) return;
 				backdrop.classList.add('is-open');
+				if (typeof closeBtn.focus === 'function')
+					closeBtn.focus({ preventScroll: true });
 			});
 		},
 		close: close,
