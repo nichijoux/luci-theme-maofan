@@ -10,6 +10,8 @@ var setText = dom.setText;
 var DEFAULT_UPDATE_URL = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';
 var DEFAULT_RELEASES_PAGE = 'https://github.com/nichijoux/luci-theme-maofan/releases';
 var LEGACY_UPSTREAM_URL_RE = /^https?:\/\/(?:[^/]*\.)?mao\.fan\/|^https?:\/\/(?:api\.)?github\.com\/(?:repos\/)?huladabang\/luci-theme-maofan(?:\/|$)/i;
+var ACTIVE_PHASES = { checking: true, downloading: true, verifying: true, installing: true };
+var MAX_POLL_RETRIES = 8;
 
 function resolveUpdateUrl(raw) {
 	var url = String(raw || '').trim();
@@ -72,6 +74,15 @@ function formatFetchError(err) {
 	return '无法连接 GitHub，请检查当前网络环境';
 }
 
+function formatRpcError(err) {
+	var msg = String((err && err.message) || err || '').trim();
+	if (/access denied|permission|403/i.test(msg))
+		return '当前账号无自动更新权限，或系统服务尚未重载，请改用手动下载上传安装';
+	if (/method not found|object not found|not found|not supported/i.test(msg))
+		return '当前后端暂未注册自动更新接口，请重启 rpcd 或改用手动下载上传安装';
+	return msg || '无法启动自动更新，请稍后重试或手动下载安装';
+}
+
 function selectElementText(node) {
 	try {
 		var range = document.createRange();
@@ -85,14 +96,23 @@ function selectElementText(node) {
 }
 
 function create(root, version, helpers) {
+	helpers = helpers || {};
+	var canAutoUpdate = (typeof helpers.updateStart === 'function' && typeof helpers.updateStatus === 'function');
 	var updateChecked = false;
 	var latestUpdateInfo = null;
 	var stopped = false;
+	var updating = false;
+	var updatePhase = 'idle';
+	var lastStatus = null;
+	var pollTimer = null;
+	var pollFailures = 0;
+	var logExpanded = false;
+
 	var trigger = el('button', 'mf-update-pill', '');
 	trigger.type = 'button';
 	trigger.style.display = 'none';
 	dom.setTooltip(trigger, '查看新版本更新说明', 'bottom');
-	trigger.onclick = function() { open(latestUpdateInfo); };
+	trigger.onclick = function() { open(latestUpdateInfo, false); };
 
 	var openState = false;
 	var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
@@ -125,22 +145,348 @@ function create(root, version, helpers) {
 	add(cmdBox, [cmdCode, copyCmdBtn]);
 	cmdBox.style.display = 'none';
 
+	var progressBox = el('div', 'mf-upd-progress');
+	progressBox.style.display = 'none';
+	var progressText = el('span', 'mf-upd-progress-text', '');
+	var progressPct = el('span', 'mf-upd-progress-pct', '0%');
+	var barFill = el('div', 'mf-upd-bar-fill');
+	barFill.style.width = '0%';
+	var barTrack = add(el('div', 'mf-upd-bar-track'), [barFill]);
+	var resultText = el('div', 'mf-upd-result', '');
+	resultText.style.display = 'none';
+	var logToggleBtn = el('button', 'mf-upd-log-toggle', '查看详细日志');
+	logToggleBtn.type = 'button';
+	logToggleBtn.style.display = 'none';
+	var logPre = el('pre', 'mf-upd-log', '');
+	logPre.tabIndex = 0;
+	logPre.setAttribute('aria-label', '安装日志');
+	logPre.style.display = 'none';
+	add(progressBox, [
+		add(el('div', 'mf-upd-progress-head'), [progressText, progressPct]),
+		barTrack,
+		resultText,
+		logToggleBtn,
+		logPre
+	]);
+
 	var body = add(el('div', 'mf-upd-body'), [
 		add(el('div', 'mf-upd-meta'), [verBadge, dateEl]),
+		progressBox,
 		notesList,
 		cmdBox
 	]);
 
 	var ignoreBtn = el('button', 'mf-btn mf-btn-sm', '忽略此版本');
 	ignoreBtn.type = 'button';
-	var goLink = el('a', 'mf-btn mf-btn-sm mf-primary mf-upd-go', '前往发布页 ↗');
+	var goLink = el('a', canAutoUpdate ? 'mf-btn mf-btn-sm mf-upd-go' : 'mf-btn mf-btn-sm mf-primary mf-upd-go', '前往发布页 ↗');
 	goLink.target = '_blank';
 	goLink.rel = 'noreferrer';
-	var foot = add(el('div', 'mf-upd-foot'), [ignoreBtn, goLink]);
+	var installBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '立即下载并更新');
+	installBtn.type = 'button';
+	installBtn.style.display = canAutoUpdate ? '' : 'none';
+	var reloadBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '立即刷新页面');
+	reloadBtn.type = 'button';
+	reloadBtn.style.display = 'none';
+
+	var foot = add(el('div', 'mf-upd-foot'), [ignoreBtn, goLink, installBtn, reloadBtn]);
 
 	add(modal, [head, body, foot]);
 	backdrop.appendChild(modal);
 	root.appendChild(backdrop);
+
+	function clearUpdateCache() {
+		try {
+			localStorage.removeItem('maofan-update-cache');
+			localStorage.removeItem('maofan-update-dismissed');
+		} catch (e) {}
+	}
+
+	function reloadPage() {
+		clearUpdateCache();
+		if (typeof helpers.reload === 'function') {
+			helpers.reload();
+			return;
+		}
+		try {
+			if (typeof L !== 'undefined' && L.ui && L.ui.menu && typeof L.ui.menu.flushCache === 'function')
+				L.ui.menu.flushCache();
+		} catch (e) {}
+		if (typeof location !== 'undefined' && typeof location.reload === 'function')
+			location.reload();
+	}
+
+	function syncTriggerForUpdate() {
+		if (updating) {
+			var pct = lastStatus && typeof lastStatus.progress === 'number' ? Math.max(0, Math.min(100, Math.round(lastStatus.progress))) : 0;
+			setText(trigger, '正在更新 ' + pct + '%…');
+			trigger.classList.add('is-updating');
+			trigger.style.display = '';
+			dom.setTooltip(trigger, '点击查看实时更新进度', 'bottom');
+			return;
+		}
+		trigger.classList.remove('is-updating');
+		if (updatePhase === 'done') {
+			var ver = (lastStatus && lastStatus.target_version) || (latestUpdateInfo && latestUpdateInfo.version) || '';
+			setText(trigger, ver ? ('已更新至 v' + ver + ' · 刷新') : '更新完成 · 刷新');
+			trigger.style.display = '';
+			dom.setTooltip(trigger, '更新已完成，点击查看结果并刷新页面', 'bottom');
+			return;
+		}
+		dom.setTooltip(trigger, '查看新版本更新说明', 'bottom');
+		if (latestUpdateInfo && core.compareVersion(latestUpdateInfo.version, version) > 0) {
+			var dismissed = '';
+			try { dismissed = localStorage.getItem('maofan-update-dismissed') || ''; } catch (e) {}
+			if (dismissed === latestUpdateInfo.version) {
+				trigger.style.display = 'none';
+			} else {
+				setText(trigger, '新版本 v' + latestUpdateInfo.version + ' ↑');
+				trigger.style.display = '';
+			}
+		} else {
+			trigger.style.display = 'none';
+		}
+	}
+
+	function renderProgress(st) {
+		lastStatus = st || null;
+		if (!st || st.state === 'idle') {
+			progressBox.style.display = 'none';
+			installBtn.style.display = canAutoUpdate ? '' : 'none';
+			installBtn.disabled = false;
+			setText(installBtn, '立即下载并更新');
+			reloadBtn.style.display = 'none';
+			ignoreBtn.style.display = '';
+			ignoreBtn.disabled = false;
+			syncTriggerForUpdate();
+			return;
+		}
+		var state = st.state || 'checking';
+		var pct = typeof st.progress === 'number' ? Math.max(0, Math.min(100, Math.round(st.progress))) : 0;
+		progressBox.style.display = '';
+		progressBox.className = 'mf-upd-progress'
+			+ (state === 'done' ? ' is-ok' : (state === 'error' ? ' is-err' : ' is-running'));
+		setText(progressText, st.step || (state === 'done' ? '更新完成' : (state === 'error' ? '更新失败' : '正在更新…')));
+		setText(progressPct, pct + '%');
+		barFill.style.width = pct + '%';
+
+		if (state === 'done') {
+			var verStr = st.target_version ? ('v' + st.target_version) : '最新版本';
+			var verifyTag = st.verified ? '（已通过 SHA-256 校验）' : '（安装包完整性校验通过）';
+			setText(resultText, '已成功更新至 ' + verStr + verifyTag + '，请刷新页面加载新版本。');
+			resultText.style.display = '';
+			installBtn.style.display = 'none';
+			ignoreBtn.style.display = 'none';
+			reloadBtn.style.display = '';
+		} else if (state === 'error') {
+			setText(resultText, st.error || '自动更新失败，请查看日志或手动下载上传安装');
+			resultText.style.display = '';
+			installBtn.style.display = canAutoUpdate ? '' : 'none';
+			installBtn.disabled = false;
+			setText(installBtn, '重试更新');
+			ignoreBtn.style.display = '';
+			ignoreBtn.disabled = false;
+			reloadBtn.style.display = 'none';
+		} else {
+			resultText.style.display = 'none';
+			installBtn.style.display = canAutoUpdate ? '' : 'none';
+			installBtn.disabled = true;
+			setText(installBtn, '更新中…');
+			ignoreBtn.style.display = '';
+			ignoreBtn.disabled = true;
+			reloadBtn.style.display = 'none';
+		}
+
+		var hasLog = !!(st.log && String(st.log).trim());
+		logToggleBtn.setAttribute('aria-expanded', String(hasLog && logExpanded));
+		if (hasLog) {
+			setText(logPre, String(st.log));
+			logToggleBtn.style.display = '';
+			setText(logToggleBtn, logExpanded ? '收起详细日志' : '查看详细日志');
+			logPre.style.display = logExpanded ? '' : 'none';
+		} else {
+			logToggleBtn.style.display = 'none';
+			logPre.style.display = 'none';
+		}
+
+		if (st.target_version)
+			setText(verBadge, 'v' + version + ' → v' + st.target_version);
+
+		syncTriggerForUpdate();
+	}
+
+	logToggleBtn.onclick = function() {
+		logExpanded = !logExpanded;
+		logToggleBtn.setAttribute('aria-expanded', String(logExpanded));
+		setText(logToggleBtn, logExpanded ? '收起详细日志' : '查看详细日志');
+		logPre.style.display = logExpanded ? '' : 'none';
+	};
+
+	function stopPolling() {
+		if (pollTimer) {
+			clearTimeout(pollTimer);
+			pollTimer = null;
+		}
+	}
+
+	function schedulePoll(delayMs) {
+		stopPolling();
+		if (stopped || !updating)
+			return;
+		pollTimer = setTimeout(pollOnce, delayMs);
+	}
+
+	function finishWithStatus(st) {
+		stopPolling();
+		updating = false;
+		updatePhase = st.state;
+		if (st.state === 'done') {
+			clearUpdateCache();
+			renderProgress(st);
+			if (!openState && typeof dom.toast === 'function') {
+				dom.toast({
+					message: 'MaoFan 已更新至 v' + (st.target_version || '') + '，请刷新页面生效',
+					tone: 'ok',
+					duration: 8000,
+					actionLabel: '立即刷新',
+					onAction: reloadPage
+				});
+			}
+		} else {
+			renderProgress(st);
+			if (!openState && typeof dom.toast === 'function') {
+				dom.toast({
+					message: '自动更新失败：' + (st.error || '请查看详情'),
+					tone: 'danger',
+					duration: 7000,
+					actionLabel: '查看详情',
+					onAction: function() { open(latestUpdateInfo, false); }
+				});
+			}
+		}
+	}
+
+	function pollOnce() {
+		if (stopped || !canAutoUpdate)
+			return;
+		Promise.resolve(helpers.updateStatus()).then(function(st) {
+			if (stopped)
+				return;
+			pollFailures = 0;
+			if (!st || typeof st !== 'object') {
+				schedulePoll(1200);
+				return;
+			}
+			var state = st.state || (st.running ? 'checking' : 'idle');
+			if (state === 'done' || state === 'error') {
+				finishWithStatus(st);
+				return;
+			}
+			if (ACTIVE_PHASES[state] || st.running) {
+				updating = true;
+				updatePhase = state;
+				renderProgress(st);
+				schedulePoll(1000);
+				return;
+			}
+			updating = false;
+			updatePhase = 'idle';
+			renderProgress(null);
+		}).catch(function() {
+			if (stopped || !updating)
+				return;
+			pollFailures++;
+			if (pollFailures <= MAX_POLL_RETRIES) {
+				var waitStep = updatePhase === 'installing'
+					? '正在安装并重载服务，等待路由器恢复响应…'
+					: '正在等待路由器响应…';
+				renderProgress(Object.assign({}, lastStatus || {}, {
+					state: updatePhase === 'idle' ? 'checking' : updatePhase,
+					progress: (lastStatus && typeof lastStatus.progress === 'number') ? lastStatus.progress : 85,
+					step: waitStep
+				}));
+				schedulePoll(1200);
+				return;
+			}
+			finishWithStatus(Object.assign({}, lastStatus || {}, {
+				state: 'error',
+				progress: (lastStatus && typeof lastStatus.progress === 'number') ? lastStatus.progress : 0,
+				step: '状态查询超时',
+				error: '路由器长时间未响应更新状态，请刷新页面确认当前版本或查看系统日志'
+			}));
+		});
+	}
+
+	function attachRunning() {
+		if (!canAutoUpdate || updating || stopped)
+			return;
+		updating = true;
+		updatePhase = 'checking';
+		pollFailures = 0;
+		renderProgress({
+			state: 'checking',
+			progress: 5,
+			step: '正在同步后台更新进度…'
+		});
+		pollOnce();
+	}
+
+	function startUpdate() {
+		if (!canAutoUpdate || updating || stopped)
+			return Promise.resolve(false);
+		updating = true;
+		updatePhase = 'checking';
+		pollFailures = 0;
+		logExpanded = false;
+		body.scrollTop = 0;
+		var targetVer = (latestUpdateInfo && latestUpdateInfo.version) ? latestUpdateInfo.version : '';
+		renderProgress({
+			state: 'checking',
+			progress: 5,
+			step: '正在向路由器发送更新指令…',
+			target_version: targetVer
+		});
+		return Promise.resolve(helpers.updateStart(targetVer)).then(function(res) {
+			if (stopped)
+				return false;
+			if (res && res.started === true) {
+				renderProgress({
+					state: 'checking',
+					progress: 8,
+					step: '已启动更新任务，正在获取发布信息…',
+					target_version: targetVer
+				});
+				schedulePoll(600);
+				return true;
+			}
+			var reason = (res && res.reason) ? String(res.reason) : '无法启动自动更新';
+			if (reason.indexOf('正在进行') >= 0) {
+				pollOnce();
+				return true;
+			}
+			finishWithStatus({
+				state: 'error',
+				progress: 0,
+				step: '无法启动更新',
+				error: reason,
+				target_version: targetVer
+			});
+			return false;
+		}).catch(function(err) {
+			if (stopped)
+				return false;
+			finishWithStatus({
+				state: 'error',
+				progress: 0,
+				step: '无法启动更新',
+				error: formatRpcError(err),
+				target_version: targetVer
+			});
+			return false;
+		});
+	}
+
+	installBtn.onclick = function() { startUpdate(); };
+	reloadBtn.onclick = reloadPage;
 
 	function close() {
 		if (!openState)
@@ -173,6 +519,8 @@ function create(root, version, helpers) {
 	};
 
 	ignoreBtn.onclick = function() {
+		if (updating)
+			return;
 		if (latestUpdateInfo && latestUpdateInfo.version) {
 			try { localStorage.setItem('maofan-update-dismissed', latestUpdateInfo.version); } catch (e) {}
 		}
@@ -180,30 +528,45 @@ function create(root, version, helpers) {
 		close();
 	};
 
-	function open(info) {
-		if (!info)
+	function open(info, autoStart) {
+		var displayInfo = info;
+		if (!displayInfo && lastStatus) {
+			displayInfo = {
+				version: lastStatus.target_version || version,
+				date: '',
+				notes: ['正在路由器后台执行在线更新任务，请保持供电与网络连接。'],
+				release_url: DEFAULT_RELEASES_PAGE,
+				install_cmd: ''
+			};
+		}
+		if (!displayInfo)
 			return;
-		setText(verBadge, 'v' + version + ' → v' + info.version);
-		setText(dateEl, info.date ? ('发布于 ' + info.date) : '');
-		var notes = Array.isArray(info.notes) && info.notes.length ? info.notes : ['此版本未提供更新说明，可前往发布页查看。'];
+		setText(verBadge, 'v' + version + ' → v' + displayInfo.version);
+		setText(dateEl, displayInfo.date ? ('发布于 ' + displayInfo.date) : '');
+		var notes = Array.isArray(displayInfo.notes) && displayInfo.notes.length ? displayInfo.notes : ['此版本未提供更新说明，可前往发布页查看。'];
 		notesList.replaceChildren();
 		notes.forEach(function(item) {
 			notesList.appendChild(el('li', '', item));
 		});
 		notesList.scrollTop = 0;
 		body.scrollTop = 0;
-		if (info.install_cmd) {
-			setText(cmdCode, info.install_cmd);
+		if (displayInfo.install_cmd) {
+			setText(cmdCode, displayInfo.install_cmd);
 			cmdBox.style.display = '';
 		} else {
 			cmdBox.style.display = 'none';
 		}
-		if (info.release_url) {
-			goLink.href = info.release_url;
+		if (displayInfo.release_url) {
+			goLink.href = displayInfo.release_url;
 			goLink.style.display = '';
 		} else {
 			goLink.style.display = 'none';
 		}
+		if (!updating && updatePhase === 'idle')
+			renderProgress(null);
+		else if (lastStatus)
+			renderProgress(lastStatus);
+
 		if (!openState) {
 			openState = true;
 			helpers.lockScroll();
@@ -212,6 +575,8 @@ function create(root, version, helpers) {
 		requestAnimationFrame(function() {
 			backdrop.classList.add('is-open');
 		});
+		if (autoStart === true && canAutoUpdate && !updating && updatePhase !== 'done')
+			startUpdate();
 	}
 
 	function applyUpdateInfo(info, ignoreDismissed) {
@@ -219,7 +584,8 @@ function create(root, version, helpers) {
 			return false;
 		if (core.compareVersion(info.version, version) <= 0) {
 			latestUpdateInfo = info;
-			trigger.style.display = 'none';
+			if (!updating && updatePhase !== 'done')
+				trigger.style.display = 'none';
 			return false;
 		}
 		var dismissed = '';
@@ -232,6 +598,10 @@ function create(root, version, helpers) {
 			} catch (e) {}
 		}
 		latestUpdateInfo = info;
+		if (updating || updatePhase === 'done') {
+			syncTriggerForUpdate();
+			return true;
+		}
 		if (dismissed === info.version) {
 			trigger.style.display = 'none';
 			return true;
@@ -333,7 +703,8 @@ function create(root, version, helpers) {
 
 	function syncEnabled(enabled, cfgObj) {
 		if (enabled === false) {
-			trigger.style.display = 'none';
+			if (!updating && updatePhase !== 'done')
+				trigger.style.display = 'none';
 			return;
 		}
 		updateChecked = false;
@@ -341,17 +712,26 @@ function create(root, version, helpers) {
 			check(Object.assign({}, cfgObj, { enabled: true }));
 	}
 
+	function syncRunning(isRunning) {
+		if (isRunning && canAutoUpdate && !updating && updatePhase !== 'done')
+			attachRunning();
+	}
+
 	return {
 		trigger: trigger,
 		check: check,
 		checkNow: checkNow,
 		syncEnabled: syncEnabled,
-		openLatest: function() { open(latestUpdateInfo); },
+		syncRunning: syncRunning,
+		startUpdate: startUpdate,
+		openLatest: function(autoStart) { open(latestUpdateInfo, autoStart === true); },
 		getLatest: function() { return latestUpdateInfo; },
+		isUpdating: function() { return updating; },
 		close: close,
 		isOpen: function() { return openState; },
 		destroy: function() {
 			stopped = true;
+			stopPolling();
 			close();
 		}
 	};

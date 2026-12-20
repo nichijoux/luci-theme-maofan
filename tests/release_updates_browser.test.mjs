@@ -34,7 +34,10 @@ test('long release notes scroll independently of fixed actions in desktop and sh
 			notes[19] = 'x'.repeat(240);
 			window.fetch = async () => ({ ok: true, json: async () => ({ version: '1.4.7', date: '2026-12-20', notes }) });
 			window.updates = release_updates.create(document.querySelector('.mf-dashboard'), '1.4.6-r2', {
-				icon: () => dom.el('span', '', '×'), lockScroll() {}, unlockScroll() {}
+				icon: () => dom.el('span', '', '×'), lockScroll() {}, unlockScroll() {},
+				updateStart: async () => ({ started: true }),
+				updateStatus: async () => ({ state: 'done', progress: 100, verified: true,
+					target_version: '1.4.7', log: '正在校验安装包 ' + 'x'.repeat(2000) })
 			});
 			window.opened = updates.checkNow({}).then(() => updates.openLatest());
 			</script></body></html>`);
@@ -69,6 +72,23 @@ test('long release notes scroll independently of fixed actions in desktop and sh
 				})()`);
 				assert.deepEqual(result, { fixed: true, inView: true, fits: true, scrollable: true,
 					focusable: true, count: 42, numbering: 'decimal' }, width + '×' + height);
+				const logged = await session.evaluate(`(async () => {
+					await updates.startUpdate();
+					const box = document.querySelector('.mf-update-modal');
+					const toggle = box.querySelector('.mf-upd-log-toggle');
+					for (let i = 0; i < 40 && toggle.style.display === 'none'; i++)
+						await new Promise(r => setTimeout(r, 50));
+					toggle.click();
+					const log = box.querySelector('.mf-upd-log');
+					const foot = box.querySelector('.mf-upd-foot');
+					log.focus();
+					log.scrollTop = log.scrollHeight;
+					box.querySelector('.mf-upd-body').scrollTop = 10000;
+					return toggle.getAttribute('aria-expanded') === 'true' && log.scrollTop > 0 &&
+						log.scrollWidth <= log.clientWidth + 1 && log.clientHeight <= 150 &&
+						foot.getBoundingClientRect().bottom <= innerHeight && foot.innerText.includes('立即刷新页面');
+				})()`);
+				assert.ok(logged, 'expanded installation log at width ' + width);
 			} finally {
 				await session.close();
 			}

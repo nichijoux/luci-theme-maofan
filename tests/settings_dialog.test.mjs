@@ -116,11 +116,13 @@ test('ubus errors and invalid replies never apply settings', async () => {
 
 test('manual update check button shows latest, available update, and error states', async () => {
 	let opened = 0;
+	let started = 0;
 	let result = { status: 'latest', current: '1.4.2-r4', latest: '1.4.2-r4', releaseUrl: 'https://github.com/nichijoux/luci-theme-maofan/releases' };
 	const fixture = mount({ ok: true, settings: {} }, {
 		version: '1.4.2-r4',
 		checkUpdate: async () => result,
-		openUpdate: () => { opened++; }
+		openUpdate: () => { opened++; },
+		startUpdate: () => { started++; }
 	});
 	fixture.view.open({});
 	assert.equal(fixture.updateStatus.style.display, 'none');
@@ -140,7 +142,12 @@ test('manual update check button shows latest, available update, and error state
 	await fixture.checkUpdateBtn.onclick();
 	assert.match(fixture.updateStatus.className, /is-info/);
 	assert.equal(fixture.updateStatus.children[0].textContent, '发现新版本 v1.4.3-r1（2026-12-08）');
-	const detailBtn = fixture.updateStatus.children[1].children.find(n => n.tag === 'button');
+	const autoBtn = fixture.updateStatus.children[1].children.find(n => n.tag === 'button' && n.textContent === '自动更新');
+	const detailBtn = fixture.updateStatus.children[1].children.find(n => n.tag === 'button' && n.textContent === '查看说明');
+	assert.ok(autoBtn);
+	assert.ok(detailBtn);
+	autoBtn.onclick();
+	assert.equal(started, 1);
 	detailBtn.onclick();
 	assert.equal(opened, 1);
 

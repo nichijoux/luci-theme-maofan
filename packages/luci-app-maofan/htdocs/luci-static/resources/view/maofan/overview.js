@@ -69,6 +69,21 @@ var nat = rpc.declare({
 	expect: {}
 });
 
+var updateStart = rpc.declare({
+	object: 'maofan',
+	method: 'update_start',
+	params: ['target_version'],
+	expect: {},
+	reject: true
+});
+
+var updateStatus = rpc.declare({
+	object: 'maofan',
+	method: 'update_status',
+	expect: {},
+	reject: true
+});
+
 var reboot = rpc.declare({
 	object: 'system',
 	method: 'reboot',
@@ -170,6 +185,10 @@ return view.extend({
 				connectionsGraph: resolveMenuUrl(menuTree, ['admin/status/connections_graph'], 'admin/status/connections_graph')
 			},
 			nat: nat,
+			updateStart: function(targetVersion) {
+				return updateStart(targetVersion || '');
+			},
+			updateStatus: updateStatus,
 			rebootNow: function() {
 				return reboot().then(function() {
 					ui.awaitReconnect();

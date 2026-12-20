@@ -107,6 +107,15 @@ function create(root, saveSettings, helpers, onSaved) {
 			cls += 'is-info';
 			var dateNote = (result.info && result.info.date) ? ('（' + result.info.date + '）') : '';
 			textNode = el('span', '', '发现新版本 v' + result.latest + dateNote);
+			if (typeof helpers.startUpdate === 'function') {
+				var autoBtn = el('button', 'mf-set-update-link', '自动更新');
+				autoBtn.type = 'button';
+				autoBtn.onclick = function() {
+					close();
+					helpers.startUpdate();
+				};
+				actions.push(autoBtn);
+			}
 			if (typeof helpers.openUpdate === 'function') {
 				var detailBtn = el('button', 'mf-set-update-link', '查看说明');
 				detailBtn.type = 'button';

@@ -396,7 +396,11 @@ function mount(root, api) {
 			copyText: copyText,
 			formatWanProto: formatWanProto
 		};
-		releaseUpdate = releaseUpdates.create(root, VERSION, overlayHelpers);
+		var updateHelpers = Object.assign({}, overlayHelpers, {
+			updateStart: api.updateStart,
+			updateStatus: api.updateStatus
+		});
+		releaseUpdate = releaseUpdates.create(root, VERSION, updateHelpers);
 		ui.topLeft.appendChild(releaseUpdate.trigger);
 		var settingsHelpers = Object.assign({}, overlayHelpers, {
 			version: VERSION,
@@ -404,8 +408,11 @@ function mount(root, api) {
 				return releaseUpdate.checkNow(latest && latest.update);
 			},
 			openUpdate: function() {
-				releaseUpdate.openLatest();
-			}
+				releaseUpdate.openLatest(false);
+			},
+			startUpdate: typeof api.updateStart === 'function' ? function() {
+				releaseUpdate.openLatest(true);
+			} : null
 		});
 		settingsModal = settingsDialog.create(root, api.settingsSave, settingsHelpers, onSettingsSaved);
 		connModal = connections.createConnectionsModal(root, api, overlayHelpers, {
@@ -621,6 +628,8 @@ function mount(root, api) {
 		setText(ui.modelEl, boardInfo.model(s.board));
 		if (s.update)
 			releaseUpdate.check(s.update);
+		if (s.update_running && typeof releaseUpdate.syncRunning === 'function')
+			releaseUpdate.syncRunning(true);
 
 		var wanSummary = core.summarizeWans(s.wans, s.wan);
 		var isMultiWan = wanSummary.total > 1;

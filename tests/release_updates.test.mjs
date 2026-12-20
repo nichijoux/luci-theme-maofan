@@ -26,8 +26,9 @@ function element(tag, className = '', textContent = '') {
 	};
 }
 
-function mount(version, fetchImpl, initialStorage = {}) {
+function mount(version, fetchImpl, initialStorage = {}, extraHelpers = {}) {
 	const store = new Map(Object.entries(initialStorage));
+	const toasts = [];
 	const localStorage = {
 		getItem: key => (store.has(key) ? store.get(key) : null),
 		setItem: (key, val) => store.set(key, String(val)),
@@ -41,7 +42,8 @@ function mount(version, fetchImpl, initialStorage = {}) {
 		},
 		setText(node, text) { node.textContent = text; },
 		setTooltip() {},
-		dismissOnBackdrop() {}
+		dismissOnBackdrop() {},
+		toast(opts) { toasts.push(opts); }
 	};
 	const baseclass = { extend: value => value };
 	const timers = [];
@@ -59,21 +61,33 @@ function mount(version, fetchImpl, initialStorage = {}) {
 			this.abort = () => {};
 		},
 		(fn, ms) => {
-			timers.push({ fn, ms });
+			timers.push({ fn, ms, cleared: false });
 			return timers.length;
 		},
-		() => {},
+		id => {
+			if (timers[id - 1])
+				timers[id - 1].cleared = true;
+		},
 		fn => fn()
 	);
 	const root = element('div');
-	const helpers = {
+	const helpers = Object.assign({
 		icon: () => element('svg'),
 		lockScroll() {},
 		unlockScroll() {},
 		copyText: async () => true
-	};
+	}, extraHelpers);
 	const instance = mod.create(root, version, helpers);
-	return { mod, instance, store, timers, root };
+	function allNodes() {
+		const out = [];
+		const walk = n => {
+			out.push(n);
+			(n.children || []).forEach(walk);
+		};
+		walk(root);
+		return out;
+	}
+	return { mod, instance, store, timers, root, toasts, allNodes };
 }
 
 test('normalizeUpdatePayload parses GitHub releases/latest payload and cleans markdown notes', () => {
@@ -97,8 +111,8 @@ test('long releases keep every line in a keyboard-scrollable ordered list with s
 	}));
 	await fixture.instance.checkNow({});
 	fixture.instance.openLatest();
-	const modal = fixture.root.children[0].children[0];
-	const list = modal.children[1].children.find(n => n.className === 'mf-upd-notes');
+	const modal = fixture.allNodes().find(n => n.className === 'mf-modal mf-update-modal');
+	const list = fixture.allNodes().find(n => n.className === 'mf-upd-notes');
 	assert.deepEqual(modal.children.map(n => n.className), ['mf-modal-head', 'mf-upd-body', 'mf-upd-foot']);
 	assert.equal(list.tag, 'ol');
 	assert.equal(list.tabIndex, 0);
@@ -217,4 +231,132 @@ test('legacy upstream update URLs automatically redirect to nichijoux repository
 	assert.equal(res.status, 'update');
 	assert.equal(res.latest, '1.4.6');
 	assert.equal(res.releaseUrl, 'https://github.com/nichijoux/luci-theme-maofan/releases/tag/v1.4.6');
+});
+
+test('auto-update starts backend task, tolerates transient install poll errors, clears cache and reloads', async () => {
+	const url = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';
+	const startedTargets = [];
+	let reloaded = 0;
+	const statusQueue = [
+		async () => ({ running: true, state: 'downloading', progress: 45, step: '正在下载 luci-theme-maofan (2/3)…', target_version: '1.4.7-r1' }),
+		async () => ({ running: true, state: 'installing', progress: 85, step: '正在通过 opkg 安装更新…', target_version: '1.4.7-r1' }),
+		async () => { throw new Error('rpcd reloading'); },
+		async () => ({ running: false, state: 'done', progress: 100, step: '更新完成，请刷新页面生效', target_version: '1.4.7-r1', verified: true, log: '[MaoFan] 已成功更新至 v1.4.7-r1' })
+	];
+	const fixture = mount('1.4.6-r2', async () => ({
+		ok: true,
+		status: 200,
+		json: async () => ({
+			tag_name: 'v1.4.7-r1',
+			published_at: '2026-12-10T00:00:00Z',
+			html_url: 'https://github.com/nichijoux/luci-theme-maofan/releases/tag/v1.4.7-r1',
+			body: '- 支持一键自动下载更新'
+		})
+	}), {}, {
+		updateStart: async target => {
+			startedTargets.push(target);
+			return { started: true };
+		},
+		updateStatus: async () => statusQueue.shift()(),
+		reload: () => { reloaded++; }
+	});
+
+	await fixture.instance.checkNow({ url });
+	assert.equal(fixture.store.has('maofan-update-cache'), true);
+	fixture.instance.openLatest(false);
+
+	const nodes = fixture.allNodes();
+	const installBtn = nodes.find(n => n.tag === 'button' && n.textContent === '立即下载并更新');
+	const reloadBtn = nodes.find(n => n.tag === 'button' && n.textContent === '立即刷新页面');
+	const progressBox = nodes.find(n => n.className.startsWith('mf-upd-progress'));
+	const progressText = nodes.find(n => n.className === 'mf-upd-progress-text');
+	const resultText = nodes.find(n => n.className === 'mf-upd-result');
+	const logToggle = nodes.find(n => n.className === 'mf-upd-log-toggle');
+	const logPre = nodes.find(n => n.className === 'mf-upd-log');
+
+	assert.ok(installBtn);
+	assert.equal(installBtn.style.display, '');
+	assert.equal(reloadBtn.style.display, 'none');
+
+	await fixture.instance.startUpdate();
+	assert.deepEqual(startedTargets, ['1.4.7-r1']);
+	assert.equal(fixture.instance.isUpdating(), true);
+	assert.equal(installBtn.disabled, true);
+
+	async function runNextTimer() {
+		const entry = fixture.timers.find(t => !t.cleared && !t.ran);
+		assert.ok(entry, 'expected scheduled poll timer');
+		entry.ran = true;
+		entry.fn();
+		await new Promise(r => setImmediate(r));
+	}
+
+	await runNextTimer(); // downloading 45%
+	assert.equal(fixture.instance.trigger.textContent, '正在更新 45%…');
+	assert.equal(progressBox.style.display, '');
+
+	await runNextTimer(); // installing 85%
+	assert.match(progressText.textContent, /opkg/);
+
+	await runNextTimer(); // transient rpcd reload failure -> must keep polling
+	assert.equal(fixture.instance.isUpdating(), true);
+	assert.match(progressText.textContent, /重载服务/);
+
+	await runNextTimer(); // done 100%
+	assert.equal(fixture.instance.isUpdating(), false);
+	assert.match(progressBox.className, /is-ok/);
+	assert.match(resultText.textContent, /SHA-256/);
+	assert.equal(reloadBtn.style.display, '');
+	assert.equal(installBtn.style.display, 'none');
+	assert.equal(fixture.store.has('maofan-update-cache'), false);
+	assert.equal(logToggle.style.display, '');
+	assert.equal(logPre.style.display, 'none');
+	logToggle.onclick();
+	assert.equal(logPre.style.display, '');
+	assert.match(logPre.textContent, /1\.4\.7-r1/);
+
+	reloadBtn.onclick();
+	assert.equal(reloaded, 1);
+});
+
+test('auto-update reports permission/runtime errors, allows retry, and notifies via toast when modal is closed', async () => {
+	const fixture = mount('1.4.6-r2', async () => ({
+		ok: true,
+		status: 200,
+		json: async () => ({ tag_name: 'v1.4.7-r1', html_url: 'https://github.com/nichijoux/luci-theme-maofan/releases/tag/v1.4.7-r1' })
+	}), {}, {
+		updateStart: async () => { throw new Error('Access denied'); },
+		updateStatus: async () => ({ running: false, state: 'idle' })
+	});
+
+	await fixture.instance.checkNow({ url: 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest' });
+	const ok = await fixture.instance.startUpdate();
+	assert.equal(ok, false);
+	assert.equal(fixture.instance.isUpdating(), false);
+	assert.equal(fixture.toasts.length, 1);
+	assert.equal(fixture.toasts[0].tone, 'danger');
+	assert.match(fixture.toasts[0].message, /无自动更新权限/);
+
+	const nodes = fixture.allNodes();
+	const retryBtn = nodes.find(n => n.tag === 'button' && n.textContent === '重试更新');
+	assert.ok(retryBtn);
+	assert.equal(retryBtn.disabled, false);
+});
+
+test('syncRunning attaches to an already-running background update from snapshot', async () => {
+	let statusCalls = 0;
+	const fixture = mount('1.4.6-r2', async () => ({ ok: true, status: 200, json: async () => ({}) }), {}, {
+		updateStart: async () => ({ started: true }),
+		updateStatus: async () => {
+			statusCalls++;
+			return { running: true, state: 'downloading', progress: 60, step: '正在下载…', target_version: '1.4.7-r1' };
+		}
+	});
+	fixture.instance.syncRunning(true);
+	await new Promise(r => setImmediate(r));
+	assert.equal(statusCalls, 1);
+	assert.equal(fixture.instance.isUpdating(), true);
+	assert.equal(fixture.instance.trigger.style.display, '');
+	assert.equal(fixture.instance.trigger.textContent, '正在更新 60%…');
+	fixture.instance.destroy();
 });
