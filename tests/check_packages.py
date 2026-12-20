@@ -97,7 +97,7 @@ def main():
 					depends = re.search(r'^Depends: (.+)$', control, re.M)
 					assert depends and 'rpcd-mod-rrdns' in depends[1].split(', '), 'Missing upstream DNS runtime dependency'
 					postinst = c.extractfile('./postinst').read()
-					for parameter in ('oui_icons', 'wifi_query', 'graph', 'scope', 'target', 'update_start', 'update_status'):
+					for parameter in ('oui_icons', 'wifi_query', 'graph', 'scope', 'target', 'update_start', 'update_status', 'release_latest'):
 						assert f'"{parameter}"'.encode() in postinst, f'Missing {parameter} RPC upgrade probe'
 					prerm_bytes = c.extractfile('./prerm').read()
 					assert b'[ "$1" = upgrade ] || /etc/init.d/maofan-collector disable' in prerm_bytes

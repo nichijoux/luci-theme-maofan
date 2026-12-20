@@ -12,7 +12,7 @@ acquire_lock() {
  rmdir "$lock/reap" && rmdir "$lock" && mkdir "$lock" 2>/dev/null
 }
 case "$1" in
- list) echo '{"snapshot":{"history":true},"connections":{"ip":"","proto":"","state":"","q":"","limit":200,"graph":"","scope":"","target":""},"device_save":{"mac":"","name":"","icon":""},"static_ip_get":{"mac":""},"static_ip_save":{"mac":"","action":"","ip":"","name":"","gateway_mode":"","dns_mode":"","dns":""},"settings_save":{"wan":"","wifi_query":"","nav_layout":"","temp_layout":"","brand_title":"","wallpaper_mode":"","update_check":true,"oui_icons":true},"network_get":{"key":""},"network_save":{"key":"","value":"","previous":""},"nat_start":{},"update_status":{},"update_start":{"target_version":""}}' ;;
+ list) echo '{"snapshot":{"history":true},"connections":{"ip":"","proto":"","state":"","q":"","limit":200,"graph":"","scope":"","target":""},"device_save":{"mac":"","name":"","icon":""},"static_ip_get":{"mac":""},"static_ip_save":{"mac":"","action":"","ip":"","name":"","gateway_mode":"","dns_mode":"","dns":""},"settings_save":{"wan":"","wifi_query":"","nav_layout":"","temp_layout":"","brand_title":"","wallpaper_mode":"","update_check":true,"oui_icons":true},"network_get":{"key":""},"network_save":{"key":"","value":"","previous":""},"nat_start":{},"release_latest":{},"update_status":{},"update_start":{"target_version":""}}' ;;
  call)
   case "$2" in
    snapshot) exec /usr/bin/lua /usr/share/maofan/snapshot.lua ;;
@@ -29,6 +29,7 @@ case "$1" in
       printf '%s\n' "$!" > /tmp/maofan-nat.lock/pid
       echo '{"started":true}'
     else echo '{"started":false,"reason":"检测正在进行"}'; fi ;;
+   release_latest) exec /usr/bin/lua /usr/share/maofan/self_update.lua latest ;;
    update_status) exec /usr/bin/lua /usr/share/maofan/self_update.lua status ;;
    update_start)
     if acquire_lock /tmp/maofan-update.lock; then

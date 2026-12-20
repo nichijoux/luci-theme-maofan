@@ -130,11 +130,19 @@ config main 'main'
 	option wallpaper_url ''                                     # wallpaper_mode='custom' 时的图片 API 地址
 	option oui_icons '0'                                        # 可选系统 OUI 品牌图标，默认关闭
 	option update_check '1'                                     # 浏览器端 24h 更新检查（设为 0 关闭）
-	option update_url 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest'
+	option update_url 'https://github.com/nichijoux/luci-theme-maofan/releases/latest'
 ```
 
 - **本地登录页壁纸**：将 `.jpg` / `.jpeg` / `.png` / `.webp` 放入 `/www/luci-static/maofan/background/` 即可优先随机轮播。
 - **本地 OUI 品牌图标**：在仪表盘设置开启后，自动复用 `/www/luci-static/resources/oui/` 中的本地 SVG/PNG，加载失败自动回退内置彩色图标。
+
+### 检查更新
+
+默认通过路由器访问本仓库的 [最新正式发布页](https://github.com/nichijoux/luci-theme-maofan/releases/latest)，读取重定向中的版本号，无需 GitHub API 或令牌。未安装 curl 时，使用 uclient-fetch 或 wget 读取页面中的正式标签。建议安装 CA 证书并保持系统时间准确。
+
+- 仪表盘与主题页脚共用检查结果。自动检查缓存 24 小时，手动检查可刷新日缓存，连续 60 秒内复用结果。只安装主题时，检查依赖当前 LuCI 账号已有的命令执行权限。
+- 打开更新说明时才按版本标签读取 `CHANGELOG.md`，获取失败可直接查看发布页。安装前重新确认正式标签并校验 SHA-256，旧版没有校验清单时读取发布附件的摘要。无法验证时停止安装。
+- 自定义 `update_url` 仍应提供 JSON 格式的发布信息。旧版默认 API 地址会自动迁移。
 
 ### 自动识别与统计说明
 

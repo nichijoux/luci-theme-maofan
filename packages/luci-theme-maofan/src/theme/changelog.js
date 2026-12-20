@@ -4,7 +4,7 @@ function mountThemeChangelog() {
 	if (!trigger || !dialog)
 		return;
 
-	var DEFAULT_API = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';
+	var DEFAULT_UPDATE_URL = 'https://github.com/nichijoux/luci-theme-maofan/releases/latest';
 	var DEFAULT_RELEASES = 'https://github.com/nichijoux/luci-theme-maofan/releases';
 	var LEGACY_UPSTREAM_RE = /^https?:\/\/(?:[^/]*\.)?mao\.fan\/|^https?:\/\/(?:api\.)?github\.com\/(?:repos\/)?huladabang\/luci-theme-maofan(?:\/|$)/i;
 	var ACTIVE_STATES = { checking: true, downloading: true, verifying: true, installing: true };
@@ -12,8 +12,9 @@ function mountThemeChangelog() {
 
 	function resolveUpdateUrl(raw) {
 		var u = String(raw || '').trim();
-		if (!u || !/^https?:\/\//i.test(u) || LEGACY_UPSTREAM_RE.test(u))
-			return DEFAULT_API;
+		if (!u || !/^https?:\/\//i.test(u) || LEGACY_UPSTREAM_RE.test(u) ||
+			/^https?:\/\/(?:api\.github\.com\/repos|github\.com)\/nichijoux\/luci-theme-maofan\/releases\/latest\/?$/i.test(u))
+			return DEFAULT_UPDATE_URL;
 		return u;
 	}
 
@@ -140,6 +141,56 @@ function mountThemeChangelog() {
 		box.hidden = false;
 	}
 
+	// Theme-only installs do not include the dashboard module or its RPC.
+	function standaloneCheck(url) {
+		var key = 'maofan-theme-release';
+		try {
+			var last = JSON.parse(localStorage.getItem(key) || 'null');
+			if (last && last.url === url && Date.now() >= last.ts && Date.now() - last.ts < 60000) {
+				if (last.status) return Promise.reject({ status: last.status });
+				return Promise.resolve(last.data);
+			}
+		} catch (e) {}
+		function remember(data, status) {
+			try { localStorage.setItem(key, JSON.stringify({ url: url, ts: Date.now(), data: data, status: status })); } catch (e) {}
+		}
+		if (url === DEFAULT_UPDATE_URL) {
+			// Standalone themes can only use commands already allowed by LuCI.
+			// Never pass the configured URL or a user value to fs.exec.
+			return window.L.require('fs').then(function(fs) {
+				return fs.exec('/usr/bin/curl', ['-fsSI', '--max-time', '5', '-o', '/dev/null', '-w', '%{redirect_url}', DEFAULT_UPDATE_URL])
+					.then(function(res) {
+						if (!res || res.code !== 0) throw new Error('curl');
+						return res.stdout.trim();
+					}).catch(function() {
+						return fs.exec('/bin/uclient-fetch', ['-q', '-T', '5', '-O', '-', DEFAULT_UPDATE_URL]).then(function(res) {
+							var m = res && res.code === 0 && res.stdout.match(/<meta\s+property="og:url"\s+content="([^"]+)"/);
+							return m ? m[1] : '';
+						});
+					});
+			}).then(function(href) {
+				var m = href.match(/^(?:https:\/\/github\.com)?\/nichijoux\/luci-theme-maofan\/releases\/tag\/(v?\d+\.\d+\.\d+(?:-r\d+)?)$/i);
+				if (!m) throw new Error('tag');
+				var data = { tag_name: m[1], html_url: DEFAULT_RELEASES + '/tag/' + m[1] };
+				remember(data, 0);
+				return data;
+			});
+		}
+		var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+		var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, 10000) : null;
+		return fetch(url, { cache: 'no-cache', headers: { Accept: 'application/vnd.github+json' }, signal: ctrl ? ctrl.signal : undefined })
+			.then(function(resp) {
+				if (!resp.ok) {
+					if (resp.status === 429 || resp.status === 403) remember(null, resp.status);
+					throw { status: resp.status };
+				}
+				return resp.json();
+			}).then(function(data) {
+				if (data && (data.version || data.tag_name)) remember(data, 0);
+				return data;
+			}).finally(function() { if (timer) clearTimeout(timer); });
+	}
+
 	function bindCheckButton(btn, box) {
 		if (!btn || !box)
 			return;
@@ -260,42 +311,30 @@ function mountThemeChangelog() {
 			var current = (dialog.getAttribute('data-version') || '').trim().replace(/^v/i, '');
 			var url = resolveUpdateUrl(dialog.getAttribute('data-update-url'));
 			var fallbackUrl = releasesPage(url);
-			if (typeof fetch !== 'function' || !/^https?:\/\//i.test(url)) {
+			if ((url !== DEFAULT_UPDATE_URL && typeof fetch !== 'function') || !/^https?:\/\//i.test(url)) {
 				renderStatus(box, 'err', '检查失败：当前环境不支持在线检查', fallbackUrl, '手动查看 ↗');
 				return;
 			}
 			checking = true;
 			btn.disabled = true;
 			btn.textContent = '检查中…';
-			renderStatus(box, 'muted', '正在向 GitHub 查询最新版本…');
+			renderStatus(box, 'muted', '正在查询最新正式版本…');
 
-			var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-			var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, 10000) : null;
-			fetch(url, {
-				method: 'GET',
-				cache: 'no-store',
-				headers: { Accept: 'application/vnd.github+json' },
-				signal: ctrl ? ctrl.signal : undefined
-			}).then(function(resp) {
-				if (!resp.ok) {
-					var err = new Error('HTTP ' + resp.status);
-					err.status = resp.status;
-					throw err;
+			var client = null;
+			var hasClient = dialog.getAttribute('data-release-client') === '1' && window.L && window.L.require;
+			var load = hasClient ? window.L.require('maofan.release_updates').catch(function() { return null; }) : Promise.resolve(null);
+			load.then(function(mod) {
+				if (mod && typeof mod.lookup === 'function') {
+					client = mod;
+					return mod.lookup(url, true);
 				}
-				return resp.json();
+				return standaloneCheck(url);
 			}).then(function(data) {
 				var latest = String((data && (data.version || data.tag_name)) || '').trim().replace(/^v/i, '');
 				if (!latest)
 					throw new Error('empty');
 				var date = String((data.date || (data.published_at ? String(data.published_at).slice(0, 10) : '')) || '').trim();
 				var href = String(data.release_url || data.html_url || fallbackUrl).trim();
-				try {
-					localStorage.setItem('maofan-update-cache', JSON.stringify({
-						url: url,
-						ts: Date.now(),
-						info: { version: latest, date: date, notes: [], release_url: href, install_cmd: '' }
-					}));
-				} catch (e) {}
 				if (current && compareVer(latest, current) > 0) {
 					var msgText = '发现新版本 v' + latest + (date ? ('（' + date + '）') : '');
 					renderStatus(box, 'info', msgText, href, '前往发布页 ↗');
@@ -310,17 +349,15 @@ function mountThemeChangelog() {
 					renderStatus(box, 'ok', '当前已是最新版本（v' + (current || latest) + '）', href, '发布页 ↗');
 				}
 			}).catch(function(err) {
-				var msg = (err && err.name === 'AbortError')
+				var msg = client ? client.formatFetchError(err) : (err && err.name === 'AbortError')
 					? '连接 GitHub 超时，请稍后重试'
 					: (err && err.status === 404)
 						? '仓库暂未发布正式 Release 版本'
 						: (err && (err.status === 403 || err.status === 429))
-							? 'GitHub API 请求频率受限，请稍后再试'
-							: '无法连接 GitHub，请检查当前网络环境';
+							? '更新源限制访问，请稍后再试'
+							: '无法读取更新源，请检查网络或手动查看发布页';
 				renderStatus(box, 'err', '检查失败：' + msg, fallbackUrl, '手动查看 ↗');
 			}).finally(function() {
-				if (timer)
-					clearTimeout(timer);
 				checking = false;
 				if (!updating)
 					btn.disabled = false;

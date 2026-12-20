@@ -47,10 +47,12 @@ test('rpcd/maofan list schema, maofan-run syntax and ACL permissions cover auto-
 	assert.ifError(listRes.error);
 	assert.equal(listRes.status, 0, listRes.stderr);
 	const schema = JSON.parse(listRes.stdout);
+	assert.deepEqual(schema.release_latest, {});
 	assert.deepEqual(schema.update_status, {});
 	assert.deepEqual(schema.update_start, { target_version: '' });
 
 	const acl = JSON.parse(readFileSync(join(root, 'packages/luci-app-maofan/root/usr/share/rpcd/acl.d/luci-app-maofan.json'), 'utf8'));
+	assert.ok(acl['luci-app-maofan'].read.ubus.maofan.includes('release_latest'));
 	assert.ok(acl['luci-app-maofan'].read.ubus.maofan.includes('update_status'));
 	assert.ok(!acl['luci-app-maofan'].write.ubus.maofan.includes('update_start'), 'update_start must be isolated in its own privileged ACL');
 	assert.deepEqual(acl['luci-app-maofan-update'].write.ubus.maofan, ['update_start']);

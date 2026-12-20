@@ -39,7 +39,7 @@ test('long release notes scroll independently of fixed actions in desktop and sh
 				updateStatus: async () => ({ state: 'done', progress: 100, verified: true,
 					target_version: '1.4.7', log: '正在校验安装包 ' + 'x'.repeat(2000) })
 			});
-			window.opened = updates.checkNow({}).then(() => updates.openLatest());
+			window.opened = updates.checkNow({url:'https://mirror.example.com/latest.json'}).then(() => updates.openLatest());
 			</script></body></html>`);
 		for (const [width, height] of [[1024, 720], [320, 568], [640, 320]]) {
 			const session = await openBrowser({ browser, width, height, mobile: width < 720,
@@ -92,5 +92,67 @@ test('long release notes scroll independently of fixed actions in desktop and sh
 			} finally {
 				await session.close();
 			}
+		}
+	});
+
+test('footer shares dashboard release probes and checks a standalone theme without the REST API',
+	{ skip: !browser && 'Set MAOFAN_TEST_BROWSER for native browser tests', timeout: 60000 }, async t => {
+		const fixture = mkdtempSync(join(tmpdir(), 'maofan-footer-update-'));
+		t.after(() => removeProfileDir(fixture));
+		const page = join(fixture, 'index.html');
+		writeFileSync(page, `<!doctype html><meta charset="utf-8">
+			<button id="mf-changelog-trigger"></button>
+			<dialog id="mf-changelog" data-version="1.4.6-r2" data-release-client="1"
+				data-update-url="https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest">
+				<button id="mf-changelog-check"></button><div id="mf-changelog-update"></div>
+			</dialog><script>
+			const baseclass = { extend: x => x }, dom = {}, core = {};
+			const release = (function(){ ${read('luci-app-maofan/htdocs/luci-static/resources/maofan/release_updates.js')} })();
+			const calls = [];
+			function bindBackdropDismiss() {}
+			window.fetch = async url => { calls.push(url); throw Error('unexpected browser fetch'); };
+			window.L = { require: async name => {
+				if (name === 'maofan.release_updates') return release;
+				if (name === 'rpc') return { declare: opts => async () => {
+					if (opts.method === 'access') return false;
+					calls.push(opts.method);
+					return {tag_name:'v1.5.0'};
+				} };
+				if (name === 'fs') return { exec: async (path, args) => {
+					calls.push([path, args.at(-1)]);
+					return {code:0,stdout:'https://github.com/nichijoux/luci-theme-maofan/releases/tag/v1.5.1'};
+				} };
+			} };
+			${read('luci-theme-maofan/src/theme/changelog.js')}
+			mountThemeChangelog();
+			window.verify = async function() {
+				const btn = document.getElementById('mf-changelog-check');
+				const box = document.getElementById('mf-changelog-update');
+				async function click() {
+					btn.click();
+					for (let n = 0; n < 50 && btn.disabled; n++) await new Promise(r => setTimeout(r, 10));
+					return box.textContent;
+				}
+				const first = await click();
+				const shared = await release.lookup('', true);
+				document.getElementById('mf-changelog').dataset.releaseClient = '0';
+				const second = await click();
+				await click();
+				return {first, second, shared:shared.version, calls};
+			};
+			</script>`);
+		const session = await openBrowser({ browser, width: 960, height: 600,
+			profile: join(fixture, 'chrome'), url: pathToFileURL(page).href });
+		try {
+			const result = await session.evaluate(`(async () => {
+				for (let n = 0; n < 100 && !window.verify; n++) await new Promise(r => setTimeout(r, 20));
+				return window.verify();
+			})()`);
+			assert.match(result.first, /发现新版本 v1\.5\.0/);
+			assert.match(result.second, /发现新版本 v1\.5\.1/);
+			assert.equal(result.shared, '1.5.0');
+			assert.deepEqual(result.calls, ['release_latest', ['/usr/bin/curl', 'https://github.com/nichijoux/luci-theme-maofan/releases/latest']]);
+		} finally {
+			await session.close();
 		}
 	});

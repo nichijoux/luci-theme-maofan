@@ -6,7 +6,7 @@ local common = require "common"
 
 local M = {}
 
-local DEFAULT_UPDATE_URL = "https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest"
+local DEFAULT_UPDATE_URL = "https://github.com/nichijoux/luci-theme-maofan/releases/latest"
 local STATUS_PATH = "/tmp/maofan-update-status.json"
 local STATUS_TMP = "/tmp/maofan-update-status.json.new"
 local LOCK_DIR = "/tmp/maofan-update.lock"
@@ -43,6 +43,8 @@ function M.resolve_update_url(raw)
 	if #url == 0
 		or not lower:match("^https?://")
 		or lower:match("^https?://[^/]*mao%.fan/")
+		or lower:match("^https?://api%.github%.com/repos/nichijoux/luci%-theme%-maofan/releases/latest/?$")
+		or lower:match("^https?://github%.com/nichijoux/luci%-theme%-maofan/releases/latest/?$")
 		or lower:find("huladabang/luci-theme-maofan", 1, true)
 	then
 		return DEFAULT_UPDATE_URL
@@ -351,6 +353,41 @@ local function find_http_client()
 	return nil
 end
 
+-- Only read the canonical release of this repository. No URL or command
+-- arguments come from the RPC caller.
+local releases = "https://github.com/nichijoux/luci-theme-maofan/releases/"
+function M.release_tag(raw)
+	local url = common.trim(raw or "")
+	if url:sub(1, 1) == "<" then
+		url = url:match('<meta%s+property="og:url"%s+content="([^"]+)"') or ""
+		if url:sub(1, 1) == "/" then url = "https://github.com" .. url end
+	end
+	local prefix = releases .. "tag/"
+	if url:sub(1, #prefix) ~= prefix then return nil end
+	local tag = url:sub(#prefix + 1)
+	if #tag <= 48 and M.parse_version(tag) and not tag:find("%s") then return tag end
+end
+
+local function latest_tag(client)
+	if not client then return nil end
+	local cmd = common.shell_quote(client.bin)
+	if client.kind == "curl" then
+		cmd = cmd .. " -fsSI --max-time 5 -o /dev/null -w '%{redirect_url}'"
+	else
+		-- uclient-fetch follows the redirect. Only retain the page header.
+		cmd = cmd .. " -q -T 5 -O -"
+	end
+	return M.release_tag(common.run_cmd(cmd .. " " .. common.shell_quote(releases .. "latest") .. " 2>/dev/null", 65536))
+end
+
+function M.latest()
+	return common.cached("release-latest", 60, releases, function()
+		local tag = latest_tag(find_http_client())
+		if not tag then return common.obj({ available = false }) end
+		return common.obj({ tag_name = tag, html_url = releases .. "tag/" .. tag })
+	end)
+end
+
 local function format_download_error(out, rc, context)
 	local low = tostring(out or ""):lower()
 	if low:find("certificate", 1, true) or low:find("ssl", 1, true) or low:find("tls", 1, true) then
@@ -395,6 +432,64 @@ local function download_file(client, url, dest, timeout_sec, is_json)
 	end
 	local rc, out = common.run_cmd_status(cmd, 65536)
 	return rc == 0, rc, out
+end
+
+-- Build URLs from a validated tag and known package names, never from
+-- links in the page. Older releases have per-file digests but no manifest.
+function M.github_release(tag, raw, legacy)
+	if type(tag) ~= "string" or not M.parse_version(tag) or tag:find("%s") then return nil end
+	if type(raw) ~= "string" or #raw > 262144 then return nil end
+	local sums = {}
+	if legacy then
+		for attrs in raw:gmatch("<clipboard%-copy%s+([^>]+)>") do
+			local name = attrs:match('aria%-label="Copy to clipboard digest for ([%w%.%-_]+_all%.ipk)"')
+			local hash = attrs:match('value="sha256:([%x]+)"')
+			if name and hash and #hash == 64 then
+				if sums[name] then return nil end
+				sums[name] = hash
+			end
+		end
+	else
+		sums = M.parse_sha256sums(raw)
+		if not sums then return nil end
+	end
+	local assets = {}
+	for name, hash in pairs(sums) do
+		local pkg = name:match("^([a-z0-9%-]+)_%d+%.%d+%.%d+%-r%d+_all%.ipk$")
+		if pkg and ALLOWED_PACKAGE_SET[pkg] then
+			assets[#assets + 1] = { name = name, digest = "sha256:" .. hash,
+				browser_download_url = releases .. "download/" .. tag .. "/" .. name }
+		end
+	end
+	if #assets == 0 then return nil end
+	return { tag_name = tag, html_url = releases .. "tag/" .. tag, assets = assets }
+end
+
+local function fetch_release(client, url, dir)
+	local path = dir .. "/release.json"
+	if url ~= DEFAULT_UPDATE_URL then
+		local ok, rc, out = download_file(client, url, path, 25, true)
+		if not ok then return nil, format_download_error(out, rc, "获取版本信息") end
+		return common.json_parse(common.readfile(path) or "")
+	end
+	-- Recheck at install time. Neither the browser nor its cached version
+	-- controls which files the router downloads.
+	local tag = latest_tag(client)
+	if not tag then return nil, "无法读取 GitHub 正式发布页，请检查路由器网络" end
+	local manifest = releases .. "download/" .. tag .. "/SHA256SUMS"
+	local ok = download_file(client, manifest, path, 15, false)
+	if not ok then
+		path = dir .. "/assets.html"
+		local loaded, rc, out = download_file(client, releases .. "expanded_assets/" .. tag, path, 15, false)
+		if not loaded then return nil, format_download_error(out, rc, "获取附件校验值") end
+	end
+	local f = io.open(path, "rb")
+	if not f then return nil, "无法读取附件校验值" end
+	local data = f:read(262145)
+	f:close()
+	local result = M.github_release(tag, data, not ok)
+	if not result then return nil, "未获取到有效的 SHA-256 校验值，请前往发布页手动下载" end
+	return result
 end
 
 local function file_size(path)
@@ -632,14 +727,8 @@ function M.run()
 	append_log("[MaoFan] 检查发布源：" .. update_url)
 	set_stage("checking", 10, "正在获取最新发布信息…")
 
-	local meta_path = work_dir .. "/release.json"
-	local ok_meta, rc_meta, out_meta = download_file(client, update_url, meta_path, 25, true)
-	if not ok_meta then
-		return fail(format_download_error(out_meta, rc_meta, "获取版本信息"), out_meta)
-	end
-
-	local meta_raw = common.readfile(meta_path)
-	local release = common.json_parse(meta_raw or "")
+	local release, meta_err = fetch_release(client, update_url, work_dir)
+	if not release then return fail(meta_err or "无法解析发布信息") end
 	local plan, plan_err = M.select_release_assets(release, pkgs, update_url)
 	if not plan then
 		return fail(plan_err or "无法解析发布附件")
@@ -695,6 +784,7 @@ function M.run()
 	-- Verify checksums and IPK control headers
 	set_stage("verifying", 70, "正在校验安装包完整性…")
 	local sha_bin = find_sha256sum()
+	if update_url == DEFAULT_UPDATE_URL and not sha_bin then return fail("未找到 sha256sum，无法校验安装包") end
 	local verified_count = 0
 	for _, entry in ipairs(downloaded) do
 		local item = entry.item
@@ -707,6 +797,7 @@ function M.run()
 		elseif item.sha256 then
 			expected_hash = item.sha256
 		end
+		if update_url == DEFAULT_UPDATE_URL and not expected_hash then return fail("缺少校验值：" .. item.name) end
 		if expected_hash and sha_bin then
 			local actual_hash = compute_sha256(sha_bin, entry.path)
 			if not actual_hash then
@@ -770,7 +861,9 @@ function M.run()
 end
 
 local mode = (...)
-if mode == "status" then
+if mode == "latest" then
+	io.write(common.json_encode(M.latest()), "\n")
+elseif mode == "status" then
 	io.write(common.json_encode(M.status()), "\n")
 elseif mode == "prepare" then
 	local req = common.read_stdin_json(4096)

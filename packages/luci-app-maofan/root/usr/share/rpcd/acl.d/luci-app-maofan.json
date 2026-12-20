@@ -3,7 +3,7 @@
 		"description": "Read Maofan dashboard and connection telemetry",
 		"read": {
 			"ubus": {
-				"maofan": [ "snapshot", "connections", "static_ip_get", "network_get", "update_status" ]
+				"maofan": [ "snapshot", "connections", "static_ip_get", "network_get", "release_latest", "update_status" ]
 			}
 		},
 		"write": {

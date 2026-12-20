@@ -341,7 +341,8 @@ with tarfile.open(p) as outer:
 			['{"network_save":{},"settings_save":{"oui_icons":"Boolean"},"connections":{"graph":"String","scope":"String","target":"String"}}', 'network.rrdns', true],
 			['{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"}}', 'network.rrdns', true],
 			['{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"},"update_start":{}}', 'network.rrdns', true],
-			['{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"},"update_start":{},"update_status":{}}', 'network.rrdns', false]
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"},"update_start":{},"update_status":{}}', 'network.rrdns', true],
+			['{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"},"update_start":{},"update_status":{},"release_latest":{}}', 'network.rrdns', false]
 		]) {
 			const check = spawnSync(shBin, ['-s'], {
 				input: `IPKG_INSTROOT=''\nubus() { if [ "$1" = list ] && [ "$2" = network.rrdns ]; then printf '%s' "$MAOFAN_RRDNS"; else printf '%s' "$MAOFAN_SCHEMA"; fi; }\n${safe}`,
@@ -354,16 +355,17 @@ with tarfile.open(p) as outer:
 			['', true],
 			['https://mao.fan/openwrt/theme/latest.json', true],
 			['https://api.github.com/repos/huladabang/luci-theme-maofan/releases/latest', true],
-			['https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest', false],
+			['https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest', true],
+			['https://github.com/nichijoux/luci-theme-maofan/releases/latest', false],
 			['https://mirror.example.com/custom/latest.json', false]
 		]) {
 			const mig = spawnSync(shBin, ['-s'], {
-				input: `IPKG_INSTROOT=''\nuci() { if [ "$1" = -q ] && [ "$2" = get ]; then printf '%s' "$MAOFAN_CUR_UPD"; elif [ "$1" = set ]; then printf 'uci-set:%s\\n' "$2"; elif [ "$1" = commit ]; then printf 'uci-commit:%s\\n' "$2"; fi; }\nubus() { if [ "$1" = list ] && [ "$2" = network.rrdns ]; then printf 'network.rrdns'; else printf '{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"},"update_start":{},"update_status":{}}'; fi; }\n${safe}`,
+				input: `IPKG_INSTROOT=''\nuci() { if [ "$1" = -q ] && [ "$2" = get ]; then printf '%s' "$MAOFAN_CUR_UPD"; elif [ "$1" = set ]; then printf 'uci-set:%s\\n' "$2"; elif [ "$1" = commit ]; then printf 'uci-commit:%s\\n' "$2"; fi; }\nubus() { if [ "$1" = list ] && [ "$2" = network.rrdns ]; then printf 'network.rrdns'; else printf '{"network_save":{},"settings_save":{"oui_icons":"Boolean","wifi_query":"String"},"connections":{"graph":"String","scope":"String","target":"String"},"update_start":{},"update_status":{},"release_latest":{}}'; fi; }\n${safe}`,
 				encoding: 'utf8', env: { ...process.env, MAOFAN_CUR_UPD: currentUrl }
 			});
 			assert.equal(mig.status, 0, `${name} migrate ${currentUrl}: ${mig.stderr}`);
 			assert.equal(
-				mig.stdout.includes('uci-set:maofan.main.update_url=https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest'),
+				mig.stdout.includes('uci-set:maofan.main.update_url=https://github.com/nichijoux/luci-theme-maofan/releases/latest'),
 				shouldMigrate,
 				`${name}: ${currentUrl}`
 			);

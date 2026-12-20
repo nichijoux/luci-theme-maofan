@@ -31,8 +31,8 @@ define Package/maofan-data/postinst
 if command -v uci >/dev/null 2>&1; then
 	cur_upd="$$(uci -q get maofan.main.update_url || true)"
 	case "$$cur_upd" in
-		""|*mao.fan/*|*huladabang/luci-theme-maofan*)
-			uci set maofan.main.update_url='https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest' >/dev/null 2>&1 || true
+		""|*mao.fan/*|*huladabang/luci-theme-maofan*|https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest|https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest/)
+			uci set maofan.main.update_url='https://github.com/nichijoux/luci-theme-maofan/releases/latest' >/dev/null 2>&1 || true
 			uci commit maofan >/dev/null 2>&1 || true
 			;;
 	esac
@@ -47,6 +47,7 @@ if command -v ubus >/dev/null 2>&1; then
 		! printf '%s\n' "$$rpc_schema" | grep -q '"target"' || \
 		! printf '%s\n' "$$rpc_schema" | grep -q '"update_start"' || \
 		! printf '%s\n' "$$rpc_schema" | grep -q '"update_status"' || \
+		! printf '%s\n' "$$rpc_schema" | grep -q '"release_latest"' || \
 		! ubus list network.rrdns 2>/dev/null | grep -Fxq 'network.rrdns'; then
 		/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 	fi

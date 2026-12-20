@@ -683,12 +683,13 @@ for _, list in ipairs({ client_list, offline_list }) do
 		end
 	end
 end
-local DEFAULT_UPDATE_URL = "https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest"
+local DEFAULT_UPDATE_URL = "https://github.com/nichijoux/luci-theme-maofan/releases/latest"
 local cfg_upd_url = common.trim(tostring((cfg and cfg:get("maofan", "main", "update_url")) or ""))
 local lower_upd_url = cfg_upd_url:lower()
 if #cfg_upd_url == 0
 	or not lower_upd_url:match("^https?://")
 	or lower_upd_url:match("^https?://[^/]*mao%.fan/")
+	or lower_upd_url:match("^https?://api%.github%.com/repos/nichijoux/luci%-theme%-maofan/releases/latest/?$")
 	or lower_upd_url:find("huladabang/luci-theme-maofan", 1, true)
 then
 	cfg_upd_url = DEFAULT_UPDATE_URL

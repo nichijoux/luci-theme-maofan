@@ -7,7 +7,7 @@ var el = dom.el;
 var add = dom.add;
 var setText = dom.setText;
 
-var DEFAULT_UPDATE_URL = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';
+var DEFAULT_UPDATE_URL = 'https://github.com/nichijoux/luci-theme-maofan/releases/latest';
 var DEFAULT_RELEASES_PAGE = 'https://github.com/nichijoux/luci-theme-maofan/releases';
 var LEGACY_UPSTREAM_URL_RE = /^https?:\/\/(?:[^/]*\.)?mao\.fan\/|^https?:\/\/(?:api\.)?github\.com\/(?:repos\/)?huladabang\/luci-theme-maofan(?:\/|$)/i;
 var ACTIVE_PHASES = { checking: true, downloading: true, verifying: true, installing: true };
@@ -15,7 +15,8 @@ var MAX_POLL_RETRIES = 8;
 
 function resolveUpdateUrl(raw) {
 	var url = String(raw || '').trim();
-	if (!url || !/^https?:\/\//i.test(url) || LEGACY_UPSTREAM_URL_RE.test(url))
+	if (!url || !/^https?:\/\//i.test(url) || LEGACY_UPSTREAM_URL_RE.test(url) ||
+			/^https?:\/\/(?:api\.github\.com\/repos|github\.com)\/nichijoux\/luci-theme-maofan\/releases\/latest\/?$/i.test(url))
 		return DEFAULT_UPDATE_URL;
 	return url;
 }
@@ -62,16 +63,100 @@ function resolveReleasesPage(url) {
 }
 
 function formatFetchError(err) {
+	if (err && err.cachedVersion)
+		return '暂时无法确认最新版本，上次检查为 v' + err.cachedVersion + '。' + err.detail;
+	if (err && err.releasePage)
+		return '路由器无法读取 GitHub 正式发布页，请检查网络或手动查看发布页';
 	if (err && err.name === 'AbortError')
-		return '连接 GitHub 超时，请检查网络或稍后重试';
+		return '连接更新源超时，请检查网络或稍后重试';
 	var status = err && err.status;
 	if (status === 404)
 		return '仓库暂未发布正式 Release 版本';
-	if (status === 403 || status === 429)
-		return 'GitHub API 请求频率受限，请稍后再试';
+	if (status === 429)
+		return '更新源请求频率受限，请稍后再试';
+	if (status === 403)
+		return '访问被拒绝（HTTP 403），请检查更新源或访问权限';
 	if (status)
-		return 'GitHub 返回异常状态（HTTP ' + status + '）';
-	return '无法连接 GitHub，请检查当前网络环境';
+		return '更新源返回异常状态（HTTP ' + status + '）';
+	return '无法连接更新源，请检查当前网络环境';
+}
+
+// Both LuCI entry points load this module. Share pending requests even when
+// localStorage is unavailable, and never reuse data across update sources.
+var pending = new Map();
+
+function readCache(key) {
+	try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
+}
+
+function saveCache(key, value) {
+	try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+
+function requestRelease(url, manual) {
+	var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+	var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, manual ? 10000 : 8000) : null;
+	return Promise.resolve().then(function() {
+		return fetch(url, {
+			cache: 'no-cache',
+			headers: { Accept: 'application/json' },
+			signal: ctrl ? ctrl.signal : undefined
+		});
+	}).then(function(resp) {
+		if (resp.ok)
+			return resp.json();
+		var err = new Error('HTTP ' + resp.status);
+		err.status = resp.status;
+		throw err;
+	}).then(function(raw) {
+		var info = normalizeUpdatePayload(raw);
+		if (!info || !/^\d+\.\d+(?:\.\d+)?(?:-r?\d+)?$/i.test(info.version))
+			throw new Error('无效的发布信息');
+		return info;
+	}).finally(function() { if (timer) clearTimeout(timer); });
+}
+
+function releasePage() {
+	return Promise.resolve().then(function() { return L.require('rpc'); }).then(function(rpc) {
+		return rpc.declare({ object: 'maofan', method: 'release_latest', expect: {}, reject: true })();
+	}).then(function(data) {
+		if (!data || typeof data.tag_name !== 'string' || !/^v?\d+\.\d+\.\d+(?:-r\d+)?$/i.test(data.tag_name))
+			throw new Error('无效的发布标签');
+		var info = normalizeUpdatePayload({ tag_name: data.tag_name, html_url: DEFAULT_RELEASES_PAGE + '/tag/' + data.tag_name });
+		info.tag = data.tag_name;
+		return info;
+	});
+}
+
+function lookup(rawUrl, manual) {
+	var url = resolveUpdateUrl(rawUrl);
+	if (pending.has(url))
+		return pending.get(url);
+	var cached = readCache('maofan-update-cache');
+	var now = Date.now();
+	var age = cached && cached.url === url ? now - cached.ts : -1;
+	var previous = age >= 0 && cached.info && typeof cached.info.version === 'string' ? cached.info : null;
+	// A manual check bypasses the daily cache, but repeated clicks do not
+	// start another probe within a minute.
+	if (previous && age < (manual ? 60000 : 86400000) && (!manual || cached.checked))
+		return Promise.resolve(previous);
+	var request = url === DEFAULT_UPDATE_URL ? releasePage().catch(function() {
+		throw { releasePage: true };
+	}) : requestRelease(url, manual);
+	var result = request.then(function(info) {
+		if (url === DEFAULT_UPDATE_URL && previous && previous.version === info.version) {
+			info.notes = previous.notes || [];
+			info.date = previous.date || '';
+		}
+		saveCache('maofan-update-cache', { url: url, ts: Date.now(), info: info, checked: true });
+		return info;
+	}, function(err) {
+		if (previous && age < 7 * 86400000 && err.status !== 404)
+			throw { cachedVersion: previous.version, detail: formatFetchError(err) };
+		throw err;
+	}).finally(function() { pending.delete(url); });
+	pending.set(url, result);
+	return result;
 }
 
 function formatRpcError(err) {
@@ -99,6 +184,7 @@ function create(root, version, helpers) {
 	helpers = helpers || {};
 	var canAutoUpdate = (typeof helpers.updateStart === 'function' && typeof helpers.updateStatus === 'function');
 	var updateChecked = false;
+	var checkEpoch = 0;
 	var latestUpdateInfo = null;
 	var stopped = false;
 	var updating = false;
@@ -528,6 +614,54 @@ function create(root, version, helpers) {
 		close();
 	};
 
+	function showNotes(info) {
+		var notes = Array.isArray(info.notes) && info.notes.length ? info.notes : ['此版本未提供更新说明，可前往发布页查看。'];
+		notesList.replaceChildren();
+		notes.forEach(function(item) { notesList.appendChild(el('li', '', item)); });
+		notesList.scrollTop = 0;
+	}
+
+	// Only fetch the tagged changelog when someone opens the details. This
+	// never supplies the version, package URLs or an installation command.
+	function loadReleaseNotes(info) {
+		if (!info.tag || (info.notes && info.notes.length) || info.loadingNotes || typeof fetch !== 'function')
+			return;
+		var tag = info.tag;
+		if (!/^v?\d+\.\d+\.\d+(?:-r\d+)?$/i.test(tag))
+			return;
+		var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+		var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, 8000) : null;
+		info.loadingNotes = true;
+		fetch('https://raw.githubusercontent.com/nichijoux/luci-theme-maofan/' + tag + '/CHANGELOG.md',
+			{ signal: ctrl ? ctrl.signal : undefined }).then(function(resp) {
+			if (!resp.ok) throw new Error('changelog');
+			return resp.text();
+		}).then(function(text) {
+			var section = text.split(/^##\s+/m).find(function(part) {
+				var m = part.match(/^v?(\d+\.\d+\.\d+(?:-r\d+)?)(?![\w.-])/i);
+				return m && m[1] === info.version;
+			});
+			if (!section || !openState || stopped || latestUpdateInfo !== info) return;
+			var lines = section.split(/\r?\n/);
+			var date = lines.shift().match(/\d{4}-\d{2}-\d{2}/);
+			info.notes = lines.filter(function(line) { return !/^---\s*$/.test(line); }).map(cleanNoteLine).filter(Boolean);
+			if (date) info.date = date[0];
+			showNotes(info);
+			if (date) setText(dateEl, '发布于 ' + info.date);
+			var cached = readCache('maofan-update-cache');
+			if (cached && cached.url === DEFAULT_UPDATE_URL && cached.info && cached.info.tag === tag) {
+				cached.info.notes = info.notes;
+				cached.info.date = info.date;
+				saveCache('maofan-update-cache', cached);
+			}
+		}).catch(function() {
+			// The release link stays available when raw content cannot be reached.
+		}).finally(function() {
+			delete info.loadingNotes;
+			if (timer) clearTimeout(timer);
+		});
+	}
+
 	function open(info, autoStart) {
 		var displayInfo = info;
 		if (!displayInfo && lastStatus) {
@@ -543,12 +677,8 @@ function create(root, version, helpers) {
 			return;
 		setText(verBadge, 'v' + version + ' → v' + displayInfo.version);
 		setText(dateEl, displayInfo.date ? ('发布于 ' + displayInfo.date) : '');
-		var notes = Array.isArray(displayInfo.notes) && displayInfo.notes.length ? displayInfo.notes : ['此版本未提供更新说明，可前往发布页查看。'];
-		notesList.replaceChildren();
-		notes.forEach(function(item) {
-			notesList.appendChild(el('li', '', item));
-		});
-		notesList.scrollTop = 0;
+		showNotes(displayInfo);
+		if (!autoStart) loadReleaseNotes(displayInfo);
 		body.scrollTop = 0;
 		if (displayInfo.install_cmd) {
 			setText(cmdCode, displayInfo.install_cmd);
@@ -611,67 +741,20 @@ function create(root, version, helpers) {
 		return true;
 	}
 
-	function fetchLatest(url, timeoutMs) {
-		if (typeof fetch !== 'function')
-			return Promise.reject(new Error('当前浏览器不支持 fetch'));
-		var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-		var tId = ctrl ? setTimeout(function() { ctrl.abort(); }, timeoutMs || 8000) : null;
-		return fetch(url, {
-			method: 'GET',
-			cache: 'no-store',
-			headers: { Accept: 'application/vnd.github+json' },
-			signal: ctrl ? ctrl.signal : undefined
-		}).then(function(resp) {
-			if (!resp.ok) {
-				var err = new Error('HTTP ' + resp.status);
-				err.status = resp.status;
-				throw err;
-			}
-			return resp.json();
-		}).then(function(data) {
-			var info = normalizeUpdatePayload(data);
-			if (!info)
-				throw new Error('无效的发布信息');
-			try {
-				localStorage.setItem('maofan-update-cache', JSON.stringify({
-					url: url,
-					ts: Date.now(),
-					info: info
-				}));
-			} catch (e) {}
-			return info;
-		}).finally(function() {
-			if (tId)
-				clearTimeout(tId);
-		});
-	}
-
 	function check(cfgObj) {
 		if (stopped || updateChecked || !cfgObj || cfgObj.enabled === false)
 			return;
 		var url = resolveUpdateUrl(cfgObj.url);
 		updateChecked = true;
-
-		var nowMs = Date.now();
-		try {
-			var cachedRaw = localStorage.getItem('maofan-update-cache');
-			if (cachedRaw) {
-				var cached = JSON.parse(cachedRaw);
-				if (cached && cached.url === url && cached.info && (nowMs - (cached.ts || 0)) < 86400000) {
-					applyUpdateInfo(cached.info, false);
-					return;
-				}
-			}
-		} catch (e) {}
-
+		var epoch = ++checkEpoch;
 		setTimeout(function() {
-			if (stopped)
+			if (stopped || epoch !== checkEpoch)
 				return;
-			fetchLatest(url, 8000).then(function(info) {
-				if (info && !stopped)
+			lookup(url, false).then(function(info) {
+				if (!stopped && epoch === checkEpoch)
 					applyUpdateInfo(info, false);
 			}).catch(function() {
-				// Quietly ignore offline / 404 / timeout without disturbing the user
+				// Background checks must not interrupt dashboard use.
 			});
 		}, 1500);
 	}
@@ -680,10 +763,11 @@ function create(root, version, helpers) {
 		var url = resolveUpdateUrl(cfgObj && cfgObj.url);
 		var releasesPage = resolveReleasesPage(url);
 		updateChecked = true;
-		return fetchLatest(url, 10000).then(function(info) {
-			if (stopped)
-				return { status: 'latest', current: version, latest: info.version, info: info, releaseUrl: info.release_url };
-			var hasUpdate = applyUpdateInfo(info, true);
+		var epoch = ++checkEpoch;
+		return lookup(url, true).then(function(info) {
+			var hasUpdate = stopped || epoch !== checkEpoch
+				? core.compareVersion(info.version, version) > 0
+				: applyUpdateInfo(info, true);
 			return {
 				status: hasUpdate ? 'update' : 'latest',
 				current: version,
@@ -702,6 +786,7 @@ function create(root, version, helpers) {
 	}
 
 	function syncEnabled(enabled, cfgObj) {
+		checkEpoch++;
 		if (enabled === false) {
 			if (!updating && updatePhase !== 'done')
 				trigger.style.display = 'none';
@@ -740,5 +825,7 @@ function create(root, version, helpers) {
 return baseclass.extend({
 	create: create,
 	normalizeUpdatePayload: normalizeUpdatePayload,
-	resolveUpdateUrl: resolveUpdateUrl
+	resolveUpdateUrl: resolveUpdateUrl,
+	lookup: lookup,
+	formatFetchError: formatFetchError
 });

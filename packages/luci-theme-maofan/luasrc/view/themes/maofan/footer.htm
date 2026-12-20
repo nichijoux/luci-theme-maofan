@@ -15,9 +15,10 @@
 	if update_url == ""
 		or not lower_update_url:match("^https?://")
 		or lower_update_url:match("^https?://[^/]*mao%.fan/")
+		or lower_update_url:match("^https?://api%.github%.com/repos/nichijoux/luci%-theme%-maofan/releases/latest/?$")
 		or lower_update_url:find("huladabang/luci-theme-maofan", 1, true)
 	then
-		update_url = "https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest"
+		update_url = "https://github.com/nichijoux/luci-theme-maofan/releases/latest"
 	end
 	local is_sysauth = (duser ~= nil) and (not disp.context.authsession)
 
@@ -45,7 +46,7 @@
 			</button>
 			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
 		</footer>
-		<dialog id="mf-changelog" class="mf-changelog" aria-labelledby="mf-changelog-title" data-version="<%=pcdata(theme_version or "")%>" data-update-url="<%=pcdata(update_url)%>">
+		<dialog id="mf-changelog" class="mf-changelog" data-release-client="<%=fs.access('/www/luci-static/resources/maofan/release_updates.js') and '1' or '0'%>" aria-labelledby="mf-changelog-title" data-version="<%=pcdata(theme_version or "")%>" data-update-url="<%=pcdata(update_url)%>">
 			<div class="mf-changelog-head">
 				<h2 id="mf-changelog-title">更新日志</h2>
 				<div class="mf-changelog-actions">

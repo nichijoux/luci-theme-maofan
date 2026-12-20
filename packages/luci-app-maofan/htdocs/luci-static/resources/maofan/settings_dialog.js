@@ -174,7 +174,7 @@ function create(root, saveSettings, helpers, onSaved) {
 		checkUpdBtn.disabled = true;
 		setText(checkUpdBtn, '检查中…');
 		updStatusEl.className = 'mf-set-update-status is-muted';
-		setText(updStatusEl, '正在向 GitHub 查询最新版本…');
+		setText(updStatusEl, '正在查询最新正式版本…');
 		updStatusEl.style.display = '';
 		try {
 			var res = await helpers.checkUpdate();
