@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { openBrowser, removeProfileDir } from './browser-runtime.mjs';
+
+const browser = process.env.MAOFAN_TEST_BROWSER;
+const base = new URL('../packages/', import.meta.url);
+const read = name => readFileSync(new URL(name, base), 'utf8');
+function styles(dir) {
+	return readdirSync(new URL(dir, base)).filter(name => name.endsWith('.css')).sort()
+		.map(name => read(dir + name)).join('\n').replace('@import url("bootstrap.css");', '');
+}
+
+test('long release notes scroll independently of fixed actions in desktop and short mobile viewports',
+	{ skip: !browser && 'Set MAOFAN_TEST_BROWSER for native browser tests', timeout: 60000 }, async t => {
+		const fixture = mkdtempSync(join(tmpdir(), 'maofan-updates-'));
+		t.after(() => removeProfileDir(fixture));
+		const css = [read('luci-theme-maofan/htdocs/luci-static/maofan/bootstrap.css'),
+			styles('luci-theme-maofan/src/cascade/'), styles('luci-app-maofan/src/dashboard/')].join('\n');
+		const scripts = ['dom', 'core', 'release_updates'].map(name =>
+			'const ' + name + ' = (function(){\n' + read('luci-app-maofan/htdocs/luci-static/resources/maofan/' + name + '.js') + '\n})();');
+		const page = join(fixture, 'release.html');
+		writeFileSync(page, `<!doctype html><html lang="zh-cn" data-darkmode="false"><head>
+			<meta name="viewport" content="width=device-width, initial-scale=1"><meta charset="UTF-8">
+			<style>${css}</style></head><body><div id="maincontent"><div class="mf-dashboard"></div></div>
+			<script>
+			const baseclass = { extend: value => value };
+			${scripts.join('\n')}
+			const notes = ['支持多 LAN 网桥、访客网络和 IoT 设备。', '优化网关检测和硬件温度显示。'];
+			while (notes.length < 42) notes.push('修复多 WAN 环境下网关延迟长时间显示检测中的问题。');
+			notes[19] = 'x'.repeat(240);
+			window.fetch = async () => ({ ok: true, json: async () => ({ version: '1.4.7', date: '2026-12-20', notes }) });
+			window.updates = release_updates.create(document.querySelector('.mf-dashboard'), '1.4.6-r2', {
+				icon: () => dom.el('span', '', '×'), lockScroll() {}, unlockScroll() {}
+			});
+			window.opened = updates.checkNow({}).then(() => updates.openLatest());
+			</script></body></html>`);
+		for (const [width, height] of [[1024, 720], [320, 568], [640, 320]]) {
+			const session = await openBrowser({ browser, width, height, mobile: width < 720,
+				profile: join(fixture, 'profile-' + width), url: pathToFileURL(page).href });
+			try {
+				await session.evaluate(`(async () => {
+					await window.opened;
+					document.documentElement.dataset.darkmode = String(innerWidth === 320);
+					await new Promise(r => setTimeout(r, 300));
+				})()`);
+				if (process.env.MAOFAN_TEST_SCREENSHOTS)
+					writeFileSync(join(process.env.MAOFAN_TEST_SCREENSHOTS, 'release-' + width + '.png'), await session.screenshot());
+				const result = await session.evaluate(`(() => {
+					const box = document.querySelector('.mf-update-modal');
+					const list = box.querySelector('ol'), body = box.querySelector('.mf-upd-body');
+					const head = box.firstElementChild, foot = box.lastElementChild;
+					const top = head.getBoundingClientRect().top, bottom = foot.getBoundingClientRect().bottom;
+					list.focus();
+					list.scrollTop = list.scrollHeight;
+					body.scrollTop = body.scrollHeight;
+					return {
+						fixed: head.getBoundingClientRect().top === top && foot.getBoundingClientRect().bottom === bottom,
+						inView: top >= 0 && bottom <= innerHeight && box.getBoundingClientRect().right <= innerWidth,
+						fits: [box, list, body, foot].every(el => el.scrollWidth <= el.clientWidth + 1)
+							&& body.scrollHeight <= body.clientHeight + 1,
+						scrollable: list.scrollTop > 0 && list.clientHeight > 0 && list.clientHeight <= 220,
+						focusable: document.activeElement === list, count: list.children.length,
+						numbering: getComputedStyle(list.firstElementChild).listStyleType
+					};
+				})()`);
+				assert.deepEqual(result, { fixed: true, inView: true, fits: true, scrollable: true,
+					focusable: true, count: 42, numbering: 'decimal' }, width + '×' + height);
+			} finally {
+				await session.close();
+			}
+		}
+	});

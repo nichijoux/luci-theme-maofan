@@ -90,6 +90,26 @@ test('normalizeUpdatePayload parses GitHub releases/latest payload and cleans ma
 	assert.deepEqual(info.notes, ['新功能', '关系图 支持 IP:端口 聚合', '修复 IPv6 归属']);
 });
 
+test('long releases keep every line in a keyboard-scrollable ordered list with separate controls', async () => {
+	const lines = Array.from({ length: 32 }, (_, i) => String(i + 1) + '. **修复** ' + i);
+	const fixture = mount('1.4.6-r2', async () => ({
+		ok: true, json: async () => ({ tag_name: 'v1.4.7', body: lines.join('\n') })
+	}));
+	await fixture.instance.checkNow({});
+	fixture.instance.openLatest();
+	const modal = fixture.root.children[0].children[0];
+	const list = modal.children[1].children.find(n => n.className === 'mf-upd-notes');
+	assert.deepEqual(modal.children.map(n => n.className), ['mf-modal-head', 'mf-upd-body', 'mf-upd-foot']);
+	assert.equal(list.tag, 'ol');
+	assert.equal(list.tabIndex, 0);
+	assert.equal(list.children.length, 32);
+	assert.equal(list.children[31].textContent, '修复 31');
+	list.scrollTop = 180;
+	fixture.instance.close();
+	fixture.instance.openLatest();
+	assert.equal(list.scrollTop, 0);
+});
+
 test('checkNow detects newer GitHub release, bypasses 24h cache and clears dismissed flag', async () => {
 	const calls = [];
 	const url = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';

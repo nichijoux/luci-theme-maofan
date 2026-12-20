@@ -234,6 +234,19 @@
 		width: 100%;
 	}
 
+	.mf-modal.mf-update-modal {
+		max-height: calc(100vh - 24px);
+		max-height: calc(100dvh - 24px);
+	}
+	.mf-upd-body,
+	.mf-upd-foot {
+		padding: 12px 14px;
+	}
+	.mf-upd-foot .mf-btn {
+		flex: 1 0 auto;
+		white-space: nowrap;
+	}
+
 	/* Connections modal header & summary compact */
 	.mf-modal-head {
 		padding: 13px 14px;

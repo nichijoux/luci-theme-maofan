@@ -21,7 +21,7 @@ function resolveUpdateUrl(raw) {
 function cleanNoteLine(line) {
 	return String(line || '')
 		.replace(/^\s*#{1,6}\s*/, '')
-		.replace(/^\s*[-*•]\s*/, '')
+		.replace(/^\s*(?:[-•]|\*(?!\*)|\d+[.)、](?=\s))\s*/, '')
 		.replace(/\*\*([^*]+)\*\*/g, '$1')
 		.replace(/`([^`]+)`/g, '$1')
 		.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1')
@@ -36,9 +36,9 @@ function normalizeUpdatePayload(raw) {
 		return null;
 	var notes = [];
 	if (Array.isArray(raw.notes)) {
-		notes = raw.notes.filter(Boolean).map(String);
+		notes = raw.notes.map(cleanNoteLine).filter(Boolean);
 	} else if (typeof raw.body === 'string' && raw.body.trim()) {
-		notes = raw.body.split(/\r?\n/).map(cleanNoteLine).filter(Boolean).slice(0, 8);
+		notes = raw.body.split(/\r?\n/).map(cleanNoteLine).filter(Boolean);
 	}
 	var date = String(raw.date || (raw.published_at ? String(raw.published_at).slice(0, 10) : '') || '').trim();
 	var releaseUrl = String(raw.release_url || raw.html_url || '').trim();
@@ -115,7 +115,9 @@ function create(root, version, helpers) {
 
 	var verBadge = el('span', 'mf-badge-sm ok', '');
 	var dateEl = el('span', 'mf-note', '');
-	var notesList = el('ul', 'mf-upd-notes');
+	var notesList = el('ol', 'mf-upd-notes');
+	notesList.tabIndex = 0;
+	notesList.setAttribute('aria-label', '更新内容');
 	var cmdBox = el('div', 'mf-upd-cmd-box');
 	var cmdCode = el('code', 'mf-upd-cmd-code', '');
 	var copyCmdBtn = el('button', 'mf-btn mf-btn-xs', '复制');
@@ -183,10 +185,13 @@ function create(root, version, helpers) {
 			return;
 		setText(verBadge, 'v' + version + ' → v' + info.version);
 		setText(dateEl, info.date ? ('发布于 ' + info.date) : '');
-		var lis = (info.notes && info.notes.length ? info.notes : ['包含界面优化与问题修复，建议升级到最新版本。']).map(function(item) {
-			return el('li', '', item);
+		var notes = Array.isArray(info.notes) && info.notes.length ? info.notes : ['此版本未提供更新说明，可前往发布页查看。'];
+		notesList.replaceChildren();
+		notes.forEach(function(item) {
+			notesList.appendChild(el('li', '', item));
 		});
-		notesList.replaceChildren.apply(notesList, lis);
+		notesList.scrollTop = 0;
+		body.scrollTop = 0;
 		if (info.install_cmd) {
 			setText(cmdCode, info.install_cmd);
 			cmdBox.style.display = '';
