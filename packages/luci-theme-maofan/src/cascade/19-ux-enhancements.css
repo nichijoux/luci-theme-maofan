@@ -450,3 +450,55 @@ html[data-darkmode="true"] .mf-toast {
 		transition: none !important;
 	}
 }
+
+.mf-changelog-update-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.mf-changelog-update-btn {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 700;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.mf-changelog-update.is-progress {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+}
+
+.mf-changelog-progress-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.mf-changelog-progress-pct {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+	font-weight: 650;
+}
+
+.mf-changelog-progress-track {
+	width: 100%;
+	height: 5px;
+	border-radius: 999px;
+	background: rgba(128, 128, 128, 0.18);
+	overflow: hidden;
+}
+
+.mf-changelog-progress-fill {
+	height: 100%;
+	width: 0;
+	border-radius: 999px;
+	background: currentColor;
+	transition: width 0.25s ease;
+}

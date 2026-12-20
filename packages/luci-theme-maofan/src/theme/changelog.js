@@ -7,6 +7,8 @@ function mountThemeChangelog() {
 	var DEFAULT_API = 'https://api.github.com/repos/nichijoux/luci-theme-maofan/releases/latest';
 	var DEFAULT_RELEASES = 'https://github.com/nichijoux/luci-theme-maofan/releases';
 	var LEGACY_UPSTREAM_RE = /^https?:\/\/(?:[^/]*\.)?mao\.fan\/|^https?:\/\/(?:api\.)?github\.com\/(?:repos\/)?huladabang\/luci-theme-maofan(?:\/|$)/i;
+	var ACTIVE_STATES = { checking: true, downloading: true, verifying: true, installing: true };
+	var updaterRpcPromise = null;
 
 	function resolveUpdateUrl(raw) {
 		var u = String(raw || '').trim();
@@ -36,7 +38,58 @@ function mountThemeChangelog() {
 		return m ? ('https://github.com/' + m[1] + '/releases') : DEFAULT_RELEASES;
 	}
 
-	function renderStatus(box, tone, text, href, linkLabel) {
+	function getUpdaterRpc() {
+		if (updaterRpcPromise)
+			return updaterRpcPromise;
+		if (typeof window === 'undefined' || !window.L || typeof window.L.require !== 'function')
+			return Promise.resolve(null);
+		updaterRpcPromise = window.L.require('rpc').then(function(rpc) {
+			var canAccess = rpc.declare({
+				object: 'session',
+				method: 'access',
+				params: ['scope', 'object', 'function'],
+				expect: { access: false }
+			});
+			return Promise.all([
+				canAccess('ubus', 'maofan', 'update_start'),
+				canAccess('ubus', 'maofan', 'update_status')
+			]).then(function(access) {
+				if (!access || !access[0] || !access[1])
+					return null;
+				return {
+					start: rpc.declare({
+						object: 'maofan',
+						method: 'update_start',
+						params: ['target_version'],
+						expect: {},
+						reject: true
+					}),
+					status: rpc.declare({
+						object: 'maofan',
+						method: 'update_status',
+						expect: {},
+						reject: true
+					})
+				};
+			}).catch(function() { return null; });
+		}).catch(function() { return null; });
+		return updaterRpcPromise;
+	}
+
+	function reloadAfterUpdate() {
+		try {
+			localStorage.removeItem('maofan-update-cache');
+			localStorage.removeItem('maofan-update-dismissed');
+		} catch (e) {}
+		try {
+			if (window.L && window.L.ui && window.L.ui.menu && typeof window.L.ui.menu.flushCache === 'function')
+				window.L.ui.menu.flushCache();
+		} catch (e) {}
+		if (typeof location !== 'undefined' && typeof location.reload === 'function')
+			location.reload();
+	}
+
+	function renderStatus(box, tone, text, href, linkLabel, extraAction) {
 		if (!box)
 			return;
 		box.className = 'mf-changelog-update is-' + tone;
@@ -44,14 +97,46 @@ function mountThemeChangelog() {
 		var span = document.createElement('span');
 		span.textContent = text;
 		box.appendChild(span);
+		var actions = document.createElement('span');
+		actions.className = 'mf-changelog-update-actions';
+		if (extraAction)
+			actions.appendChild(extraAction);
 		if (href && /^https?:\/\//i.test(href)) {
 			var a = document.createElement('a');
 			a.href = href;
 			a.target = '_blank';
 			a.rel = 'noreferrer';
 			a.textContent = linkLabel || '前往发布页 ↗';
-			box.appendChild(a);
+			actions.appendChild(a);
 		}
+		if (actions.childNodes.length)
+			box.appendChild(actions);
+		box.hidden = false;
+	}
+
+	function renderProgressBox(box, text, pct) {
+		if (!box)
+			return;
+		var clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
+		box.className = 'mf-changelog-update is-info is-progress';
+		box.textContent = '';
+		var row = document.createElement('div');
+		row.className = 'mf-changelog-progress-row';
+		var lbl = document.createElement('span');
+		lbl.textContent = text;
+		var pctEl = document.createElement('span');
+		pctEl.className = 'mf-changelog-progress-pct';
+		pctEl.textContent = clamped + '%';
+		row.appendChild(lbl);
+		row.appendChild(pctEl);
+		var track = document.createElement('div');
+		track.className = 'mf-changelog-progress-track';
+		var fill = document.createElement('div');
+		fill.className = 'mf-changelog-progress-fill';
+		fill.style.width = clamped + '%';
+		track.appendChild(fill);
+		box.appendChild(row);
+		box.appendChild(track);
 		box.hidden = false;
 	}
 
@@ -59,8 +144,118 @@ function mountThemeChangelog() {
 		if (!btn || !box)
 			return;
 		var checking = false;
+		var updating = false;
+		var pollTimer = null;
+		var pollFailures = 0;
+		var lastStage = 'checking';
+
+		function clearPoll() {
+			if (pollTimer) {
+				clearTimeout(pollTimer);
+				pollTimer = null;
+			}
+		}
+
+		function makeActionBtn(label, handler) {
+			var b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'mf-changelog-update-btn';
+			b.textContent = label;
+			b.addEventListener('click', handler);
+			return b;
+		}
+
+		function startAutoUpdate(updater, targetVer, releaseHref) {
+			if (updating || !updater)
+				return;
+			updating = true;
+			pollFailures = 0;
+			lastStage = 'checking';
+			btn.disabled = true;
+			renderProgressBox(box, '正在向路由器发送更新指令…', 5);
+
+			function finishError(msg) {
+				clearPoll();
+				updating = false;
+				btn.disabled = false;
+				renderStatus(box, 'err', '更新失败：' + (msg || '请检查网络或手动上传安装'), releaseHref, '前往发布页 ↗', makeActionBtn('重试更新', function() {
+					startAutoUpdate(updater, targetVer, releaseHref);
+				}));
+			}
+
+			function finishDone(st) {
+				clearPoll();
+				updating = false;
+				btn.disabled = false;
+				try {
+					localStorage.removeItem('maofan-update-cache');
+					localStorage.removeItem('maofan-update-dismissed');
+				} catch (e) {}
+				var v = (st && st.target_version) || targetVer || '';
+				var suffix = st && st.verified ? '（已通过 SHA-256 校验）' : '';
+				renderStatus(box, 'ok', '已成功更新至 ' + (v ? ('v' + v) : '最新版本') + suffix, '', '', makeActionBtn('立即刷新页面', reloadAfterUpdate));
+			}
+
+			function poll() {
+				if (!updating)
+					return;
+				Promise.resolve(updater.status()).then(function(st) {
+					if (!updating)
+						return;
+					pollFailures = 0;
+					if (!st || typeof st !== 'object') {
+						pollTimer = setTimeout(poll, 1200);
+						return;
+					}
+					var state = st.state || (st.running ? 'checking' : 'idle');
+					if (state === 'done') {
+						finishDone(st);
+						return;
+					}
+					if (state === 'error') {
+						finishError(st.error);
+						return;
+					}
+					if (ACTIVE_STATES[state] || st.running) {
+						lastStage = state;
+						renderProgressBox(box, st.step || '正在更新…', st.progress || 10);
+						pollTimer = setTimeout(poll, 1000);
+						return;
+					}
+					updating = false;
+					btn.disabled = false;
+				}).catch(function() {
+					if (!updating)
+						return;
+					pollFailures++;
+					if (pollFailures <= 8) {
+						renderProgressBox(box, lastStage === 'installing' ? '正在安装并重载服务，等待路由器恢复响应…' : '正在等待路由器响应…', lastStage === 'installing' ? 90 : 30);
+						pollTimer = setTimeout(poll, 1200);
+						return;
+					}
+					finishError('路由器长时间未响应更新状态，请刷新页面确认版本');
+				});
+			}
+
+			Promise.resolve(updater.start(targetVer || '')).then(function(res) {
+				if (res && res.started === true) {
+					renderProgressBox(box, '已启动更新任务，正在获取发布信息…', 8);
+					pollTimer = setTimeout(poll, 600);
+					return;
+				}
+				var reason = (res && res.reason) ? String(res.reason) : '无法启动自动更新';
+				if (reason.indexOf('正在进行') >= 0) {
+					poll();
+					return;
+				}
+				finishError(reason);
+			}).catch(function(err) {
+				finishError((err && err.message) || '无自动更新权限或后端接口未就绪');
+			});
+		}
+
 		btn.addEventListener('click', function() {
-			if (checking)
+			if (checking || updating)
 				return;
 			var current = (dialog.getAttribute('data-version') || '').trim().replace(/^v/i, '');
 			var url = resolveUpdateUrl(dialog.getAttribute('data-update-url'));
@@ -102,7 +297,15 @@ function mountThemeChangelog() {
 					}));
 				} catch (e) {}
 				if (current && compareVer(latest, current) > 0) {
-					renderStatus(box, 'info', '发现新版本 v' + latest + (date ? ('（' + date + '）') : ''), href, '前往发布页 ↗');
+					var msgText = '发现新版本 v' + latest + (date ? ('（' + date + '）') : '');
+					renderStatus(box, 'info', msgText, href, '前往发布页 ↗');
+					getUpdaterRpc().then(function(updater) {
+						if (!updater || updating)
+							return;
+						renderStatus(box, 'info', msgText, href, '前往发布页 ↗', makeActionBtn('自动更新', function() {
+							startAutoUpdate(updater, latest, href);
+						}));
+					});
 				} else {
 					renderStatus(box, 'ok', '当前已是最新版本（v' + (current || latest) + '）', href, '发布页 ↗');
 				}
@@ -119,7 +322,8 @@ function mountThemeChangelog() {
 				if (timer)
 					clearTimeout(timer);
 				checking = false;
-				btn.disabled = false;
+				if (!updating)
+					btn.disabled = false;
 				btn.textContent = '检查更新';
 			});
 		});
