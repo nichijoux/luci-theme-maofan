@@ -18,18 +18,26 @@ function M.custom(cfg)
 	return out
 end
 
-local function collect_neighbors(dev)
-	local out = {}
-	local function add(addr, mac, state, router)
+local function collect_neighbors(devices)
+	local out, own, seen = {}, {}, {}
+	for dev in pairs(devices) do
+		local mac = common.read_str("/sys/class/net/" .. dev .. "/address")
+		if mac then own[mac:lower()] = true end
+	end
+	local function add(addr, mac, state, router, dev)
 		addr = iputil.normalize_ip(addr)
 		if not addr then return end
 		mac = mac:lower()
-		if not mac:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") or mac == "00:00:00:00:00:00" then return end
+		if own[mac] or not mac:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") or mac == "00:00:00:00:00:00" then return end
 		local rank = ranks[state]
 		local n = out[mac] or { mac = mac, device = dev, state = state, _rank = -1,
 			_v4rank = -1, _v6rank = -1, _v4_active = false, _v4_stale = false, _v6_active = false, addresses = common.arr() }
-		n.addresses[#n.addresses + 1] = addr
-		if rank > n._rank then n.state, n._rank = state, rank end
+		seen[mac] = seen[mac] or {}
+		if not seen[mac][addr] then
+			seen[mac][addr] = true
+			n.addresses[#n.addresses + 1] = addr
+		end
+		if rank > n._rank then n.state, n._rank, n.device = state, rank, dev end
 		local active = state ~= "STALE"
 		if addr:find(".", 1, true) then
 			if rank > n._v4rank then n.ip, n._v4rank = addr, rank end
@@ -47,7 +55,7 @@ local function collect_neighbors(dev)
 			local addr, iface, mac = line:match("^([0-9a-fA-F:.]+)%s+dev%s+([A-Za-z0-9_.:%-]+).*lladdr%s+([0-9a-fA-F:]+)")
 			local state
 			for token in line:gmatch("%S+") do if ranks[token] then state = token end end
-			if addr and iface == dev and mac and state then add(addr, mac, state, line:find(" router ", 1, true)) end
+			if addr and devices[iface] and mac and state then add(addr, mac, state, line:find(" router ", 1, true), iface) end
 		end
 	else
 		local f = io.open("/proc/net/arp", "r")
@@ -55,7 +63,7 @@ local function collect_neighbors(dev)
 			for line in f:lines() do
 				local addr, flags, mac, iface = line:match("^(%d+%.%d+%.%d+%.%d+)%s+%S+%s+(%S+)%s+([%x:]+)%s+%S+%s+(%S+)")
 				local bits = flags and tonumber((flags:gsub("^0[xX]", "")), 16)
-				if addr and iface == dev and bits and bits ~= 0 then add(addr, mac, "REACHABLE", false) end
+				if addr and devices[iface] and bits and bits ~= 0 then add(addr, mac, "REACHABLE", false, iface) end
 			end
 			f:close()
 		end
@@ -63,14 +71,14 @@ local function collect_neighbors(dev)
 	return common.obj(out)
 end
 
-function M.neighbors(dev, refresh)
-	if not dev then return {} end
+function M.neighbors(dev, refresh, dump_list, cfg)
+	local devices, signature = require("wan").lan_devices(dev, dump_list, cfg)
 	if refresh then
-		local value = collect_neighbors(dev)
-		common.cache_write("neighbors", value, dev)
+		local value = collect_neighbors(devices)
+		common.cache_write("neighbors", value, signature)
 		return value
 	end
-	return common.cached("neighbors", 40, dev, function() return collect_neighbors(dev) end)
+	return common.cached("neighbors", 40, signature, function() return collect_neighbors(devices) end)
 end
 
 function M.wifi(call, refresh, cfg)

@@ -394,11 +394,10 @@ local function flush_daily_flash(now_ts)
 	end
 end
 
-local function poll_known_clients(now_ts)
-	local lan = ubus_call("network.interface.lan", "status")
-	local lan_dev = lan.l3_device
+local function poll_known_clients(now_ts, wan_info)
+	local lan = (wan_info and wan_info.by_name.lan) or ubus_call("network.interface.lan", "status")
+	local lan_dev = lan.l3_device or lan.device
 	lan_self_ip = (type(lan["ipv4-address"]) == "table" and type(lan["ipv4-address"][1]) == "table") and lan["ipv4-address"][1].address or nil
-	if not lan_dev then return false end
 
 	local hints = ubus_call("luci-rpc", "getHostHints")
 	local names = {}
@@ -417,7 +416,7 @@ local function poll_known_clients(now_ts)
 		end
 	end
 
-	local neigh_map = clients.neighbors(lan_dev, true)
+	local neigh_map = clients.neighbors(lan_dev, true, wan_info and wan_info.dump_list, cfg)
 	local leases = (ubus_call("luci-rpc", "getDHCPLeases")).dhcp_leases or {}
 	local local_names = hostnames.local_names(cfg, leases)
 	local hostname_cache = hostnames.refresh(cfg, ubus_call, lan, neigh_map, local_names, now_ts)
@@ -468,6 +467,7 @@ local function poll_known_clients(now_ts)
 				name_signature = name_source == "upstream" and hostname_signature or nil,
 				ip = ip,
 				ipv6 = ipv6,
+				device = (neigh_map[mac] and neigh_map[mac].device) or prev.device,
 				addresses = common.arr(addresses),
 				access = access,
 				last_seen = now_ts
@@ -792,9 +792,11 @@ while true do
 	end
 
 	-- 3. Per-device accounting rate, known-client roster & daily stats
+	local roster_changed
 	if mono ~= nil and (not nlbw_probe_done or (not nlbw_available and (mono - last_nlbw_check_mono) >= 300)) then
 		last_nlbw_check_mono = mono
 		nlbw_probe_done = true
+		if not next(lan_ip_to_mac) then roster_changed = poll_known_clients(now, wan_info) end
 		local probe = read_nlbw_totals()
 		if probe ~= nil then
 			if accounting_source ~= "nlbwmon" then
@@ -805,9 +807,6 @@ while true do
 			accounting_source = "nlbwmon"
 		else
 			nlbw_available = false
-			if not next(lan_ip_to_mac) then
-				poll_known_clients(now)
-			end
 			if poll_conntrack_accounting(mono) then
 				accounting_source = "conntrack"
 				ct_last_poll_mono = mono
@@ -829,7 +828,7 @@ while true do
 	local eff_dev_interval = (accounting_source == "conntrack") and CT_DEVICE_INTERVAL or DEVICE_INTERVAL
 	if mono ~= nil and (mono - last_device_poll_mono) >= eff_dev_interval then
 		last_device_poll_mono = mono
-		local roster_changed = poll_known_clients(now)
+		if roster_changed == nil then roster_changed = poll_known_clients(now, wan_info) end
 		local totals = nil
 		if nlbw_available then
 			totals = read_nlbw_totals()

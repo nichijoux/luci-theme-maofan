@@ -403,7 +403,7 @@ function M.clean_name(val)
 end
 
 function M.valid_wan_token(tok)
-	return type(tok) == "string" and #tok > 0 and #tok <= 32 and tok:match("^[A-Za-z0-9_]+$") ~= nil
+	return type(tok) == "string" and #tok > 0 and #tok <= 32 and tok:match("^[A-Za-z0-9_][A-Za-z0-9_%-]*$") ~= nil
 end
 
 -- Cache files are boot-local; unique temporary files permit concurrent readers/fallbacks.

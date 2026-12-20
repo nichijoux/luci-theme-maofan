@@ -284,6 +284,17 @@ local function is_aux_wan_member(st, active_uplinks)
 	if proto == "none" then
 		return true
 	end
+	if not st.up then
+		local absent = st.available == false
+		for _, err in ipairs(type(st.errors) == "table" and st.errors or {}) do
+			if type(err) == "table" and err.code == "NO_DEVICE" then absent = true end
+		end
+		if absent then
+			for _, other in ipairs(active_uplinks) do
+				if other ~= st and other.up then return true end
+			end
+		end
+	end
 	local has_def = has_default_route(st)
 	if has_def or DIAL_PROTOS[proto] then
 		return false
@@ -372,22 +383,24 @@ local function is_wan_zone_name(zname)
 	return zname:match("^wan[0-9_%-]") ~= nil
 end
 
-function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
-	local list = type(dump_list) == "table" and dump_list or {}
-	local by_name = {}
-	for _, item in ipairs(list) do
-		if type(item) == "table" and type(item.interface) == "string" and #item.interface > 0 then
-			by_name[item.interface] = item
-		end
+local function firewall_zones(cfg)
+	local zones = {}
+	if cfg then
+		cfg:foreach("firewall", "zone", function(s)
+			zones[#zones + 1] = { name = s.name, network = s.network }
+		end)
 	end
+	return zones
+end
 
-	local lan_nets = {}
+local function zone_networks(fw_zones)
+	local lan_nets = { lan = true }
 	local wan_zone_nets = {}
 	local wan_zone_seen = {}
 	for _, z in ipairs(fw_zones or {}) do
 		local zname = common.trim(tostring(z.name or "")):lower()
 		local nets = normalize_list(z.network)
-		if zname == "lan" then
+		if zname:match("^lan") or zname:match("^guest") or zname:match("^iot") then
 			for _, n in ipairs(nets) do
 				lan_nets[n] = true
 			end
@@ -400,34 +413,68 @@ function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
 			end
 		end
 	end
+	return lan_nets, wan_zone_nets, wan_zone_seen
+end
 
-	local raw_candidates = {}
+-- Use the same device set (and cache signature) for every client consumer.
+function M.lan_devices(primary, dump_list, cfg)
+	local lan, _, wan = zone_networks(firewall_zones(cfg))
+	if cfg and cfg.get then
+		local parsed = M.parse_wan_config(cfg:get("maofan", "main", "wan"))
+		for _, name in ipairs(parsed.names) do wan[name] = true end
+	end
+	local devices, names = {}, {}
+	local function add(dev)
+		if type(dev) == "string" and #dev <= 32 and dev:match("^[A-Za-z0-9_.:%-]+$") and dev ~= "lo" and not devices[dev] then
+			devices[dev] = true
+			names[#names + 1] = dev
+		end
+	end
+	add(primary)
+	for _, st in ipairs(dump_list or {}) do
+		if type(st) == "table" and type(st.interface) == "string" then
+			local name, dev = st.interface, st.l3_device or st.device
+			local bridge = type(dev) == "string" and dev:match("^br%-") and not dev:match("^br%-wan")
+			if lan[name] or (bridge and not wan[name] and not is_wan_zone_name(name)) then add(dev) end
+		end
+	end
+	if #names == 0 then add("br-lan") end
+	table.sort(names)
+	return devices, table.concat(names, ",")
+end
+
+function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
+	local list = type(dump_list) == "table" and dump_list or {}
+	local by_name = {}
+	for _, item in ipairs(list) do
+		if type(item) == "table" and type(item.interface) == "string" and #item.interface > 0 then
+			by_name[item.interface] = item
+		end
+	end
+	local lan_nets, wan_zone_nets = zone_networks(fw_zones)
+
+	local raw_candidates, cand_set = {}, {}
 	for _, n in ipairs(wan_zone_nets) do
 		if not lan_nets[n] and by_name[n] then
+			cand_set[n] = true
 			raw_candidates[#raw_candidates + 1] = n
 		end
 	end
 
-	if #raw_candidates == 0 then
-		local seen_cand = {}
-		for _, item in ipairs(list) do
-			local name = type(item) == "table" and item.interface or nil
-			if type(name) == "string" and #name > 0 and name ~= "loopback" and name ~= "lan" and not lan_nets[name] and not seen_cand[name] then
-				local dev = tostring(item.l3_device or item.device or ""):lower()
-				if dev ~= "lo" and dev:sub(1, 3) ~= "br-" and dev:sub(1, 6) ~= "docker" then
-					local proto = tostring(item.proto or ""):lower()
-					if has_default_route(item) or UPLINK_PROTOS[proto] or name:lower():sub(1, 3) == "wan" then
-						seen_cand[name] = true
-						raw_candidates[#raw_candidates + 1] = name
-					end
-				end
+	-- A USB/cellular uplink can own a default route outside the WAN zone.
+	local no_zone_candidates = #raw_candidates == 0
+	for _, item in ipairs(list) do
+		local name = type(item) == "table" and item.interface or nil
+		if type(name) == "string" and #name > 0 and name ~= "loopback" and not lan_nets[name] and not cand_set[name] then
+			local dev = tostring(item.l3_device or item.device or ""):lower()
+			local proto = tostring(item.proto or ""):lower()
+			local fallback = no_zone_candidates and (UPLINK_PROTOS[proto] or name:lower():match("^wan"))
+			if dev ~= "lo" and not dev:match("^br%-") and not dev:match("^docker")
+				and (fallback or (item.up and has_default_route(item))) then
+				cand_set[name] = true
+				raw_candidates[#raw_candidates + 1] = name
 			end
 		end
-	end
-
-	local cand_set = {}
-	for _, n in ipairs(raw_candidates) do
-		cand_set[n] = true
 	end
 
 	local non_v6_names = {}
@@ -444,7 +491,7 @@ function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
 	for _, n in ipairs(non_v6_names) do
 		local st = by_name[n]
 		local proto = tostring(st and st.proto or ""):lower()
-		if st and (has_default_route(st) or proto == "pppoe" or proto == "wwan" or proto == "qmi" or proto == "mbim" or proto == "lte") then
+		if st and (has_default_route(st) or DIAL_PROTOS[proto]) then
 			active_uplinks[#active_uplinks + 1] = st
 		end
 	end
@@ -472,7 +519,7 @@ function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
 		for _, n in ipairs(auto_names) do
 			if n == "wan" then wan_in_auto = true; break end
 		end
-		if not by_name["wan"] then
+		if not by_name["wan"] or (not by_name["wan"].up and #auto_names > 0) then
 			for i = 1, #auto_names do selected_names[i] = auto_names[i] end
 		elseif #auto_names > 1 and wan_in_auto then
 			for i = 1, #auto_names do selected_names[i] = auto_names[i] end
@@ -541,7 +588,8 @@ function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
 		if is_up then
 			online_count = online_count + 1
 		end
-		local dev = (type(st.l3_device) == "string" and #st.l3_device > 0) and st.l3_device or nil
+		local dev = (type(st.l3_device) == "string" and #st.l3_device > 0) and st.l3_device
+			or (type(st.device) == "string" and #st.device > 0 and st.device or nil)
 		if is_up and dev and #dev <= 32 and dev:match("^[A-Za-z0-9_.:%-]+$") and not up_dev_seen[dev] then
 			up_dev_seen[dev] = true
 			up_devices[#up_devices + 1] = dev
@@ -606,12 +654,7 @@ end
 
 function M.discover_wans(cfg, ubus_call_fn)
 	local cfg_wan = (cfg and cfg:get("maofan", "main", "wan")) or "auto"
-	local fw_zones = {}
-	if cfg then
-		cfg:foreach("firewall", "zone", function(s)
-			fw_zones[#fw_zones + 1] = { name = s.name, network = s.network }
-		end)
-	end
+	local fw_zones = firewall_zones(cfg)
 	local dump = ubus_call_fn("network.interface", "dump", {}) or {}
 	local dump_list = type(dump.interface) == "table" and dump.interface or {}
 

@@ -82,7 +82,7 @@ for ip in pairs(wan_mod.collect_router_ips({ lan })) do router_ips[ip] = true en
 local hostname_cache = hostnames.load(cfg, lan)
 local local_names = hostnames.local_names(cfg, leases.dhcp_leases)
 local neighbor_owners, resolved_by_mac = {}, {}
-local neighbors = clients.neighbors(lan.l3_device)
+local neighbors = clients.neighbors(lan.l3_device or lan.device, false, dump_list, cfg)
 for mac, n in pairs(neighbors) do
 	local cust = custom_by_mac[mac]
 	resolved_by_mac[mac] = hostnames.lookup(hostname_cache, mac, n.ip)

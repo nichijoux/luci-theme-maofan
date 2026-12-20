@@ -108,7 +108,7 @@ local daily_raw = common.json_parse(common.readfile("/tmp/maofan-daily.json") or
 	or common.json_parse(common.readfile("/etc/maofan/daily-stats.json") or "")
 local known_map = (type(daily_raw) == "table" and type(daily_raw.known_clients) == "table") and daily_raw.known_clients or {}
 
-local neigh_clients = clients.neighbors(lan.l3_device)
+local neigh_clients = clients.neighbors(lan.l3_device or lan.device, false, wan_info.dump_list, cfg)
 for mac, entry in pairs(neigh_clients) do entry.name = (names[mac] and names[mac].name) or mac end
 local custom_devices = clients.custom(cfg)
 
@@ -455,7 +455,6 @@ for _, p in ipairs(common.glob("/sys/class/net/*/address")) do
 		self_macs[a] = true
 	end
 end
-local lan_self_ip = (type(lan["ipv4-address"]) == "table" and type(lan["ipv4-address"][1]) == "table") and lan["ipv4-address"][1].address or nil
 
 local online_macs = {}
 for _, cl in ipairs(client_list) do online_macs[cl.mac] = true end
@@ -488,7 +487,7 @@ for mac in pairs(offline_candidates) do
 			or hostnames.lookup(hostname_cache, mac, ip, now) or hostnames.name(hint and hint.name)
 			or hostnames.name(known.name) or mac
 		local display_name = (cust and cust.name) or orig_name
-		if not (lan_self_ip and ip == lan_self_ip) then
+		if not router_ips[ip] then
 			local has_traffic = ((totals[mac] and ((totals[mac].rx or 0) + (totals[mac].tx or 0)) or 0) > 0) or
 				((today_totals[mac] and ((today_totals[mac].rx or 0) + (today_totals[mac].tx or 0)) or 0) > 0)
 			if not has_traffic and daily_by_mac[mac] then
@@ -506,7 +505,7 @@ for mac in pairs(offline_candidates) do
 					icon = cust and cust.icon or nil,
 					ip = ip,
 					ipv6 = iputil.normalize_ip(known.ipv6),
-					device = lan.l3_device or "br-lan",
+					device = known.device or lan.l3_device or lan.device or "br-lan",
 					state = "OFFLINE",
 					online = false,
 					last_seen = last_seen,

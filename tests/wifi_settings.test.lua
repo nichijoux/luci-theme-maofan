@@ -80,6 +80,18 @@ test("valid new query modes round-trip and restart only when changed", function(
 	end
 end)
 
+test("hyphenated WAN names round-trip and invalid tokens fail before writing", function()
+	reset({ wan = "wan" }, { wan = "usb-tether,wan,usb-tether" })
+	local result = execute()
+	assert(result.ok and result.restarted)
+	equal(saved.wan, "usb-tether,wan")
+	for _, bad in ipairs({ "-i", "wan/1", "wan;id", "wan$0" }) do
+		reset({ wan = "wan" }, { wan = bad })
+		assert(not execute().ok)
+		equal(commits, 0)
+	end
+end)
+
 test("invalid Wi-Fi input fails before any config mutation or command", function()
 	for _, value in ipairs({ "", "automatic", "$(id)", "cli;reboot", "cli\nreboot", 1, false, true, {}, { "cli" } }) do
 		reset({ wifi_query = "ubus" }, { wifi_query = value, wan = "eth0" })
