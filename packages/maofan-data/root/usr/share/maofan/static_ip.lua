@@ -194,7 +194,7 @@ local mac = common.trim(req.mac):lower()
 local dg_avail = has_device_gateway()
 local config_lock
 if MODE_ARG ~= "get" then
-	config_lock = common.nixio and common.nixio.open("/var/lock/maofan-network.lock", "w", 384)
+	config_lock = common.nixio and common.nixio.open("/var/lock/maofan-network.lock", "w", 600)
 	if not config_lock or not config_lock:lock("tlock") then
 		respond(common.obj({ ok = false, error = "网络设置正在应用或无法加锁，请稍后重试。" }))
 	end

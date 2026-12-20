@@ -342,7 +342,7 @@ if mode == "get" or mode == "save" then
 	local request = common.read_stdin_json(4096)
 	local lock, result
 	if mode == "save" then
-		lock = common.nixio and common.nixio.open("/var/lock/maofan-network.lock", "w", 384)
+		lock = common.nixio and common.nixio.open("/var/lock/maofan-network.lock", "w", 600)
 		if not lock or not lock:lock("tlock") then result = failure("网络设置正在应用或无法加锁，请稍后重试。") end
 	end
 	result = result or rpc(mode, request)
