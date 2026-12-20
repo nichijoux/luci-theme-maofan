@@ -1,6 +1,6 @@
 #!/bin/sh
-acquire_nat_lock() {
- lock=/tmp/maofan-nat.lock
+acquire_lock() {
+ lock="$1"
  mkdir "$lock" 2>/dev/null && return 0
  owner=$(read -r pid < "$lock/pid" && printf '%s' "$pid")
  case "$owner" in ''|*[!0-9]*) return 1 ;; esac
@@ -12,7 +12,7 @@ acquire_nat_lock() {
  rmdir "$lock/reap" && rmdir "$lock" && mkdir "$lock" 2>/dev/null
 }
 case "$1" in
- list) echo '{"snapshot":{"history":true},"connections":{"ip":"","proto":"","state":"","q":"","limit":200,"graph":"","scope":"","target":""},"device_save":{"mac":"","name":"","icon":""},"static_ip_get":{"mac":""},"static_ip_save":{"mac":"","action":"","ip":"","name":"","gateway_mode":"","dns_mode":"","dns":""},"settings_save":{"wan":"","wifi_query":"","nav_layout":"","temp_layout":"","brand_title":"","wallpaper_mode":"","update_check":true,"oui_icons":true},"network_get":{"key":""},"network_save":{"key":"","value":"","previous":""},"nat_start":{}}' ;;
+ list) echo '{"snapshot":{"history":true},"connections":{"ip":"","proto":"","state":"","q":"","limit":200,"graph":"","scope":"","target":""},"device_save":{"mac":"","name":"","icon":""},"static_ip_get":{"mac":""},"static_ip_save":{"mac":"","action":"","ip":"","name":"","gateway_mode":"","dns_mode":"","dns":""},"settings_save":{"wan":"","wifi_query":"","nav_layout":"","temp_layout":"","brand_title":"","wallpaper_mode":"","update_check":true,"oui_icons":true},"network_get":{"key":""},"network_save":{"key":"","value":"","previous":""},"nat_start":{},"update_status":{},"update_start":{"target_version":""}}' ;;
  call)
   case "$2" in
    snapshot) exec /usr/bin/lua /usr/share/maofan/snapshot.lua ;;
@@ -24,10 +24,22 @@ case "$1" in
    network_get) exec /usr/bin/lua /usr/share/maofan/network_features.lua get ;;
    network_save) exec /usr/bin/lua /usr/share/maofan/network_features.lua save ;;
    nat_start)
-    if acquire_nat_lock; then
+    if acquire_lock /tmp/maofan-nat.lock; then
       ( trap 'rm -f /tmp/maofan-nat.lock/pid; rmdir /tmp/maofan-nat.lock 2>/dev/null' EXIT; /usr/libexec/maofan-run nat > /tmp/maofan-nat.log 2>&1 ) </dev/null >/dev/null 2>&1 &
       printf '%s\n' "$!" > /tmp/maofan-nat.lock/pid
       echo '{"started":true}'
     else echo '{"started":false,"reason":"检测正在进行"}'; fi ;;
+   update_status) exec /usr/bin/lua /usr/share/maofan/self_update.lua status ;;
+   update_start)
+    if acquire_lock /tmp/maofan-update.lock; then
+      if err_msg="$(/usr/bin/lua /usr/share/maofan/self_update.lua prepare)"; then
+        ( trap 'rm -f /tmp/maofan-update.lock/pid; rmdir /tmp/maofan-update.lock 2>/dev/null' EXIT; /usr/libexec/maofan-run update > /tmp/maofan-update.log 2>&1 ) </dev/null >/dev/null 2>&1 &
+        printf '%s\n' "$!" > /tmp/maofan-update.lock/pid
+        echo '{"started":true}'
+      else
+        rmdir /tmp/maofan-update.lock 2>/dev/null
+        printf '%s\n' "${err_msg:-{\"started\":false,\"reason\":\"无法启动更新任务\"}}"
+      fi
+    else echo '{"started":false,"reason":"更新任务正在进行"}'; fi ;;
   esac ;;
 esac

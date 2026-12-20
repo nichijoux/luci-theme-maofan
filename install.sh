@@ -320,10 +320,12 @@ else
 	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
 	if [ -x /etc/init.d/rpcd ] && command -v ubus >/dev/null 2>&1; then
 		if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"' ||
+			! ubus -v list maofan 2>/dev/null | grep -q '"update_start"' ||
 			! ubus list network.rrdns 2>/dev/null | grep -Fxq 'network.rrdns'; then
 			/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 			sleep 1
 			if ! ubus -v list maofan 2>/dev/null | grep -q '"network_save"' ||
+				! ubus -v list maofan 2>/dev/null | grep -q '"update_start"' ||
 				! ubus list network.rrdns 2>/dev/null | grep -Fxq 'network.rrdns'; then
 				/etc/init.d/rpcd restart >/dev/null 2>&1 || true
 			fi

@@ -759,6 +759,7 @@ local response = common.obj({
 	usb_ports = usb_ports,
 	nat = nat,
 	nat_running = common.fs_access("/tmp/maofan-nat.lock"),
+	update_running = common.lock_busy("/tmp/maofan-update.lock"),
 	update = common.obj({
 		enabled = cfg_upd,
 		url = cfg_upd_url

@@ -585,6 +585,8 @@ def build(out, minify=True, bundle=False):
 				'    ! printf \'%s\\n\' "$rpc_schema" | grep -q \'"graph"\' || \\\n'
 				'    ! printf \'%s\\n\' "$rpc_schema" | grep -q \'"scope"\' || \\\n'
 				'    ! printf \'%s\\n\' "$rpc_schema" | grep -q \'"target"\' || \\\n'
+				'    ! printf \'%s\\n\' "$rpc_schema" | grep -q \'"update_start"\' || \\\n'
+				'    ! printf \'%s\\n\' "$rpc_schema" | grep -q \'"update_status"\' || \\\n'
 				'    ! ubus list network.rrdns 2>/dev/null | grep -Fxq \'network.rrdns\'; then\n'
 				'    /etc/init.d/rpcd reload >/dev/null 2>&1 || true\n  fi\nelse\n'
 				'  /etc/init.d/rpcd reload >/dev/null 2>&1 || true\nfi\n'

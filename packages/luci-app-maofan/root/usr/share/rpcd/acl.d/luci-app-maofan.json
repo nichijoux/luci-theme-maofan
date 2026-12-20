@@ -3,7 +3,7 @@
 		"description": "Read Maofan dashboard and connection telemetry",
 		"read": {
 			"ubus": {
-				"maofan": [ "snapshot", "connections", "static_ip_get", "network_get" ]
+				"maofan": [ "snapshot", "connections", "static_ip_get", "network_get", "update_status" ]
 			}
 		},
 		"write": {
@@ -25,6 +25,14 @@
 		"write": {
 			"ubus": {
 				"maofan": [ "nat_start" ]
+			}
+		}
+	},
+	"luci-app-maofan-update": {
+		"description": "Download and install verified MaoFan release updates",
+		"write": {
+			"ubus": {
+				"maofan": [ "update_start" ]
 			}
 		}
 	}

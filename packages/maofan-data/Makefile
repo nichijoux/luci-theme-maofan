@@ -45,6 +45,8 @@ if command -v ubus >/dev/null 2>&1; then
 		! printf '%s\n' "$$rpc_schema" | grep -q '"graph"' || \
 		! printf '%s\n' "$$rpc_schema" | grep -q '"scope"' || \
 		! printf '%s\n' "$$rpc_schema" | grep -q '"target"' || \
+		! printf '%s\n' "$$rpc_schema" | grep -q '"update_start"' || \
+		! printf '%s\n' "$$rpc_schema" | grep -q '"update_status"' || \
 		! ubus list network.rrdns 2>/dev/null | grep -Fxq 'network.rrdns'; then
 		/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 	fi
