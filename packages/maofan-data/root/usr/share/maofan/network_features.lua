@@ -70,7 +70,29 @@ local function offload_mode(fw, turbo)
 	return flow_mode(fw)
 end
 
-local function runtime_mode()
+local function runtime_mode(cfg, turbo, mode)
+	local hook = (common.read_str("/sys/kernel/debug/hnat/hook_toggle") or ""):lower()
+	if hook == "enabled" or is_on(hook) then return "hw", "hnat", "HNAT 硬件加速" end
+	local ecm = "/sys/kernel/debug/ecm/"
+	if common.fs_access("/sys/module/ecm") then
+		local nss = cfg and cfg.get and cfg:get("nss", "general", "enabled")
+		local v4 = common.read_str(ecm .. "front_end_ipv4_stop")
+		local v6 = common.read_str(ecm .. "front_end_ipv6_stop")
+		local stopped = (v4 == "1" and v6 ~= "0") or (v6 == "1" and v4 ~= "0")
+		if nss ~= "0" and not stopped then
+			if is_on(nss) or common.fs_access("/sys/module/qca_nss_drv") or common.fs_access("/sys/module/qca_nss_ppe")
+				or common.fs_access(ecm .. "ecm_nss_ipv4") or common.fs_access(ecm .. "ecm_ppe_ipv4") then
+				return "hw", "nss", "NSS 硬件加速"
+			end
+			if mode ~= "hw" and not (turbo and mode == "off") then return "sfe", "ecm", "ECM 加速" end
+		end
+	end
+	if turbo then
+		if turbo.fastpath == "mediatek_hnat" and (hook == "disabled" or hook == "0" or turbo.fastpath_mh_eth_hnat == "0") then
+			return "off"
+		end
+		return
+	end
 	-- These are explicit runtime switches. A module's presence alone only
 	-- proves support (e.g. shortcut_fe can be loaded without a classifier).
 	for _, module in ipairs({ "fast_classifier", "shortcut_fe_cm" }) do
@@ -78,12 +100,22 @@ local function runtime_mode()
 	end
 end
 
+local function flowcone_active(cfg)
+	local enabled = false
+	if cfg then
+		cfg:foreach("flowcone", "flowcone", function(s)
+			if is_on(s.enable_v4) or is_on(s.enable_v6) or is_on(s.enabled) then enabled = true end
+		end)
+	end
+	return enabled and (common.fs_access("/var/run/flowcone.dev") or common.fs_access("/tmp/run/flowcone.dev"))
+end
+
 local function offload_support()
 	local support = { sw = false, sfe = false, hw = false }
 	local modules = {
 		sw = { "xt_FLOWOFFLOAD", "nft_flow_offload", "nf_flow_table" },
 		sfe = { "fast_classifier", "shortcut_fe", "shortcut_fe_cm", "shortcut_fe_ipv6" },
-		hw = { "mtkhnat", "mediatek_hnat" }
+		hw = { "mtkhnat", "mediatek_hnat", "qca_nss_drv", "qca_nss_ppe" }
 	}
 	local loaded = {}
 	for name in (common.readfile("/proc/modules") or ""):gmatch("([^\n]+)") do
@@ -105,19 +137,21 @@ function M.collect(cfg)
 		or (turbo.enabled ~= nil and not is_on(turbo.enabled))) then turbo = nil end
 	local mode = offload_mode(fw, turbo or {})
 	local source = turbo and "turboacc" or "firewall"
-	if not turbo then
-		local runtime = runtime_mode()
-		if runtime then mode, source = runtime, "runtime" end
-	end
+	local runtime, provider, label = runtime_mode(cfg, turbo, mode)
+	if runtime then mode, source = runtime, "runtime" end
+	local supported = offload_support()
+	if runtime and runtime ~= "off" then supported[runtime] = true end
 	local cca = common.read_str(TCP) or ""
 	local bbr = cca:match("^bbr[23]?$") ~= nil
 	local fullcone = turbo and (turbo.fullcone or turbo.fullcone_nat) or fw.fullcone
+	local flowcone = flowcone_active(cfg)
 	return common.obj({
-		offload = common.obj({ enabled = mode ~= "off", mode = mode, label = OFFLOAD_LABELS[mode],
-			source = source, supported = offload_support() }),
+		offload = common.obj({ enabled = mode ~= "off", mode = mode, label = label or OFFLOAD_LABELS[mode],
+			source = source, provider = provider, supported = supported }),
 		congestion = common.obj({ enabled = bbr, algo = cca ~= "" and cca or nil,
 			label = cca ~= "" and (cca:upper() .. (bbr and " 拥塞控制" or " 算法")) or nil }),
-		fullcone = common.obj({ enabled = fullcone == "1" or fullcone == "2", label = "FullCone NAT" })
+		fullcone = common.obj({ enabled = flowcone or fullcone == "1" or fullcone == "2",
+			label = flowcone and "FlowCone" or "FullCone NAT", provider = flowcone and "flowcone" or nil })
 	})
 end
 

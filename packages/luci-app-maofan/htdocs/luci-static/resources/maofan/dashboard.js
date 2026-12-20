@@ -185,7 +185,7 @@ function mount(root, api) {
 	}
 	css._maofanUsers = (css._maofanUsers || 0) + 1;
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION;
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-1';
 	root.classList.add('mf-dashboard');
 
 	var observer = new MutationObserver(function() {

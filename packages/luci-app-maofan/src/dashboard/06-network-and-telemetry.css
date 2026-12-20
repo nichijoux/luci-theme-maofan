@@ -427,9 +427,9 @@
 	font-size: 12px;
 	font-weight: 700;
 	line-height: 1.25;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	text-wrap: balance;
 }
 
 .mf-feat-tile.is-on .mf-feat-v {

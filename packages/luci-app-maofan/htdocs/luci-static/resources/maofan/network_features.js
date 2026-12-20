@@ -20,6 +20,7 @@ var labels = {
 
 function create(api, onSaved) {
 	var tiles = {};
+	var providerHints = {};
 	var active = null;
 	var setting = null;
 	var saving = false;
@@ -80,7 +81,7 @@ function create(api, onSaved) {
 		var id = ++requestId;
 		setting = null;
 		setText(title, tiles[key].title);
-		setText(description, descriptions[key]);
+		setText(description, descriptions[key] + (providerHints[key] || ''));
 		editor.hidden = false;
 		select.hidden = save.hidden = true;
 		feedback('正在读取设置…');
@@ -217,10 +218,17 @@ function create(api, onSaved) {
 			var cca = features.congestion;
 			var fc = features.fullcone;
 			var offLabels = { hw: '硬件加速', sfe: 'SFE 加速', sw: '软件卸载' };
-			updateTile('offload', off ? (off.enabled ? offLabels[off.mode] || off.label : '已关闭') : '未检测',
+			var acceleration = off && (off.mode === 'sw' ? offLabels.sw : off.label || offLabels[off.mode]);
+			providerHints.offload = off && (off.provider === 'nss' || off.provider === 'ecm')
+				? '当前由 ' + off.provider.toUpperCase() + ' 提供加速，下方设置仅控制防火墙或 TurboACC。' : '';
+			providerHints.fullcone = fc && fc.provider === 'flowcone'
+				? '当前由 FlowCone 提供全锥形 NAT，下方开关不控制 FlowCone 服务。' : '';
+			if (active) setText(description, descriptions[active] + (providerHints[active] || ''));
+			updateTile('offload', off ? (off.enabled ? acceleration : '已关闭') : '未检测',
 				off && off.enabled ? (off.mode === 'hw' ? 'is-on' : 'is-warn') : 'is-off');
 			updateTile('congestion', cca && cca.algo ? cca.algo.toUpperCase() : '未检测', cca && cca.enabled ? 'is-on' : 'is-neutral');
-			updateTile('fullcone', fc ? (fc.enabled ? '已开启' : '已关闭') : '未检测', fc && fc.enabled ? 'is-on' : 'is-off');
+			var fcLabel = fc && fc.provider === 'flowcone' ? 'FlowCone' : '已开启';
+			updateTile('fullcone', fc ? (fc.enabled ? fcLabel : '已关闭') : '未检测', fc && fc.enabled ? 'is-on' : 'is-off');
 		}
 	};
 }

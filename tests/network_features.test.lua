@@ -9,12 +9,16 @@ package.loaded.common = {
 	fs_access = function(path) return paths[path] or false end
 }
 local features = require "network_features"
+local nss, flowcone
 local function collect(fw, turbo, service)
 	files["/etc/init.d/turboacc"] = service and "START='99'\n" or nil
 	paths["/etc/rc.d/S99turboacc"] = service or nil
-	local cfg = { foreach = function(_, package, section, callback)
+	local cfg = { get = function(_, package, section, key)
+		if package == "nss" and section == "general" and key == "enabled" then return nss end
+	end, foreach = function(_, package, section, callback)
 		if package == "firewall" and fw then callback(fw) end
 		if package == "turboacc" and turbo then callback(turbo) end
+		if package == "flowcone" and flowcone then callback(flowcone) end
 	end }
 	return features.collect(cfg)
 end
@@ -77,4 +81,38 @@ assert(not expect("off").supported.sfe, "module matching uses exact names")
 files["/proc/sys/net/ipv4/tcp_congestion_control"] = "bbr"
 local state = collect({ fullcone = "1" })
 assert(state.congestion.enabled and state.fullcone.enabled, "other feature detection remains intact")
+local hook = "/sys/kernel/debug/hnat/hook_toggle"
+files[hook] = "enabled"
+assert(expect("hw", {}, { fastpath = "disabled" }, true).provider == "hnat")
+files[hook] = "disabled"
+expect("off", {}, { fastpath = "mediatek_hnat" }, true)
+files[hook] = nil
+expect("off", {}, { fastpath = "mediatek_hnat", fastpath_mh_eth_hnat = "0" }, true)
+paths["/sys/module/ecm"] = true
+assert(expect("sfe").label == "ECM 加速")
+for _, driver in ipairs({ "/sys/module/qca_nss_drv", "/sys/module/qca_nss_ppe", "/sys/kernel/debug/ecm/ecm_ppe_ipv4" }) do
+	paths[driver] = true
+	local offload = expect("hw")
+	assert(offload.provider == "nss" and offload.supported.hw and offload.label == "NSS 硬件加速")
+	paths[driver] = nil
+end
+nss = "0"
+expect("off")
+nss = "1"
+local stop = "/sys/kernel/debug/ecm/front_end_ipv"
+files[stop .. "4_stop"] = "1"
+expect("off")
+files[stop .. "6_stop"] = "0"
+expect("hw")
+paths = {}
+expect("off")
+flowcone = { enable_v6 = "1" }
+assert(not collect().fullcone.enabled, "a stale configuration cannot activate FlowCone")
+paths["/var/run/flowcone.dev"] = true
+assert(collect().fullcone.provider == "flowcone" and collect().fullcone.enabled)
+flowcone = { enable_v4 = "0", enabled = "0" }
+assert(not collect().fullcone.enabled and collect({ fullcone = "1" }).fullcone.label == "FullCone NAT")
+flowcone = { enable_v4 = "1" }
+paths = { ["/tmp/run/flowcone.dev"] = true }
+assert(collect().fullcone.label == "FlowCone")
 print("Lua 5.1: firewall/TurboACC selection, service state, module support and runtime enablement passed")

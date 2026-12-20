@@ -41,7 +41,7 @@ function create() {
 		var visible = !dismissed && offload && offload.enabled === true
 			&& (offload.mode === 'hw' || offload.mode === 'sfe');
 		if (visible) {
-			dom.setText(message, '已开启' + (offload.mode === 'hw' ? '硬件加速' : 'SFE 加速')
+			dom.setText(message, '已开启' + (offload.label || (offload.mode === 'hw' ? '硬件加速' : 'SFE 加速'))
 				+ '，部分流量可能绕过统计，客户端速率和流量可能偏低或为 0。');
 		}
 		notice.style.display = visible ? '' : 'none';

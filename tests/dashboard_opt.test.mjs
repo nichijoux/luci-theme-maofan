@@ -206,6 +206,24 @@ function snapshot(time = 1000) {
 	};
 }
 
+test('network controls explain when the displayed engine is managed by another service', async () => {
+	const rt = runtime();
+	const features = rt.load('network_features').create({
+		networkGet: async () => ({ ok: true, choices: ['off', 'sw'], value: 'off' })
+	}, () => {});
+	features.update({ offload: { mode: 'hw', enabled: true, provider: 'nss', label: 'NSS 硬件加速' },
+		fullcone: { provider: 'flowcone', enabled: true } });
+	const tiles = nodes(features.el).filter(n => n.classList.contains('mf-feat-tile'));
+	tiles[0].onclick();
+	await settle();
+	assert.match(byClass(features.el, 'mf-set-hint').textContent, /NSS/);
+	tiles[2].onclick();
+	await settle();
+	assert.match(byClass(features.el, 'mf-set-hint').textContent, /FlowCone/);
+	features.update({ fullcone: { enabled: true } });
+	assert.doesNotMatch(byClass(features.el, 'mf-set-hint').textContent, /FlowCone/);
+});
+
 test('line charts reuse static nodes, skip identical data, batch hover and survive view switches', () => {
 	const rt = runtime(), container = new Element('div');
 	const chart = rt.load('charts').createTrafficChart(container);
