@@ -58,6 +58,16 @@
 			</div>
 			<div id="mf-changelog-update" class="mf-changelog-update" hidden aria-live="polite"></div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.4.7-r1</h3>
+				<ul>
+					<li>仪表盘、设置和主题更新日志支持在线安装与进度跟踪。启动更新使用独立写权限，发布附件新增 SHA256SUMS 校验清单。</li>
+					<li>默认从 GitHub 正式发布页检查版本，合并重复请求。在线更新按标签读取校验清单或附件摘要，无需 GitHub API。</li>
+					<li>原生与 Lua STUN 过滤探测支持 fw4 和 fw3 临时放行，限定接口、地址和探测端口，结束或中断时清理规则。</li>
+					<li>补充 AMD、Intel 处理器温度和 MediaTek HNAT、高通 NSS/PPE/ECM、FlowCone 状态识别。修复网络设置与静态 IP 保存时的文件锁权限参数。</li>
+					<li>修正部分硬件卸载设备的 nlbwmon 计数回绕。单个 MAC 漏记时使用 conntrack 和透明代理统计补齐，并标明近 7 天的回退周期。</li>
+					<li>支持多 LAN、Guest、IoT 网桥及 USB 热插拔上联。网关连续 3 次无响应时显示延迟不可用。</li>
+					<li>登录页优先使用必应 4K 壁纸，支持 1080P 回退、重启后恢复网址列表及失败重试。更新弹窗可滚动查看完整的编号说明和安装日志，标题与操作区保持可见。</li>
+				</ul>
 				<h3>1.4.6-r2</h3>
 				<ul>
 					<li>将全站（侧边栏、折叠图标栏、顶部导航栏、移动端顶栏与登录页）主题外观切换器合并为单个三态循环图标按钮（浅色 → 深色 → 跟随系统），支持动态 Tooltip 状态提示并与快捷指令面板联动。</li>
@@ -212,8 +222,8 @@
 				<a href="https://github.com/nichijoux/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/tooltip.js?v=1.4.6-r2"></script>
-		<script src="<%=media%>/theme.js?v=1.4.6-r2"></script>
+		<script src="<%=media%>/tooltip.js?v=1.4.7-r1"></script>
+		<script src="<%=media%>/theme.js?v=1.4.7-r1"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>
