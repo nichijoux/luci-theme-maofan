@@ -14,6 +14,20 @@ function styles(dir) {
 		.map(name => read(dir + name)).join('\n').replace('@import url("bootstrap.css");', '');
 }
 
+// Page.navigate can resolve while Chrome still exposes the previous document.
+// Poll from Node so navigation cannot discard a pending in-page timer.
+async function waitForFixture(session, expression) {
+	for (let attempt = 0; attempt < 150; attempt++) {
+		try {
+			if (await session.evaluate(expression)) return;
+		} catch (err) {
+			if (!/context.*destroyed|Cannot find context/i.test(err.message)) throw err;
+		}
+		await new Promise(resolve => setTimeout(resolve, 20));
+	}
+	assert.fail('Release fixture did not become ready: ' + expression);
+}
+
 test('long release notes scroll independently of fixed actions in desktop and short mobile viewports',
 	{ skip: !browser && 'Set MAOFAN_TEST_BROWSER for native browser tests', timeout: 60000 }, async t => {
 		const fixture = mkdtempSync(join(tmpdir(), 'maofan-updates-'));
@@ -45,6 +59,7 @@ test('long release notes scroll independently of fixed actions in desktop and sh
 			const session = await openBrowser({ browser, width, height, mobile: width < 720,
 				profile: join(fixture, 'profile-' + width), url: pathToFileURL(page).href });
 			try {
+				await waitForFixture(session, '!!window.opened && !!document.documentElement');
 				await session.evaluate(`(async () => {
 					await window.opened;
 					document.documentElement.dataset.darkmode = String(innerWidth === 320);
@@ -144,10 +159,8 @@ test('footer shares dashboard release probes and checks a standalone theme witho
 		const session = await openBrowser({ browser, width: 960, height: 600,
 			profile: join(fixture, 'chrome'), url: pathToFileURL(page).href });
 		try {
-			const result = await session.evaluate(`(async () => {
-				for (let n = 0; n < 100 && !window.verify; n++) await new Promise(r => setTimeout(r, 20));
-				return window.verify();
-			})()`);
+			await waitForFixture(session, 'typeof window.verify === "function"');
+			const result = await session.evaluate('window.verify()');
 			assert.match(result.first, /发现新版本 v1\.5\.0/);
 			assert.match(result.second, /发现新版本 v1\.5\.1/);
 			assert.equal(result.shared, '1.5.0');
