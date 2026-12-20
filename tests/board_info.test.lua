@@ -1,8 +1,11 @@
 assert(_VERSION == "Lua 5.1")
 package.path = arg[1] .. "?.lua;" .. package.path
 local files = {}
+local paths = {}
 package.loaded.common = {
 	obj = function(value) return value end,
+	glob = function(pattern) return paths[pattern] or {} end,
+	read_num = function(path) return tonumber(files[path]) end,
 	readfile = function(path) return files[path] end,
 	read_str = function(path) return files[path] end
 }
@@ -43,4 +46,28 @@ assert(board.collect({ release = { target = "x86/64", distribution = "OpenWrt" }
 assert(board.collect({ release = { description = "ImmortalWrt 21.02" } }).model == "ImmortalWrt 21.02")
 files["/proc/cpuinfo"] = "Processor : 0\nHardware : Rockchip RK3568\n"
 assert(board.collect({}).model == "Rockchip RK3568", "numeric core indexes are not CPU names")
+assert(board.cpu_temperature() == nil)
+paths["/sys/class/thermal/thermal_zone*"] = { "zone0", "zone1", "zone2" }
+files["zone0/type"], files["zone0/temp"] = "acpitz", 56000
+assert(board.cpu_temperature() == 56)
+files["zone1/type"], files["zone1/temp"] = "other", 44700
+assert(board.cpu_temperature() == 44.7)
+paths["/sys/class/hwmon/hwmon*"] = { "amd", "intel", "wifi" }
+files["wifi/name"], files["wifi/temp1_input"] = "mt7915", 99000
+for _, driver in ipairs({ "k10temp", "zenpower" }) do
+	files["amd/name"], files["amd/temp1_input"] = driver, 40125
+	assert(board.cpu_temperature() == 40.125)
+end
+files["amd/temp1_input"] = -3500
+files["intel/name"] = "coretemp"
+paths["intel/temp*_input"] = { "intel/temp1_input", "intel/temp2_input", "intel/temp3_input" }
+files["intel/temp1_input"], files["intel/temp1_label"] = 38500, "Package id 0"
+files["intel/temp2_input"], files["intel/temp3_input"] = 40500, 47500
+assert(board.cpu_temperature() == 38.5, "prefer the Intel package over warmer cores")
+files["intel/temp1_input"] = 200000
+assert(board.cpu_temperature() == 47.5, "invalid package falls back to hottest core")
+files["zone1/type"] = "x86_pkg_temp"
+assert(board.cpu_temperature() == 44.7)
+files["zone2/type"], files["zone2/temp"] = "soc-thermal", 51400
+assert(board.cpu_temperature() == 51.4, "preserve native SoC detection")
 print("Lua 5.1: DMI cleanup, meaningful models, CPU, architecture and distro fallbacks passed")

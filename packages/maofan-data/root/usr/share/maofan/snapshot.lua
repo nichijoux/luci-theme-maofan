@@ -74,26 +74,7 @@ local cpu_freq_khz = common.read_num("/sys/devices/system/cpu/cpu0/cpufreq/scali
 	or common.read_num("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
 local cpu_freq_mhz = (cpu_freq_khz ~= nil and cpu_freq_khz > 0) and common.round(cpu_freq_khz / 1000.0) or nil
 
-local cpu_temps = {}
-local all_temps = {}
-for _, z in ipairs(common.glob("/sys/class/thermal/thermal_zone*")) do
-	local t = common.read_num(z .. "/temp")
-	if t ~= nil and t > 0 and t < 200000 then
-		local val = t / 1000.0
-		local ztype = (common.read_str(z .. "/type") or ""):lower()
-		all_temps[#all_temps + 1] = val
-		if ztype:find("cpu", 1, true) or ztype:find("soc", 1, true) then
-			cpu_temps[#cpu_temps + 1] = val
-		end
-	end
-end
-local function max_num(list)
-	if #list == 0 then return nil end
-	local m = list[1]
-	for i = 2, #list do if list[i] > m then m = list[i] end end
-	return m
-end
-local cpu_temp = (#cpu_temps > 0) and max_num(cpu_temps) or max_num(all_temps)
+local cpu_temp = board_info.cpu_temperature()
 
 -- Storage fallback for ImmortalWrt 21.02 when ubus system.info omits .root
 local storage = nil
