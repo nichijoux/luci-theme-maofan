@@ -184,12 +184,12 @@ function M.sample_conntrack_flow(baselines, key, rx, tx, mono)
 	return drx, dtx
 end
 
-function M.prune_conntrack_flows(baselines, mono)
+function M.prune_conntrack_flows(baselines, mono, drop_missing)
 	local missing_count = 0
 	local to_del = {}
 	for key, baseline in pairs(baselines) do
 		if baseline[3] ~= mono then
-			if (mono - baseline[3]) >= MISSING_FLOW_TTL or missing_count >= MAX_MISSING_FLOWS then
+			if drop_missing or (mono - baseline[3]) >= MISSING_FLOW_TTL or missing_count >= MAX_MISSING_FLOWS then
 				to_del[#to_del + 1] = key
 			else
 				missing_count = missing_count + 1

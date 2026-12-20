@@ -361,6 +361,7 @@ end
 
 local totals = clients.accounting()
 local accounting_available = totals ~= nil
+local accounting_source = accounting_available and "nlbwmon" or "none"
 totals = totals or common.obj()
 
 local ports, usb_ports = hardware_ports.collect(cfg, wan_info.wans, lan, wan_info.role)
@@ -583,15 +584,23 @@ if not accounting_available and (
 	(common.fs_access("/proc/net/nf_conntrack") and (common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or "") == "1")
 ) then
 	accounting_available = true
+	accounting_source = "conntrack"
 	nlbw_period = "近 7 天"
+end
+if accounting_available then
+	-- A missing/empty MAC can use the daily ledger even while nlbwmon is
+	-- serving other devices. Label the shorter period on that device only.
 	for mac, series in pairs(daily_by_mac) do
-		local rx7, tx7 = 0, 0
-		for _, pt in ipairs(series) do
-			rx7 = rx7 + (pt[1] or 0)
-			tx7 = tx7 + (pt[2] or 0)
-		end
-		if rx7 > 0 or tx7 > 0 then
-			totals[mac] = common.obj({ rx = rx7, tx = tx7 })
+		local total = totals[mac]
+		if not total or (total.rx == 0 and total.tx == 0) then
+			local rx7, tx7 = 0, 0
+			for _, pt in ipairs(series) do
+				rx7 = rx7 + (pt[1] or 0)
+				tx7 = tx7 + (pt[2] or 0)
+			end
+			if rx7 > 0 or tx7 > 0 then
+				totals[mac] = common.obj({ rx = rx7, tx = tx7, period = "近 7 天" })
+			end
 		end
 	end
 end
@@ -736,6 +745,7 @@ local response = common.obj({
 	}),
 	accounting = common.obj({
 		available = accounting_available,
+		source = accounting_source,
 		period = nlbw_period,
 		totals = totals,
 		today = today_totals,

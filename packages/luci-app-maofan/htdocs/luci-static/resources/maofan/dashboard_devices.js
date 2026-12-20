@@ -228,7 +228,9 @@ function create(ui, rowMap, onOpen) {
 
 			var showT = trafficPeriodMode === 'today' ? d.todayT : d.t;
 			var hasTraffic = showT && (accountingAvailable || (showT.rx + showT.tx) > 0);
-			setText(entry.totalTd, hasTraffic ? core.bytes(showT.rx + showT.tx) : '—');
+			var fallback = hasTraffic && trafficPeriodMode === 'period' && d.periodFallback;
+			setText(entry.totalTd, hasTraffic ? core.bytes(showT.rx + showT.tx) + (fallback ? ' *' : '') : '—');
+			dom.setTooltip(entry.totalTd, fallback ? '此设备缺少本期统计，显示' + d.periodLabel + '的累计流量' : '', fallback ? 'top' : null);
 
 			desiredNodes.push(entry.tr);
 		});

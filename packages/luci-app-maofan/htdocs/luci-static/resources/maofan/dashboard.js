@@ -597,6 +597,7 @@ function mount(root, api) {
 			(s.clients || []).forEach(function(client) {
 				var t = totals[client.mac];
 				var p = prevTotals[client.mac];
+				if (t && p && t.period !== p.period) p = null;
 				fallbackDeviceRates[client.mac] = {
 					rx: core.delta(t && t.rx, p && p.rx, sec, 120),
 					tx: core.delta(t && t.tx, p && p.tx, sec, 120),
@@ -929,7 +930,8 @@ function mount(root, api) {
 				t: t,
 				todayT: todayT,
 				nowSec: s.time,
-				periodLabel: periodLabel,
+				periodLabel: (t && t.period) || periodLabel,
+				periodFallback: !!(t && t.period && t.period !== periodLabel),
 				dailyDates: dailyDates,
 				dailySeries: dailyByMac[client.mac] || [],
 				rx: r.rx,

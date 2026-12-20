@@ -51,6 +51,7 @@ end
 function M.count_line(line, by_ip, by_mac, owners)
 	local src, dst, rsrc, rdst = ct.conntrack_endpoints(line)
 	local ips, macs = {}, {}
+	local owner
 	for _, ip in pairs({ src, dst, rsrc, rdst }) do
 		if not ips[ip] then
 			ips[ip] = true
@@ -58,10 +59,12 @@ function M.count_line(line, by_ip, by_mac, owners)
 			local mac = owners[ip]
 			if mac and not macs[mac] then
 				macs[mac] = true
+				if owner == nil then owner = mac else owner = false end
 				by_mac[mac] = (by_mac[mac] or 0) + 1
 			end
 		end
 	end
+	return owner
 end
 
 return M

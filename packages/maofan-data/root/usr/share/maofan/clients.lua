@@ -95,19 +95,32 @@ function M.wifi(call, refresh, cfg)
 	return common.cached("wifi", 40, signature, collect)
 end
 
+-- Some PPE/NSS drivers add the same 2^32 offset to bytes and packets.
+-- An ordinary large byte counter alone is never evidence of wraparound.
+local U32 = 4294967296
+local function clean_u32(bytes, packets)
+	local b, p = tonumber(bytes) or 0, tonumber(packets) or 0
+	if p >= U32 and b >= U32 and b < p * 40 then
+		b = b - math.floor(p / U32) * U32
+		if b < 0 then b = b % U32 end
+	end
+	return b > 0 and b or 0
+end
+
 function M.accounting(refresh)
 	local function collect()
 		local usage = common.json_parse(common.run_cmd("/usr/libexec/maofan-run accounting 2>/dev/null"))
-		if type(usage) ~= "table" or type(usage.columns) ~= "table" then return { available = false } end
+		if type(usage) ~= "table" or type(usage.columns) ~= "table" or type(usage.data) ~= "table" then return { available = false } end
 		local cols, totals = {}, common.obj()
 		for i, key in ipairs(usage.columns) do cols[key] = i end
 		if not cols.mac or not cols.rx_bytes or not cols.tx_bytes then return { available = false } end
-		for _, row in ipairs(usage.data or {}) do
+		for _, row in ipairs(usage.data) do
 			if type(row) == "table" then
 				local mac = tostring(row[cols.mac] or ""):lower()
-				if #mac > 0 and mac ~= "00:00:00:00:00:00" then
+				if mac:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") and mac ~= "00:00:00:00:00:00" then
 					local t = totals[mac] or { rx = 0, tx = 0 }
-					t.rx, t.tx = t.rx + (tonumber(row[cols.rx_bytes]) or 0), t.tx + (tonumber(row[cols.tx_bytes]) or 0)
+					t.rx = t.rx + clean_u32(row[cols.rx_bytes], row[cols.rx_pkts or cols.rx_packets])
+					t.tx = t.tx + clean_u32(row[cols.tx_bytes], row[cols.tx_pkts or cols.tx_packets])
 					totals[mac] = t
 				end
 			end
@@ -115,8 +128,8 @@ function M.accounting(refresh)
 		return { available = true, totals = totals }
 	end
 	local value
-	if refresh then value = collect(); common.cache_write("accounting", value)
-	else value = common.cached("accounting", 45, nil, collect) end
+	if refresh then value = collect(); common.cache_write("accounting", value, "u32-v1")
+	else value = common.cached("accounting", 45, "u32-v1", collect) end
 	return value.available and value.totals or nil
 end
 

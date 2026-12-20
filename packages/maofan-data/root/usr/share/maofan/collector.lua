@@ -173,9 +173,9 @@ local last_nlbw_check_mono = -300
 local ct_enabled_tried = false
 local ct_flow_baselines = {}
 local ct_totals = {}
-local tproxy_flow_baselines = {}
-local tproxy_totals = {}
-local prev_tproxy_totals = nil
+-- Only deltas for the current nlbwmon interval, never cumulative second totals.
+local supplement = {}
+local fallback_macs = {}
 local ss_bin = false
 local ct_last_poll_mono = -CT_POLL_INTERVAL
 local lan_ip_to_mac = {}
@@ -482,84 +482,89 @@ local function poll_known_clients(now_ts, wan_info)
 	return changed
 end
 
+local function has_traffic(t)
+	return t and (t.rx > 0 or t.tx > 0)
+end
+
+local function ensure_conntrack_counters()
+	if ct_enabled_tried then return end
+	ct_enabled_tried = true
+	local path = "/proc/sys/net/netfilter/nf_conntrack_acct"
+	if common.read_str(path) == "0" then common.writefile(path, "1\n") end
+end
+
 local function poll_conntrack_accounting(mono)
 	if not common.fs_access("/proc/net/nf_conntrack") then return false end
-	if not nlbw_available and not ct_enabled_tried then
-		ct_enabled_tried = true
-		local acct = common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or ""
-		if acct == "0" then
-			common.writefile("/proc/sys/net/netfilter/nf_conntrack_acct", "1\n")
-		end
+	if not nlbw_available then
+		ensure_conntrack_counters()
 	end
 	local f = io.open("/proc/net/nf_conntrack", "r")
 	if not f then return false end
 	local conn_by_ip, conn_by_mac = {}, {}
-
 	local has_any_bytes = false
-	local ss_flows = sample_tproxy_sockets()
-	local matched_ss = {}
+	local ss_flows = sample_tproxy_sockets() or {}
+	local target = nlbw_available and supplement or ct_totals
+	local function sample(flow)
+		has_any_bytes = true
+		local key = flow.mac .. "|" .. (flow.tcp_key or flow.key)
+		local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, key, flow.rx, flow.tx, mono)
+		local total = target[flow.mac] or { rx = 0, tx = 0 }
+		total.rx, total.tx = total.rx + drx, total.tx + dtx
+		target[flow.mac] = total
+	end
 	for line in f:lines() do
-		client_ips.count_line(line, conn_by_ip, conn_by_mac, lan_ip_to_mac)
-		if #line > 0 and not nlbw_available then
+		local mac = client_ips.count_line(line, conn_by_ip, conn_by_mac, lan_ip_to_mac)
+		-- Keep counting connections for everyone. Parse byte counters only
+		-- for clients missing from nlbwmon, using the same pass over procfs.
+		if mac and not (nlbw_available and has_traffic(prev_totals and prev_totals[mac])) then
+			if not ct_enabled_tried and not line:find("bytes=", 1, true) then ensure_conntrack_counters() end
 			local flow = ct_acct.parse_conntrack_line(line, lan_ip_to_mac, router_ip_set)
 			if flow then
-				has_any_bytes = true
-				local rx, tx = flow.rx, flow.tx
-				local sflow = ss_flows and flow.tcp_key and ss_flows[flow.tcp_key] or nil
-				if sflow then
-					matched_ss[flow.tcp_key] = true
-					if sflow.rx > rx then rx = sflow.rx end
-					if sflow.tx > tx then tx = sflow.tx end
+				local socket = ss_flows[flow.tcp_key]
+				if socket then
+					flow.rx, flow.tx = math.max(flow.rx, socket.rx), math.max(flow.tx, socket.tx)
+					ss_flows[flow.tcp_key] = nil
 				end
-				local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, flow.tcp_key or flow.key,
-					rx, tx, mono)
-				if not ct_totals[flow.mac] then ct_totals[flow.mac] = { rx = 0, tx = 0 } end
-				if drx > 0 then ct_totals[flow.mac].rx = ct_totals[flow.mac].rx + drx end
-				if dtx > 0 then ct_totals[flow.mac].tx = ct_totals[flow.mac].tx + dtx end
+				sample(flow)
 			end
 		end
 	end
 	f:close()
-	if ss_flows then
-		if not nlbw_available then
-			for tcp_key, sflow in pairs(ss_flows) do
-				if not matched_ss[tcp_key] then
-					has_any_bytes = true
-					local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, sflow.key,
-						sflow.rx, sflow.tx, mono)
-					if not ct_totals[sflow.mac] then ct_totals[sflow.mac] = { rx = 0, tx = 0 } end
-					if drx > 0 then ct_totals[sflow.mac].rx = ct_totals[sflow.mac].rx + drx end
-					if dtx > 0 then ct_totals[sflow.mac].tx = ct_totals[sflow.mac].tx + dtx end
-				end
-			end
-		else
-			for _, sflow in pairs(ss_flows) do
-				local drx, dtx = ct_acct.sample_conntrack_flow(tproxy_flow_baselines, sflow.key,
-					sflow.rx, sflow.tx, mono)
-				if not tproxy_totals[sflow.mac] then tproxy_totals[sflow.mac] = { rx = 0, tx = 0 } end
-				if drx > 0 then tproxy_totals[sflow.mac].rx = tproxy_totals[sflow.mac].rx + drx end
-				if dtx > 0 then tproxy_totals[sflow.mac].tx = tproxy_totals[sflow.mac].tx + dtx end
-			end
-			ct_acct.prune_conntrack_flows(tproxy_flow_baselines, mono)
-		end
-	end
+	-- Unmatched transparent sockets still supplement nlbwmon as before.
+	for _, socket in pairs(ss_flows) do sample(socket) end
 	common.cache_write("conn-by-ip", common.obj(conn_by_ip))
 	common.cache_write("conn-counts", { by_ip = common.obj(conn_by_ip), by_mac = common.obj(conn_by_mac) }, client_ips.signature(lan_ip_to_mac))
-	ct_acct.prune_conntrack_flows(ct_flow_baselines, mono)
+	-- Do not reuse an old baseline spanning intervals already counted by nlbwmon.
+	ct_acct.prune_conntrack_flows(ct_flow_baselines, mono, nlbw_available)
 	local acct_now = common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or ""
 	return has_any_bytes or acct_now == "1"
 end
 
-local function clone_totals_map(src_map)
-	local out = {}
-	for mac, v in pairs(src_map) do
-		out[mac] = { rx = v.rx, tx = v.tx }
+-- A recovered MAC establishes a fresh nlbwmon baseline. Its first nonzero
+-- total may include traffic we have already credited to the daily ledger.
+local function device_delta(mac, cur, before, extra)
+	local rx, tx = 0, 0
+	local valid = cur and before and cur.rx >= before.rx and cur.tx >= before.tx
+	if nlbw_available and fallback_macs[mac] and has_traffic(cur) then
+		fallback_macs[mac] = nil
+		valid = false
+	elseif cur and before then
+		rx, tx = math.max(0, cur.rx - before.rx), math.max(0, cur.tx - before.tx)
 	end
-	return out
+	if extra then
+		if nlbw_available and not has_traffic(cur) and has_traffic(extra) then fallback_macs[mac] = true end
+		-- The same traffic may also be visible through ss. Never sum sources.
+		rx, tx = math.max(rx, extra.rx), math.max(tx, extra.tx)
+	end
+	if valid or extra then return rx, tx end
 end
 
 local function clone_ct_totals()
-	return clone_totals_map(ct_totals)
+	local out = {}
+	for mac, v in pairs(ct_totals) do
+		out[mac] = { rx = v.rx, tx = v.tx }
+	end
+	return out
 end
 
 write_daily_ram(os.time())
@@ -835,6 +840,8 @@ while true do
 			totals = read_nlbw_totals()
 			if totals == nil then
 				nlbw_available = false
+				accounting_source = "none"
+				fallback_macs = {}
 				prev_totals = nil
 				prev_totals_mono = nil
 				if poll_conntrack_accounting(mono) then
@@ -848,7 +855,8 @@ while true do
 
 		local today_k = date_key(now)
 		local need_daily_write = roster_changed or daily_dirty
-		local cur_tproxy = nlbw_available and clone_totals_map(tproxy_totals) or nil
+		local extras = nlbw_available and supplement or {}
+		supplement = {}
 		if totals ~= nil then
 			if prev_totals ~= nil and prev_totals_mono ~= nil then
 				local dt_dev = mono - prev_totals_mono
@@ -861,47 +869,21 @@ while true do
 					local day_changed = false
 					local all_macs = {}
 					for mac in pairs(totals) do all_macs[mac] = true end
-					if cur_tproxy then
-						for mac in pairs(cur_tproxy) do all_macs[mac] = true end
-					end
+					for mac in pairs(extras) do all_macs[mac] = true end
 					for mac in pairs(all_macs) do
-						local cur = totals[mac]
-						local before = prev_totals[mac]
-						local tp_cur = cur_tproxy and cur_tproxy[mac] or nil
-						local tp_prev = prev_tproxy_totals and prev_tproxy_totals[mac] or nil
-						local tp_drx = (tp_cur and tp_prev and tp_cur.rx >= tp_prev.rx) and (tp_cur.rx - tp_prev.rx) or 0
-						local tp_dtx = (tp_cur and tp_prev and tp_cur.tx >= tp_prev.tx) and (tp_cur.tx - tp_prev.tx) or 0
-						if not before and not (tp_cur and tp_prev) then
-							if not devices[mac] then
-								devices[mac] = { rx = nil, tx = nil, history = common.arr(), seen = now }
-							else
-								devices[mac].seen = now
-							end
-						else
-							local drx = (cur and before and cur.rx >= before.rx) and (cur.rx - before.rx) or 0
-							local dtx = (cur and before and cur.tx >= before.tx) and (cur.tx - before.tx) or 0
-							if tp_drx > drx then drx = tp_drx end
-							if tp_dtx > dtx then dtx = tp_dtx end
-							if (cur and before and cur.rx >= before.rx and cur.tx >= before.tx) or tp_drx > 0 or tp_dtx > 0 then
-								local rx_rate = common.round(drx / dt_dev)
-								local tx_rate = common.round(dtx / dt_dev)
-								local entry = devices[mac] or { rx = nil, tx = nil, history = common.arr(), seen = now }
-								entry.rx = rx_rate
-								entry.tx = tx_rate
-								entry.seen = now
-								entry.history[#entry.history + 1] = common.arr({ rx_rate, tx_rate })
-								while #entry.history > DEVICE_HISTORY_POINTS do
-									table.remove(entry.history, 1)
-								end
-								devices[mac] = entry
-
-								if drx > 0 or dtx > 0 then
-									local acc = day_bucket[mac] or common.arr({ 0, 0 })
-									acc[1] = acc[1] + drx
-									acc[2] = acc[2] + dtx
-									day_bucket[mac] = common.arr({ acc[1], acc[2] })
-									day_changed = true
-								end
+						local drx, dtx = device_delta(mac, totals[mac], prev_totals[mac], extras[mac])
+						local entry = devices[mac] or { history = common.arr() }
+						entry.seen = now
+						devices[mac] = entry
+						if drx then
+							entry.rx, entry.tx = common.round(drx / dt_dev), common.round(dtx / dt_dev)
+							entry.history[#entry.history + 1] = common.arr({ entry.rx, entry.tx })
+							while #entry.history > DEVICE_HISTORY_POINTS do table.remove(entry.history, 1) end
+							if drx > 0 or dtx > 0 then
+								local acc = day_bucket[mac] or common.arr({ 0, 0 })
+								acc[1], acc[2] = acc[1] + drx, acc[2] + dtx
+								day_bucket[mac] = acc
+								day_changed = true
 							end
 						end
 					end
@@ -913,7 +895,6 @@ while true do
 				end
 			end
 			prev_totals = totals
-			prev_tproxy_totals = cur_tproxy
 			prev_totals_mono = mono
 
 			for mac, entry in pairs(devices) do

@@ -238,6 +238,28 @@ test('dashboard shows runtime acceleration providers and recovers after repeated
 	stop();
 });
 
+test('period cells identify an individual seven-day fallback and drop the hint after nlbwmon recovers', async () => {
+	const rt = runtime(), root = new Element('div');
+	rt.document.body.appendChild(root);
+	root.isConnected = true;
+	const data = snapshot(), mac = data.clients[0].mac;
+	data.accounting.period = '本月';
+	data.accounting.totals = { [mac]: { rx: 123, tx: 456, period: '近 7 天' } };
+	const stop = rt.load('dashboard').mount(root, { snapshot: async () => data });
+	await settle();
+	const total = byClass(root, 'mf-total-cell');
+	assert.doesNotMatch(total.textContent, /\*$/);
+	button(root, '本月').onclick();
+	assert.match(total.textContent, /\*$/);
+	assert.match(total.getAttribute('data-mf-tooltip'), /近 7 天/);
+	data.accounting.totals[mac] = { rx: 500, tx: 700 };
+	data.time += 3;
+	await rt.tick();
+	assert.doesNotMatch(total.textContent, /\*$/);
+	assert.equal(total.getAttribute('data-mf-tooltip'), null);
+	stop();
+});
+
 test('network controls explain when the displayed engine is managed by another service', async () => {
 	const rt = runtime();
 	const features = rt.load('network_features').create({
