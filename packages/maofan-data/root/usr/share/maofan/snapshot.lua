@@ -598,11 +598,14 @@ end
 
 local wans_out = common.arr()
 for _, w in ipairs(wan_info.wans) do
-	local wlat = nil
-	if cache_valid and type(cache.wan_latencies) == "table" and type(cache.wan_latencies[w.name]) == "table" and cache.wan_latencies[w.name].ip == w.gateway then
-		wlat = cache.wan_latencies[w.name].ms
-	elseif cache_valid and w.name == iface and cache.gateway_latency_ip == w.gateway then
-		wlat = cache.gateway_latency_ms
+	local wlat, misses
+	if cache_valid and w.up and w.gateway then
+		local entry = type(cache.wan_latencies) == "table" and cache.wan_latencies[w.name]
+		if type(entry) == "table" and entry.ip == w.gateway then
+			wlat, misses = entry.ms, entry.miss
+		elseif w.name == iface and cache.gateway_latency_ip == w.gateway then
+			wlat, misses = cache.gateway_latency_ms, cache.gateway_latency_miss
+		end
 	end
 	local wrate = (cache_valid and type(cache.wan_rates) == "table") and cache.wan_rates[w.name] or nil
 	local wnat = match_wan_nat(raw_nat, w, stun_host)
@@ -617,6 +620,7 @@ for _, w in ipairs(wan_info.wans) do
 		ip = w.ip,
 		gateway = w.gateway,
 		gateway_latency_ms = wlat,
+		gateway_latency_miss = misses,
 		dns = w.dns,
 		ipv6 = w.ipv6,
 		ipv6_addr = w.ipv6_addr,
@@ -695,6 +699,7 @@ local response = common.obj({
 		ip = primary_out and primary_out.ip or nil,
 		gateway = primary_out and primary_out.gateway or nil,
 		gateway_latency_ms = primary_out and primary_out.gateway_latency_ms or nil,
+		gateway_latency_miss = primary_out and primary_out.gateway_latency_miss or nil,
 		dns = (primary_out and primary_out.dns) or common.arr(),
 		ipv6 = primary_out and primary_out.ipv6 or nil,
 		ipv6_addr = primary_out and primary_out.ipv6_addr or nil,

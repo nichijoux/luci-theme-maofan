@@ -206,6 +206,38 @@ function snapshot(time = 1000) {
 	};
 }
 
+test('dashboard shows runtime acceleration providers and recovers after repeated gateway misses', async () => {
+	const rt = runtime(), root = new Element('div');
+	root.isConnected = true;
+	rt.document.body.appendChild(root);
+	let data = snapshot();
+	data.wan.gateway = '192.168.0.1';
+	data.wan.gateway_latency_miss = 2;
+	data.features = {
+		offload: { enabled: true, mode: 'hw', label: 'NSS 硬件加速' },
+		fullcone: { enabled: true, provider: 'flowcone' }
+	};
+	const stop = rt.load('dashboard').mount(root, { snapshot: async () => data });
+	await settle();
+	const latency = byClass(root, 'mf-gw-lat-pill');
+	assert.equal(latency.textContent, '检测中');
+	assert.match(byClass(root, 'mf-offload-notice-text').textContent, /NSS 硬件加速/);
+	const labels = () => nodes(root).filter(n => n.classList.contains('mf-feat-v')).map(n => n.textContent);
+	assert.deepEqual(labels(), ['NSS 硬件加速', '未检测', 'FlowCone']);
+	data = { ...data, time: 1003, wan: { ...data.wan, gateway_latency_miss: 3 },
+		features: { offload: { enabled: true, mode: 'sfe', label: 'ECM 加速' } } };
+	await rt.tick();
+	assert.equal(labels()[0], 'ECM 加速');
+	assert.equal(latency.textContent, '不可用');
+	data = { ...data, time: 1006, wan: { ...data.wan, gateway_latency_miss: 0, gateway_latency_ms: 0.3 } };
+	await rt.tick();
+	assert.equal(latency.textContent, '<1 ms');
+	data = snapshot(1009);
+	await rt.tick();
+	assert.equal(latency.textContent, '—');
+	stop();
+});
+
 test('network controls explain when the displayed engine is managed by another service', async () => {
 	const rt = runtime();
 	const features = rt.load('network_features').create({

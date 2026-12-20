@@ -4,7 +4,7 @@
 
 - 原生与 Lua STUN 过滤探测支持 fw4 和 fw3 临时放行，限定接口、地址和探测端口，结束或中断时清理规则。
 - 补充 AMD、Intel 处理器温度和 MediaTek HNAT、高通 NSS/PPE/ECM、FlowCone 状态识别。修复网络设置与静态 IP 保存时的文件锁权限参数。
-- 支持多 LAN、Guest、IoT 网桥及 USB 热插拔上联。
+- 支持多 LAN、Guest、IoT 网桥及 USB 热插拔上联。网关连续 3 次无响应时显示延迟不可用。
 
 ---
 

@@ -677,7 +677,7 @@ end
 local function write_history(now, mono, primary_name)
 	local exported_lat = common.obj()
 	for name, st in pairs(wan_latencies) do
-		exported_lat[name] = common.obj({ ms = st.ms, ip = st.ip })
+		exported_lat[name] = common.obj({ ms = st.ms, ip = st.ip, miss = st.miss })
 	end
 	local payload = common.obj({
 		version = 2,
@@ -692,6 +692,7 @@ local function write_history(now, mono, primary_name)
 		cpu_percent = cpu_percent,
 		gateway_latency_ms = gateway_latency_ms,
 		gateway_latency_ip = gateway_latency_ip,
+		gateway_latency_miss = primary_name and wan_latencies[primary_name] and wan_latencies[primary_name].miss or nil,
 		wan_latencies = exported_lat,
 		wan_rates = wan_rates,
 		wan_latest = wan_latest,

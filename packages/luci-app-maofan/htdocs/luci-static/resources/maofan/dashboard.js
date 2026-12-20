@@ -821,9 +821,12 @@ function mount(root, api) {
 			setText(ui.gwLatPill, latText);
 			dom.setTooltip(ui.gwLatPill, '路由器到默认网关 ' + activeWan.gateway + ' 的 ICMP 往返延迟', 'top');
 		} else {
+			var canProbe = wanUp && activeWan.gateway;
+			var unavailable = canProbe && activeWan.gateway_latency_miss >= 3;
 			ui.gwLatPill.className = 'mf-badge-sm muted mf-gw-lat-pill';
-			setText(ui.gwLatPill, wanUp ? '检测中' : '—');
-			dom.setTooltip(ui.gwLatPill, '等待首次网关延迟探测', 'top');
+			setText(ui.gwLatPill, unavailable ? '不可用' : (canProbe ? '检测中' : '—'));
+			dom.setTooltip(ui.gwLatPill, unavailable ? '网关连续 3 次或以上未响应 ICMP 探测，可能已禁用 Ping。'
+				: (canProbe ? '等待网关延迟探测' : '当前没有可探测的 IPv4 网关'), 'top');
 		}
 		var dnsList = ((activeWan && activeWan.dns) || []).slice(0, 2);
 		var dnsKey = dnsList.join(',');
