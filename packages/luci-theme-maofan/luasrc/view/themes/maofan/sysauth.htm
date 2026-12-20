@@ -32,7 +32,7 @@
 
 	-- Three-layer wallpaper pool:
 	-- 1) Local custom folder: /www/luci-static/maofan/background/*.{jpg,jpeg,png,webp}
-	-- 2) Online pool: UCI custom URL or RAM-cached official cn.bing.com 8-day scenic list
+	-- 2) Online pool: UCI custom URL or Bing list from RAM / last boot
 	-- 3) Zero-footprint built-in CSS ambient gradients (instant paint + 100% offline fallback)
 	local wp_mode = (uci:get("maofan", "main", "wallpaper_mode") or "bing"):gsub("^%s+", ""):gsub("%s+$", ""):lower()
 	local wp_custom_url = (uci:get("maofan", "main", "wallpaper_url") or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -58,19 +58,24 @@
 		if #wallpapers == 0 and wp_mode == "custom" and wp_custom_url:match("^https?://") then
 			wallpapers[#wallpapers + 1] = { url = wp_custom_url, title = "自定义壁纸", dynamic = true }
 		elseif #wallpapers == 0 and wp_mode ~= "local" then
-			local raw_wp = fs.readfile("/tmp/maofan-wallpapers.json")
-			if raw_wp and #raw_wp > 0 then
-				local ok_wp, parsed_wp = pcall(jsonc.parse, raw_wp)
+			local function bing_url(url)
+				return type(url) == "string" and (url:match("^https?://[%w%-]+%.bing%.com/") or url:match("^https?://bing%.com/"))
+			end
+			for _, path in ipairs({ "/tmp/maofan-wallpapers.json", "/etc/maofan/wallpapers-cache.json" }) do
+				local ok_wp, parsed_wp = pcall(jsonc.parse, fs.readfile(path) or "")
 				if ok_wp and type(parsed_wp) == "table" and type(parsed_wp.items) == "table" then
 					for _, item in ipairs(parsed_wp.items) do
-						if type(item) == "table" and type(item.url) == "string" and item.url:match("^https?://") then
+						if type(item) == "table" and bing_url(item.url) then
 							wallpapers[#wallpapers + 1] = {
 								url = item.url,
+								fallback = bing_url(item.fallback) and item.fallback or nil,
 								title = type(item.title) == "string" and item.title or ""
 							}
+							if #wallpapers == 8 then break end
 						end
 					end
 				end
+				if #wallpapers > 0 then break end
 			end
 		end
 	end
@@ -200,7 +205,7 @@
 		</footer>
 
 		<script src="<%=pcdata(media)%>/tooltip.js?v=1.4.6-r2"></script>
-		<script src="<%=pcdata(media)%>/login.js?v=1.4.6-r2"></script>
+		<script src="<%=pcdata(media)%>/login.js?v=1.4.6-r2-1"></script>
 <% if not legacy_sysauth then %>
 	</body>
 </html>

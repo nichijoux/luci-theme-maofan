@@ -68,7 +68,7 @@ function create(root, saveSettings, helpers, onSaved) {
 	brandInput.placeholder = '留空自动读取系统固件名（如 OpenWrt / ImmortalWrt）';
 
 	var wallpaperOptions = [
-		['bing', '必应每日 1080P 风景（默认）'],
+		['bing', '必应每日 4K 风景（默认，自动回退 1080P）'],
 		['local', '本地目录轮播（/www/luci-static/maofan/background/）'],
 		['gradient', '内置纯流体渐变（零网络请求）']
 	];

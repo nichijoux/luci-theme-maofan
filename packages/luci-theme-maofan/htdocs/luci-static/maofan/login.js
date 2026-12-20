@@ -68,20 +68,7 @@
 		loadingWp = true;
 		if (bgBtn) bgBtn.classList.add('is-loading');
 
-		var settled = false;
-		var img = new Image();
-		var timer = setTimeout(function() {
-			if (settled) return;
-			settled = true;
-			loadingWp = false;
-			if (bgBtn) bgBtn.classList.remove('is-loading');
-			photoFailed = true;
-		}, 4000);
-
-		img.onload = function() {
-			if (settled) return;
-			settled = true;
-			clearTimeout(timer);
+		function display(photoUrl) {
 			loadingWp = false;
 			photoFailed = false;
 			wpIdx = idx;
@@ -89,7 +76,7 @@
 			var prevEl = activeLayer === 0 ? layerB : layerA;
 			activeLayer = 1 - activeLayer;
 			if (nextEl) {
-				nextEl.style.backgroundImage = 'url(' + JSON.stringify(url) + ')';
+				nextEl.style.backgroundImage = 'url(' + JSON.stringify(photoUrl) + ')';
 				nextEl.classList.add('is-visible');
 			}
 			if (prevEl) prevEl.classList.remove('is-visible');
@@ -99,19 +86,36 @@
 				setTip(bgBtn, item.title ? (item.title + ' · 点击换一张') : '点击换一张壁纸', 'top');
 			}
 			try { sessionStorage.setItem('maofan-wp-idx', String(idx)); } catch (e) {}
-		};
+		}
 
-		img.onerror = function() {
-			if (settled) return;
-			settled = true;
-			clearTimeout(timer);
-			loadingWp = false;
-			photoFailed = true;
-			if (bgBtn) bgBtn.classList.remove('is-loading');
-			setGradient(gradIdx + 1);
-		};
-
-		img.src = url;
+		function load(photoUrl, fallback) {
+			var img = new Image();
+			var settled = false;
+			var timer = setTimeout(failed, fallback ? 8000 : 4000);
+			function failed() {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				img.onload = img.onerror = null;
+				if (fallback && fallback !== photoUrl) {
+					load(fallback);
+					return;
+				}
+				loadingWp = false;
+				photoFailed = true;
+				if (bgBtn) bgBtn.classList.remove('is-loading');
+				setGradient(gradIdx + 1);
+			}
+			img.onload = function() {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				display(photoUrl);
+			};
+			img.onerror = failed;
+			img.src = photoUrl;
+		}
+		load(url, item.fallback);
 	}
 
 	setGradient(gradIdx);

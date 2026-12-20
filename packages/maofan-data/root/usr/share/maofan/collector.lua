@@ -34,7 +34,7 @@ local NAT_RETRY_COOLDOWN = 300
 local WALLPAPER_PATH = "/tmp/maofan-wallpapers.json"
 local WALLPAPER_LOCK = "/tmp/maofan-wallpapers.lock"
 local WALLPAPER_REFRESH_INTERVAL = 21600 -- 6 hours
-local WALLPAPER_RETRY_COOLDOWN = 900 -- 15 minutes
+local WALLPAPER_RETRY_STEPS = { 20, 60, 180, 900 }
 
 local cfg = common.uci_cursor()
 local stun_host = (cfg and cfg:get("maofan", "main", "stun_host")) or "stun6.gou.fan"
@@ -157,7 +157,7 @@ local prev_totals = nil
 local prev_totals_mono = nil
 local last_device_poll_mono = -DEVICE_INTERVAL
 local last_nat_attempt_mono = -NAT_RETRY_COOLDOWN
-local last_wp_attempt_mono = -WALLPAPER_RETRY_COOLDOWN
+local next_wp_check, wp_attempts = 0, 0
 local last_wan_state = {}
 local wan_latencies = {}
 local gateway_latency_ms = nil
@@ -929,16 +929,15 @@ while true do
 	maybe_trigger_nat(now, mono, wan_info)
 
 	-- 6. Refresh Bing daily wallpaper URL cache in RAM
-	if wallpaper_mode == "bing" and wan_info.any_up and mono ~= nil and
-		(mono - last_wp_attempt_mono) >= WALLPAPER_RETRY_COOLDOWN and not common.lock_busy(WALLPAPER_LOCK) then
-		local wp_need = true
+	if wallpaper_mode == "bing" and wan_info.any_up and mono and mono >= next_wp_check and not common.lock_busy(WALLPAPER_LOCK) then
 		local wp = common.json_parse(common.readfile(WALLPAPER_PATH) or "")
-		if type(wp) == "table" and type(wp.items) == "table" and #wp.items > 0 and
-			(now - (tonumber(wp.updated) or 0)) < WALLPAPER_REFRESH_INTERVAL then
-			wp_need = false
-		end
-		if wp_need then
-			last_wp_attempt_mono = mono
+		local age = type(wp) == "table" and now - (tonumber(wp.updated) or 0)
+		if age and age >= 0 and age < WALLPAPER_REFRESH_INTERVAL and type(wp.items) == "table" and #wp.items > 0 then
+			wp_attempts = 0
+			next_wp_check = mono + math.min(900, WALLPAPER_REFRESH_INTERVAL - age)
+		else
+			wp_attempts = math.min(wp_attempts + 1, #WALLPAPER_RETRY_STEPS)
+			next_wp_check = mono + WALLPAPER_RETRY_STEPS[wp_attempts]
 			os.execute("/usr/libexec/maofan-run --locked wallpapers </dev/null >/dev/null 2>&1 &")
 		end
 	end
