@@ -23,6 +23,9 @@ if [ "$locked" -eq 1 ]; then
  printf '%s\n' "$$" > "$lock/pid" || { rmdir "$lock"; exit 1; }
 fi
 cleanup_lock() {
+ if [ "$lock" = /tmp/maofan-nat.lock ]; then
+  /usr/bin/lua /usr/share/maofan/stun_firewall.lua cleanup >/dev/null 2>&1
+ fi
  if [ "$locked" -eq 1 ]; then rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null; fi
 }
 trap cleanup_lock EXIT

@@ -86,7 +86,7 @@ uci set luci.main.mediaurlbase='/luci-static/maofan'
 uci commit luci
 ```
 
-> 覆盖安装同版本号包时可使用 `opkg install --force-reinstall`；完整安装后可执行 `ubus list maofan` 确认后端已注册。如需将 `maofan-stun` 放入固件，将对应架构二进制重命名为 `/usr/bin/maofan-stun` 并赋权 `chmod +x`（未安装时自动回退内置纯 Lua `nixio` UDP 探测）。
+> 覆盖安装同版本号包时可使用 `opkg install --force-reinstall`。完整安装后可执行 `ubus list maofan` 确认后端已注册。可选的原生 STUN 工具应放在 `/usr/libexec/maofan-stun`，并执行 `chmod +x /usr/libexec/maofan-stun`。未安装或旧版工具缺少 `fw-pinhole` 标记时，仪表盘优先使用内置 Lua `nixio` 探测。
 
 ### 方式二：本地打包或集成到 OpenWrt / ImmortalWrt 源码编译
 
@@ -136,6 +136,10 @@ config main 'main'
 - **本地登录页壁纸**：将 `.jpg` / `.jpeg` / `.png` / `.webp` 放入 `/www/luci-static/maofan/background/` 即可优先随机轮播。
 - **本地 OUI 品牌图标**：在仪表盘设置开启后，自动复用 `/www/luci-static/resources/oui/` 中的本地 SVG/PNG，加载失败自动回退内置彩色图标。
 
+### 自动识别与统计说明
+
+- STUN 过滤测试会尝试在 fw4 或 fw3 临时放行两个预期回复来源，限定上联接口、本机 IPv4、来源端口和本次绑定的 UDP 端口。测试结束即清理，不写入防火墙配置。如果临时规则创建失败，NAT3 结果会提示本机防火墙可能影响判断。
+
 ---
 
 ## 本地测试与自动化发布
@@ -149,6 +153,7 @@ node --test tests/*.test.mjs
 ```
 
 - 后端 Lua 回归测试需安装 `lua5.1`（或通过 `LUA51` 指定解释器）；设置 `MAOFAN_TEST_BROWSER` 为 Chrome / Chromium 路径可运行浏览器回归测试。
+- 在支持非特权用户和网络命名空间的 Linux 上，可运行 `python3 tests/stun_netns.py`。该测试使用 `unshare`、`cc`、`ip`、`nft` 和 `iptables`，在独立网络中模拟 STUN 回复。安装 Lua 5.1 和 `nixio` 后，可设置 `MAOFAN_NIXIO=1` 一并验证 Lua 探测与残留规则清理。
 - 推送 `v*` 标签或手动触发 [build-release.yml](.github/workflows/build-release.yml) 时，GitHub Actions 会自动执行全量测试、通过 Zig 交叉编译各架构静态 `maofan-stun` 并构建 3 个 `*_all.ipk`，将 `.ipk` 与 `maofan-stun-linux-*` 发布至 GitHub Releases。
 
 ---

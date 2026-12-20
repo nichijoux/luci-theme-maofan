@@ -21,6 +21,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -57,6 +58,8 @@ static int bounded_wait(int requested) {
 	int64_t remaining = deadline_ms - monotonic_ms();
 	return remaining <= 0 ? 0 : (remaining < requested ? (int)remaining : requested);
 }
+
+#include "stun-firewall.h"
 
 /* Also bound blocking libc DNS resolution; write/_exit are signal-safe. */
 static void deadline_expired(int sig) {
@@ -154,7 +157,7 @@ static void json_escape(const char *s) {
 }
 
 static int create_bound_udp(const char *wan_ip, const char *wan_dev, uint16_t *out_local_port) {
-	int fd = socket(AF_INET, SOCK_DGRAM, 0);
+	int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
 	if (fd < 0) return -1;
 
 #ifdef SO_BINDTODEVICE
@@ -527,7 +530,7 @@ int main(int argc, char **argv) {
 				timeout_ms = (int)number;
 				break;
 			case 'V':
-				printf("maofan-stun %s\n", MAOFAN_STUN_VER);
+				printf("maofan-stun %s fw-pinhole\n", MAOFAN_STUN_VER);
 				return 0;
 			default:
 				return 2;
@@ -593,9 +596,9 @@ int main(int argc, char **argv) {
 	stun_resp_t r2;
 	int got_r2 = stun_request(fd_a, r1.other.ip, r1.other.port, 0, 0,
 	                          r1.other.ip, r1.other.port, timeout_ms, &r2);
-	close(fd_a);
 
 	if (!got_r2) {
+		close(fd_a);
 		print_result(0, host, port, ip1_str, pub_str, r1.mapped.port, "unknown", "other_timeout",
 		             "已获取公网 IPv4；服务器备用地址无响应，无法完成 NAT 细分",
 		             "STUN 备用地址无响应");
@@ -603,13 +606,16 @@ int main(int argc, char **argv) {
 	}
 
 	if (r2.mapped.ip != r1.mapped.ip || r2.mapped.port != r1.mapped.port) {
+		close(fd_a);
 		print_result(1, host, port, ip1_str, pub_str, r1.mapped.port, "symmetric", "ok",
 		             "NAT4（对称形）：访问不同目标的 UDP 公网映射不同", NULL);
 		return 0;
 	}
 
 	/* Socket B: Fresh UDP port for Filtering Test (never touched OTHER-ADDRESS!) */
-	int fd_b = create_bound_udp(wan_ip, wan_dev, NULL);
+	uint16_t local_port_b = 0;
+	int fd_b = create_bound_udp(wan_ip, wan_dev, &local_port_b);
+	close(fd_a); /* Keep A bound until B has a distinct port. */
 	if (fd_b < 0) {
 		print_result(0, host, port, ip1_str, pub_str, r1.mapped.port, "unknown", "bind_failed",
 		             "无法创建过滤行为探测套接字", "无法创建过滤行为探测套接字");
@@ -625,25 +631,27 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
+	/* Only the fresh, already bound filtering socket needs changed-source replies. */
+	addr4_t other = rb.other.valid && rb.other.ip != ip1 && rb.other.port != port ? rb.other : r1.other;
+	struct pinhole pin = pinhole_open(wan_dev, wan_ip, local_port_b, ip1, other);
+
 	/* Filtering Test 1: CHANGE-REQUEST IP + Port (0x06) -> NAT1 Full Cone */
 	stun_resp_t rc;
-	if (stun_request(fd_b, ip1, port, 0x06, 1, ip1, port, timeout_ms, &rc)) {
-		close(fd_b);
+	int full = stun_request(fd_b, ip1, port, 0x06, 1, ip1, port, timeout_ms, &rc);
+	/* Test 2: same IP with changed port (0x02) -> NAT2 vs NAT3. */
+	int restricted = !full && stun_request(fd_b, ip1, port, 0x02, 2, ip1, port, timeout_ms, &rc);
+	pinhole_close(pin);
+	close(fd_b);
+	if (full) {
 		print_result(1, host, port, ip1_str, pub_str, r1.mapped.port, "full-cone", "ok",
 		             "NAT1（全锥形）：映射一致，允许任意外部主机主动回连", NULL);
-		return 0;
-	}
-
-	/* Filtering Test 2: CHANGE-REQUEST Port only (0x02) -> NAT2 Restricted vs NAT3 Port-Restricted */
-	if (stun_request(fd_b, ip1, port, 0x02, 2, ip1, port, timeout_ms, &rc)) {
-		close(fd_b);
+	} else if (restricted) {
 		print_result(1, host, port, ip1_str, pub_str, r1.mapped.port, "restricted", "ok",
 		             "NAT2（受限锥形）：映射一致，同 IP 换端口可回连", NULL);
-		return 0;
+	} else {
+		print_result(1, host, port, ip1_str, pub_str, r1.mapped.port, "port-restricted", "ok",
+		             pin.active ? "NAT3（端口受限锥形）：映射一致，仅原 IP 与原端口可回连"
+		                        : "NAT3（端口受限锥形）：未能临时放行探测回包，本机防火墙可能影响结果", NULL);
 	}
-
-	close(fd_b);
-	print_result(1, host, port, ip1_str, pub_str, r1.mapped.port, "port-restricted", "ok",
-	             "NAT3（端口受限锥形）：映射一致，仅原 IP 与原端口可回连", NULL);
 	return 0;
 }

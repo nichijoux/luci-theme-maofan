@@ -247,6 +247,7 @@ def main():
 		'usr/share/maofan/network_features.lua',
 		'usr/share/maofan/static_ip.lua',
 		'usr/share/maofan/stun.lua',
+		'usr/share/maofan/stun_firewall.lua',
 		'usr/share/maofan/wallpapers.lua',
 		'usr/share/doc/maofan-data/LICENSE',
 		'usr/share/doc/maofan-data/NOTICE',

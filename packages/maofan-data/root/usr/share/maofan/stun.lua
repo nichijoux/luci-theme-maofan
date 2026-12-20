@@ -4,6 +4,7 @@ package.path = _dir .. "/?.lua;/usr/share/maofan/?.lua;" .. package.path
 
 local common = require "common"
 local wan_mod = require "wan"
+local firewall = require "stun_firewall"
 
 local STUN_BIN = "/usr/libexec/maofan-stun"
 local nixio = common.nixio
@@ -390,8 +391,6 @@ local function probe_via_nixio(target_host, target_port, wan_ip, wan_dev, wan_st
 		out.note = "本次 UDP 探测未观察到地址或端口转换"
 	elseif first.other and first.other.address ~= resolved_ip and first.other.port ~= target_port then
 		local second = stun_request(s_a, first.other.address, first.other.port, 0, 0, first.other.address, first.other.port)
-		s_a:close()
-		s_a = nil
 		if not second then
 			out.note = "已获取公网 IPv4；服务器备用地址无响应，无法完成 NAT 细分"
 		elseif second.mapped.address ~= first.mapped.address or second.mapped.port ~= first.mapped.port then
@@ -400,6 +399,9 @@ local function probe_via_nixio(target_host, target_port, wan_ip, wan_dev, wan_st
 		else
 			local err_b
 			s_b, err_b = create_bound_socket(wan_ip, wan_dev)
+			-- Keep socket A bound until B has a distinct port.
+			s_a:close()
+			s_a = nil
 			if not s_b then
 				out.error = err_b
 				return finish()
@@ -409,15 +411,27 @@ local function probe_via_nixio(target_host, target_port, wan_ip, wan_dev, wan_st
 				out.error = "过滤探测握手失败"
 				return finish()
 			end
-			if stun_request(s_b, resolved_ip, target_port, 6, 1, resolved_ip, target_port) then
+			local _, filter_port = s_b:getsockname()
+			local other = b1.other and b1.other.address ~= resolved_ip and b1.other.port ~= target_port and b1.other or first.other
+			local close_rule = firewall.open(wan_dev, wan_ip, filter_port, resolved_ip, other)
+			local ok, result = pcall(function()
+				if stun_request(s_b, resolved_ip, target_port, 6, 1, resolved_ip, target_port) then return "full-cone" end
+				if stun_request(s_b, resolved_ip, target_port, 2, 2, resolved_ip, target_port) then return "restricted" end
+				return "port-restricted"
+			end)
+			if close_rule then close_rule() end
+			if not ok then
+				out.error = "过滤探测失败"
+			elseif result == "full-cone" then
 				out.type = "full-cone"
 				out.note = "NAT1（全锥形）：映射一致，允许任意外部主机主动回连"
-			elseif stun_request(s_b, resolved_ip, target_port, 2, 2, resolved_ip, target_port) then
+			elseif result == "restricted" then
 				out.type = "restricted"
 				out.note = "NAT2（受限锥形）：映射一致，同 IP 换端口可回连"
 			else
 				out.type = "port-restricted"
-				out.note = "NAT3（端口受限锥形）：映射一致，仅原 IP 与原端口可回连"
+				out.note = close_rule and "NAT3（端口受限锥形）：映射一致，仅原 IP 与原端口可回连"
+					or "NAT3（端口受限锥形）：未能临时放行探测回包，本机防火墙可能影响结果"
 			end
 		end
 	else
@@ -508,6 +522,12 @@ local targets = (#wan_info.wans > 0) and wan_info.wans or { { name = "wan", up =
 
 local prev_nat = common.json_parse(common.readfile("/tmp/maofan-nat.json") or "")
 local has_bin = common.fs_access(STUN_BIN, "x")
+-- Keep upgrades safe when an older standalone binary is still installed.
+-- The Lua probe knows its exact socket port, so no broad legacy rule is needed.
+if has_bin and nixio and nixio.socket then
+	has_bin = common.run_cmd(STUN_BIN .. " -V 2>/dev/null", 256):find("fw-pinhole", 1, true) ~= nil
+end
+firewall.cleanup()
 
 local candidates = { { host, port } }
 for _, b in ipairs({ { "stun6.gou.fan", 3478 }, { "stun.miwifi.com", 3478 } }) do
