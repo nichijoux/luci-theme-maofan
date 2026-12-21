@@ -9,7 +9,7 @@
 var el = dom.el;
 var add = dom.add;
 var setText = dom.setText;
-var CSS_REV = '1.5.0-r1';
+var CSS_REV = '1.5.0-r2';
 
 function pickEnum(value, allowed, fallback) {
 	return allowed.indexOf(value) >= 0 ? value : fallback;

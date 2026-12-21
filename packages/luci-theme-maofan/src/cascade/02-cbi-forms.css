@@ -1105,10 +1105,6 @@ html[data-darkmode="true"] .mf-select-menu {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	#maincontent [data-tab-title][data-tab-active="true"] {
-		animation: mf-field-reveal .21s var(--mf-ease);
-	}
-
 	@keyframes mf-field-reveal {
 		from { opacity: .5; transform: translateY(4px); }
 		to { opacity: 1; transform: none; }

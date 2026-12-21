@@ -27,7 +27,7 @@ return baseclass.extend({
 
 	renderTabMenu: function(tree, url, level) {
 		var container = document.querySelector('#tabmenu');
-		if (!container)
+		if (!container || container.hasAttribute('data-mf-ssr'))
 			return E([]);
 
 		var ul = E('ul', { 'class': 'tabs' });
@@ -147,6 +147,11 @@ return baseclass.extend({
 		var ul = level ? E('ul', { 'class': 'dropdown-menu' }) : document.querySelector('#topmenu');
 		if (!ul)
 			return E([]);
+
+		// The dispatcher already rendered this request's authorized links.
+		// A cached client tree can have older labels, order or permissions.
+		if (!level && ul.querySelector(':scope > li[data-mf-ssr-item="1"]'))
+			return ul;
 
 		if (level > 1)
 			return E([]);

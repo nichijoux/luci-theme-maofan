@@ -160,6 +160,24 @@ test('page-adapted view skeletons replace #view spinner cleanly across layouts, 
 		assert.ok(desktop.height > 600 && Math.abs(desktop.height - desktop.available) < 2, `${page}: fills the desktop content area`);
 	}
 
+	// LuCI 21.02 replaces the template loader when constructing a view. Check
+	// the handoff before the next paint and then resolve to a long, scrollable page.
+	const swap = await desktopSession.evaluate(`(async () => {
+		const view = document.getElementById('view');
+		const shell = document.getElementById('maincontent');
+		const width = shell.offsetWidth;
+		const loading = view.firstElementChild.dataset.mfSkel;
+		view.innerHTML = '<div class="spinning">正在加载视图…</div>';
+		await Promise.resolve();
+		const same = !!loading && view.firstElementChild.dataset.mfSkel === loading;
+		view.innerHTML = '<article style="height:1800px">内容</article>';
+		await new Promise(requestAnimationFrame);
+		const style = getComputedStyle(view);
+		return [same, shell.offsetWidth === width, style.opacity, style.transform,
+			document.querySelectorAll('.mf-view-skeleton, .mf-route-preview').length];
+	})()`);
+	assert.deepEqual(swap, [true, true, '1', 'none', 0], 'loaders hand off without a spinner, shift or second entrance');
+
 	// Verify mobile (375px and 320px) + dark mode overflow & geometry across representative layouts
 	for (const width of [375, 320]) {
 		const mobileSession = await openBrowser({ browser, profile: join(profile, 'm' + width), width, height: 812, mobile: true, url: `${baseUrl}?page=admin-dashboard&dark=1` });

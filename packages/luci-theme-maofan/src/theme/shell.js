@@ -63,7 +63,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 
 function mountTheme() {
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.5.0-r1';
+	var THEME_VER = '1.5.0-r2';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -162,7 +162,7 @@ function mountTheme() {
 
 	function applyScrollLock(locked) {
 		if (locked) {
-			var sbw = Math.max(0, window.innerWidth - root.clientWidth);
+			var sbw = getComputedStyle(root).scrollbarGutter === 'stable' ? 0 : Math.max(0, window.innerWidth - root.clientWidth);
 			root.style.setProperty('--mf-scrollbar-comp', sbw + 'px');
 			root.classList.add('mf-scroll-lock');
 		} else {
@@ -227,10 +227,18 @@ function mountTheme() {
 	}
 
 	function queueLuciMutations(records) {
+		var viewSwap = false;
 		records.forEach(function(record) {
 			var target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
 			if (!target)
 				return;
+			// LuCI replaces the template loader once before load(), then again
+			// after render(). Handle these two swaps before the next paint.
+			if (target.id === 'view' && record.type === 'childList' &&
+				(target.querySelector(':scope > .spinning') || Array.prototype.some.call(record.removedNodes, function(node) {
+					return node.nodeType === 1 && node.classList.contains('mf-view-skeleton');
+				})))
+				viewSwap = true;
 			var context = target.closest('.table, table, .cbi-value, .zonebadge, .ifacebox-head, .zone-forwards');
 			if (context)
 				pendingLuciRoots.add(context);
@@ -244,8 +252,12 @@ function mountTheme() {
 			});
 		});
 		pendingLuciMutations.push.apply(pendingLuciMutations, records);
-		if (luciFrame === null)
+		if (viewSwap) {
+			if (luciFrame !== null) cancelAnimationFrame(luciFrame);
+			flushLuciMutations();
+		} else if (luciFrame === null) {
 			luciFrame = requestAnimationFrame(flushLuciMutations);
+		}
 	}
 
 	function attachLuciContainer(container) {
@@ -447,162 +459,7 @@ function mountTheme() {
 
 	var themeSelects = mountThemeSelects(observeLuciContainers, createSvgEl);
 
-	/* ============================================================================
-	 * Smooth Page Navigation Transitions (View Transitions + Fallback + Progress Bar)
-	 * ============================================================================ */
-	function initPageTransitions() {
-		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		var supportsVT = ('onpageswap' in window)
-			&& window.CSS && typeof window.CSS.supports === 'function'
-			&& window.CSS.supports('view-transition-name: mf-header');
-
-		var progressWrap = null;
-		var progressBar = null;
-		var progressGuard = null;
-		var navigating = false;
-
-		function ensureProgress() {
-			if (progressWrap)
-				return;
-			progressWrap = document.createElement('div');
-			progressWrap.className = 'mf-page-progress';
-			progressWrap.setAttribute('aria-hidden', 'true');
-			progressBar = document.createElement('div');
-			progressBar.className = 'mf-page-progress-bar';
-			progressWrap.appendChild(progressBar);
-			if (document.body)
-				document.body.appendChild(progressWrap);
-		}
-
-		function startProgress() {
-			ensureProgress();
-			if (!progressWrap)
-				return;
-			if (progressGuard) {
-				clearTimeout(progressGuard);
-				progressGuard = null;
-			}
-			progressWrap.classList.remove('is-done');
-			progressWrap.classList.remove('is-active');
-			void progressWrap.offsetWidth;
-			progressWrap.classList.add('is-active');
-			progressGuard = setTimeout(resetProgress, 8000);
-		}
-
-		function resetProgress() {
-			navigating = false;
-			if (progressGuard) {
-				clearTimeout(progressGuard);
-				progressGuard = null;
-			}
-			root.classList.remove('mf-page-leaving');
-			if (progressWrap) {
-				progressWrap.classList.remove('is-active');
-				progressWrap.classList.remove('is-done');
-			}
-		}
-
-		// Clean enter animation on browsers without native Cross-Document View Transitions
-		if (!supportsVT && !reduced) {
-			root.classList.add('mf-page-entering');
-			var mc = document.getElementById('maincontent');
-			var enterDone = false;
-			var clearEnter = function() {
-				if (enterDone)
-					return;
-				enterDone = true;
-				root.classList.remove('mf-page-entering');
-			};
-			if (mc)
-				mc.addEventListener('animationend', clearEnter, { once: true });
-			setTimeout(clearEnter, 320);
-		}
-
-		// Smooth reveal when LuCI async JS views (#view) replace initial skeleton/loader
-		var viewEl = document.getElementById('view');
-		if (viewEl && !reduced && typeof MutationObserver === 'function') {
-			var hasRealContent = function(node) {
-				if (!node || (typeof findThemeViewLoader === 'function' && findThemeViewLoader(node)))
-					return false;
-				return !!node.querySelector(':scope > :not(script, style, [hidden])') &&
-					!node.querySelector(':is(.mf-view-skeleton, .mf-skel-shell, [data-mf-skel-pending="1"]):not([hidden])');
-			};
-			if (!hasRealContent(viewEl)) {
-				var viewObserver = new MutationObserver(function() {
-					if (!hasRealContent(viewEl))
-						return;
-					viewObserver.disconnect();
-					viewEl.classList.add('mf-view-enter');
-					var cleared = false;
-					var clearViewAnim = function() {
-						if (cleared)
-							return;
-						cleared = true;
-						viewEl.classList.remove('mf-view-enter');
-					};
-					viewEl.addEventListener('animationend', clearViewAnim, { once: true });
-					setTimeout(clearViewAnim, 320);
-				});
-				viewObserver.observe(viewEl, {
-					childList: true,
-					subtree: true,
-					attributes: true,
-					attributeFilter: ['data-mf-skel-pending', 'data-mf-skel', 'hidden']
-				});
-			}
-		}
-
-		// Intercept standard same-origin link clicks for progress feedback & fallback exit animation
-		document.addEventListener('click', function(ev) {
-			if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)
-				return;
-			var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
-			if (!a)
-				return;
-			var rawHref = a.getAttribute('href') || '';
-			if (!rawHref || rawHref.charAt(0) === '#' || /^(?:javascript|mailto|tel):/i.test(rawHref))
-				return;
-			if (a.hasAttribute('download') || (a.target && a.target !== '_self'))
-				return;
-			var url;
-			try {
-				url = new URL(a.href, window.location.href);
-			} catch (e) {
-				return;
-			}
-			if (url.origin !== window.location.origin)
-				return;
-			if (url.pathname === window.location.pathname && url.search === window.location.search)
-				return;
-			if (/\.(?:bin|img|gz|tar|ipk|zip|tgz|conf|log)$/i.test(url.pathname))
-				return;
-
-			try {
-				var navHdr = document.querySelector('body > header');
-				if (navHdr && window.innerWidth > 800)
-					sessionStorage.setItem('mf-sidebar-scroll', String(Math.round(navHdr.scrollTop)));
-			} catch (e) {}
-
-			themeSelects.closeAll();
-			startProgress();
-
-			var pagePreview = window.mfSkeleton && window.mfSkeleton.previewNavigation
-				&& a.closest('#topmenu, #tabmenu, ul.tabs') && window.mfSkeleton.previewNavigation(url.pathname);
-			if (pagePreview || supportsVT || reduced || navigating)
-				return;
-
-			navigating = true;
-			ev.preventDefault();
-			root.classList.add('mf-page-leaving');
-			setTimeout(function() {
-				window.location.href = url.href;
-			}, 110);
-		}, false);
-
-		window.addEventListener('pageshow', resetProgress);
-	}
-
-	initPageTransitions();
+	mountThemeNavigation(themeSelects, isTopNav, setBranchOpen);
 
 	/* ============================================================================
 	 * Lazy-load Chart.js + Realtime Graph Enhancer on LuCI Realtime Graph Pages
@@ -1061,7 +918,15 @@ function mountTheme() {
 				saveSidebarScroll();
 			}, 120);
 		}, { passive: true });
-		window.addEventListener('pagehide', saveSidebarScroll);
+		window.addEventListener('pagehide', function() {
+			saveSidebarScroll();
+			if (window.innerWidth <= 800 || isTopNav()) return;
+			var list = nav.querySelector('li.mf-open > ul.dropdown-menu');
+			try {
+				if (list) sessionStorage.setItem('mf-sidebar-branch', list.id);
+				else sessionStorage.removeItem('mf-sidebar-branch');
+			} catch (e) {}
+		});
 	}
 
 	decorate();

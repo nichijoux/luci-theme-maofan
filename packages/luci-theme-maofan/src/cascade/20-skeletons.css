@@ -29,7 +29,7 @@ html[data-darkmode="true"] {
 
 /* A single viewport-sized loading surface. The existing flex shell already
  * accounts for the header, footer, safe area, tabs and router notices. */
-#view > :is(div, p).spinning:only-child:not(:has(*), .btn, .cbi-button, .cbi-dropdown, .alert-message, [role="alert"], [role="button"], [hidden]) {
+#view > :is(div, p).spinning:first-child:is(:last-child, :has(+ script:last-child)):not(:has(*), .btn, .cbi-button, .cbi-dropdown, .alert-message, [role="alert"], [role="button"], [hidden]) {
 	margin: 0;
 	padding: 0 !important;
 	color: transparent;
@@ -40,7 +40,7 @@ html[data-darkmode="true"] {
 		repeating-linear-gradient(to bottom, var(--mf-skel-base) 0 13px, transparent 13px 42px) 0 62px / 100% 100% no-repeat;
 }
 
-#view > :is(div, p).spinning:only-child:not(:has(*), .btn, .cbi-button, .cbi-dropdown, .alert-message, [role="alert"], [role="button"], [hidden])::before {
+#view > :is(div, p).spinning:first-child:is(:last-child, :has(+ script:last-child)):not(:has(*), .btn, .cbi-button, .cbi-dropdown, .alert-message, [role="alert"], [role="button"], [hidden])::before {
 	content: none;
 }
 
@@ -92,6 +92,7 @@ html[data-darkmode="true"] {
 		position: relative;
 		flex: 1 0 auto;
 		min-height: min(240px, 42vh);
+		overflow: clip;
 	}
 
 	#maincontent.container > #view .mf-view-skeleton:not([hidden]) {
@@ -153,7 +154,8 @@ html[data-darkmode="true"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.mf-page-skel::after {
+	.mf-page-skel::after,
+	#view:has(.mf-view-skeleton:not([hidden]))::after {
 		content: "";
 		position: absolute;
 		inset: 0 auto 0 0;
@@ -163,7 +165,11 @@ html[data-darkmode="true"] {
 		animation: mf-loading-sweep 1.75s var(--mf-ease) infinite;
 	}
 
-	html[data-darkmode="true"] .mf-page-skel::after {
+	/* The two LuCI loaders share a single uninterrupted sweep on #view. */
+	#view:has(.mf-view-skeleton:not([hidden])) .mf-page-skel::after { content: none; }
+
+	html[data-darkmode="true"] .mf-page-skel::after,
+	html[data-darkmode="true"] #view:has(.mf-view-skeleton:not([hidden]))::after {
 		background: linear-gradient(100deg, transparent 12%, rgba(153, 179, 205, .052), transparent 88%);
 	}
 }

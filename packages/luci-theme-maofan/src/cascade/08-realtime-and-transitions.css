@@ -223,121 +223,60 @@ table.mf-rt-stats {
 	}
 }
 
-/* Smooth Page Navigation Transitions */
-::view-transition-group(mf-header) {
-	animation: none;
-	z-index: 2;
-}
-
-::view-transition-old(mf-header) {
-	display: none;
-}
-
+/* The destination is opaque from its first frame. Only the old content
+ * recedes. Never scale the two documents to each other's scroll height. */
+::view-transition-group(root),
+::view-transition-group(mf-header),
+::view-transition-new(root),
 ::view-transition-new(mf-header) {
 	animation: none;
 	mix-blend-mode: normal;
 }
 
+::view-transition-group(mf-header) { z-index: 2; }
+::view-transition-old(mf-header) { display: none; }
+
 ::view-transition-old(root) {
-	animation: mf-vt-out 0.14s ease both;
+	z-index: 1;
+	mix-blend-mode: normal;
+	animation: mf-content-swap .13s ease-out both;
 }
 
-::view-transition-new(root) {
-	animation: mf-vt-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes mf-content-swap {
+	0%, 24% { opacity: 1; }
+	to { opacity: 0; }
 }
 
-@keyframes mf-vt-out {
-	from {
-		opacity: 1;
-		transform: translateY(0);
-	}
-	to {
-		opacity: 0;
-		transform: translateY(-4px);
-	}
+a[data-mf-going] { cursor: progress; }
+
+@media (prefers-reduced-motion: no-preference) {
+	.mf-route-preview { animation: mf-dim-in .13s ease-out; }
 }
 
-@keyframes mf-vt-in {
-	from {
-		opacity: 0;
-		transform: translateY(7px);
-	}
-	to {
-		opacity: 1;
-		transform: translateY(0);
-	}
-}
-
-.mf-page-progress {
+/* Draw feedback inside the content edge, never across the navigation. */
+.mf-route-wait {
 	position: fixed;
-	top: 0;
-	left: 0;
 	right: 0;
-	height: 2.5px;
-	z-index: 2000;
+	height: 2px;
+	z-index: 700;
 	pointer-events: none;
-	opacity: 0;
-	transition: opacity 0.2s ease;
+	background: var(--mf-accent);
+	transform-origin: left;
+	animation: mf-wait .95s var(--mf-ease) both;
 }
 
-.mf-page-progress-bar {
-	width: 100%;
-	height: 100%;
-	background: linear-gradient(90deg, var(--mf-accent), #3ccae0);
-	box-shadow: 0 0 8px rgba(24, 163, 186, 0.45);
-	transform-origin: left center;
-	transform: scaleX(0);
-	transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.mf-page-progress.is-active {
-	opacity: 1;
-}
-
-.mf-page-progress.is-active .mf-page-progress-bar {
-	transform: scaleX(0.78);
-}
-
-.mf-page-progress.is-done .mf-page-progress-bar {
-	transform: scaleX(1);
-	transition: transform 0.16s ease-out;
-}
-
-html.mf-page-leaving #maincontent,
-html.mf-page-leaving body > footer {
-	opacity: 0;
-	transform: translateY(-4px);
-	transition: opacity 0.13s ease, transform 0.13s ease;
-	pointer-events: none;
-}
-
-html.mf-page-entering #maincontent,
-.mf-view-enter {
-	animation: mf-page-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-@keyframes mf-page-enter {
-	from {
-		opacity: 0;
-		transform: translateY(8px);
-	}
-	to {
-		opacity: 1;
-		transform: translateY(0);
-	}
+@keyframes mf-wait {
+	from { transform: scaleX(.04); opacity: .4; }
+	to { transform: scaleX(.85); opacity: .85; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+	::view-transition-old(root) { display: none; }
 	header #topmenu .dropdown-menu,
 	header #topmenu li.mf-open > .dropdown-menu,
 	.mf-nav-chevron,
 	header #topmenu.nav.mf-mobile-open,
-	html.mf-page-leaving #maincontent,
-	html.mf-page-leaving body > footer,
-	html.mf-page-entering #maincontent,
-	.mf-view-enter,
-	::view-transition-old(root),
-	::view-transition-new(root) {
+	.mf-route-wait {
 		transition: none !important;
 		animation: none !important;
 	}
@@ -381,7 +320,7 @@ html.mf-page-entering #maincontent,
 
 @media (prefers-reduced-motion: reduce) {
 	body > header, #maincontent.container, body > footer, header #topmenu a, .mf-collapse-arrow,
-	.mf-mode-btn, .mf-page-progress-bar, .mf-changelog-progress-fill, .mf-select-trigger,
+	.mf-mode-btn, .mf-changelog-progress-fill, .mf-select-trigger,
 	.mf-select-menu, .mf-ov-ring-arc, .mf-cron-switch-track::after, .cbi-button, .btn,
 	.mf-action-icon, .mf-log-btn, .mf-fw-chip, .mf-rt-leg-btn, [data-tab-active="true"] {
 		transition: none !important;

@@ -563,7 +563,7 @@ function mountThemeSkeletons(observeLuciContainers) {
 			var tabs = document.getElementById('tabmenu');
 			var header = body.querySelector(':scope > .mf-skel-head');
 			if (header && title && title.offsetHeight) header.remove();
-			if (tabs && tabs.offsetHeight && (key === 'realtime' || key === 'table-list' || key === 'editor')) {
+			if (tabs && tabs.offsetHeight && (key === 'realtime' || key === 'table-list' || key === 'editor' || body.dataset.variant === 'passwall')) {
 				var strip = body.querySelector(':scope > .mf-skel-tabs');
 				if (strip) strip.remove();
 			}
@@ -702,59 +702,18 @@ function mountThemeSkeletons(observeLuciContainers) {
 		}
 	}
 
-	// The server may resolve a menu link to a Lua form without a #view
-	// loader. Preview only slow document navigations, then let LuCI take over.
-	var pendingTimer, pendingFrame;
-	function clearNavigation() {
-		clearTimeout(pendingTimer);
-		pendingTimer = null;
-		if (pendingFrame) {
-			pendingFrame.remove();
-			pendingFrame = null;
-			window.removeEventListener('resize', fitNavigation);
-			document.removeEventListener('keydown', cancelOnEscape);
-		}
-	}
-
-	function cancelOnEscape(event) {
-		if (event.key === 'Escape') clearNavigation();
-	}
-
-	function fitNavigation() {
-		if (!pendingFrame) return;
-		var main = document.getElementById('maincontent');
-		if (!main) return clearNavigation();
-		var bounds = main.getBoundingClientRect();
-		var nav = document.querySelector('body > header');
-		var top = nav && nav.offsetWidth > window.innerWidth * .7 ? nav.getBoundingClientRect().bottom : 0;
-		var style = getComputedStyle(main);
-		pendingFrame.style.left = Math.max(0, bounds.left) + 'px';
-		pendingFrame.style.right = Math.max(0, document.documentElement.clientWidth - bounds.right) + 'px';
-		pendingFrame.style.top = Math.max(0, Math.min(top, 130)) + 'px';
-		pendingFrame.style.paddingInline = style.paddingLeft + ' ' + style.paddingRight;
-	}
-
-	function previewNavigation(path) {
-		clearNavigation();
+	function createNavigationPreview(path) {
 		var page = normalizePageKey('', path);
-		if (!/^admin-(?:dashboard|network|status|system|vpn|services|nas)(?:-|$)/.test(page)
-			|| /(?:release_ram|logout|reboot|download|restart|shutdown)(?:-|$)/.test(page)) return false;
-		pendingTimer = setTimeout(function() {
-			if (document.hidden || !document.getElementById('maincontent')) return;
-			var stage = mk('div', 'mf-view-skeleton');
-			var key = resolveLayout(page, '');
-			stage.setAttribute('data-mf-skel', key);
-			stage.appendChild(renderViewSkeleton(key, '正在加载页面…', page));
-			pendingFrame = mk('div', 'mf-route-preview', [stage]);
-			pendingFrame.setAttribute('role', 'status');
-			pendingFrame.setAttribute('aria-busy', 'true');
-			fitNavigation();
-			document.body.appendChild(pendingFrame);
-			window.addEventListener('resize', fitNavigation);
-			document.addEventListener('keydown', cancelOnEscape);
-			pendingTimer = setTimeout(clearNavigation, 8000);
-		}, 150);
-		return true;
+		if (!/^admin-(?:dashboard|network|status|system|vpn|services|nas)(?:-|$)/.test(page))
+			return null;
+		var stage = mk('div', 'mf-view-skeleton');
+		var key = resolveLayout(page, '');
+		stage.setAttribute('data-mf-skel', key);
+		stage.appendChild(renderViewSkeleton(key, '正在加载页面…', page));
+		var layer = mk('div', 'mf-route-preview', [stage]);
+		layer.setAttribute('role', 'status');
+		layer.setAttribute('aria-busy', 'true');
+		return layer;
 	}
 
 	// Hydrate immediately (synchronously during theme.js before View Transition / first paint)
@@ -764,13 +723,8 @@ function mountThemeSkeletons(observeLuciContainers) {
 		observeLuciContainers(upgrade);
 
 	if (typeof window !== 'undefined') {
-		if (window.addEventListener) {
-			window.addEventListener('pagehide', clearNavigation);
-			window.addEventListener('pageshow', clearNavigation);
-		}
 		window.mfSkeleton = {
-			previewNavigation: previewNavigation,
-			clearNavigation: clearNavigation,
+			createNavigationPreview: createNavigationPreview,
 			resolveLayout: resolveLayout,
 			renderViewSkeleton: renderViewSkeleton,
 			renderSectionSkeleton: renderSectionSkeleton,

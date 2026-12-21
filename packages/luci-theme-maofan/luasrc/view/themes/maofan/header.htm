@@ -114,6 +114,24 @@
 		end)
 		return list
 	end
+	-- Lua forms and templates render on the server. JS views provide their
+	-- own loader, so do not show another skeleton before the document arrives.
+	local function mf_server_view(node)
+		local action = node.action
+		if type(action) == "table" and action.type == "alias" and type(action.path) == "string" then
+			local target = menu
+			for part in action.path:gmatch("[^/]+") do
+				target = target.children and target.children[part]
+				if not target or not target.satisfied then return false end
+			end
+			action = target.action
+		end
+		if type(action) == "table" and action.type == "arcombine" and type(action.targets) == "table" then
+			action = action.targets[1]
+		end
+		local kind = type(action) == "table" and action.type
+		return kind == "cbi" or kind == "form" or kind == "template"
+	end
 	local ssr_mode_name = request[1]
 	local ssr_mode_node = (ssr_mode_name and menu and menu.children) and menu.children[ssr_mode_name] or nil
 	if not ssr_mode_node then
@@ -140,7 +158,7 @@
 				local sub_href = disp.build_url(ssr_mode_name, entry.name, sub.name)
 				local sub_cur = (cur_l1 == entry.name and cur_l2 == sub.name)
 				if sub_cur then is_cur_branch = true end
-				subs[#subs + 1] = { label = sub_label, href = sub_href, current = sub_cur }
+				subs[#subs + 1] = { label = sub_label, href = sub_href, current = sub_cur, server = mf_server_view(sub.node) }
 			end
 			if #subs > 0 and not is_cur_branch and cur_l1 == entry.name then
 				is_cur_branch = true
@@ -156,11 +174,43 @@
 				icon = icon_path,
 				subs = subs,
 				current = is_cur_leaf,
+				server = #subs == 0 and mf_server_view(entry.node),
 				current_branch = is_cur_branch,
 				open = is_cur_branch and (nav_layout ~= "top")
 			}
 		end
 	end
+
+	-- Build the same authorized tab levels as LuCI's menu renderer before
+	-- the first paint. A wildcard or alias with no matching tree keeps its
+	-- client fallback, as do routers with multiple mode menus.
+	local ssr_tabs = {}
+	local tab_node = ssr_mode_node
+	if #ssr_nav_items > 0 and #request >= 3 then
+		for level = 2, 3 do
+			tab_node = tab_node and tab_node.children and tab_node.children[request[level]]
+		end
+		for level = 4, #request + 1 do
+			local entries = mf_menu_children(tab_node, false)
+			if #entries == 0 then break end
+			local path = table.concat(request, "/", 1, level - 1)
+			local row, next_node = {}, nil
+			for _, entry in ipairs(entries) do
+				local current = entry.name == request[level]
+				row[#row + 1] = {
+					name = entry.name, current = current,
+					label = translate(entry.node.title) or entry.node.title,
+					href = disp.build_url(path, entry.name),
+					server = mf_server_view(entry.node)
+				}
+				if current then next_node = entry.node end
+			end
+			ssr_tabs[#ssr_tabs + 1] = row
+			if not next_node then break end
+			tab_node = next_node
+		end
+	end
+	local menu_complete = tab_node and #ssr_nav_items > 0 and #mf_menu_children(menu, false) == 1
 
 	local no_passwd = false
 	if disp.context.authuser == "root" then
@@ -178,14 +228,18 @@
 		<meta charset="utf-8">
 		<title><%=page_title%> - LuCI</title>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-		<script src="<%=media%>/appearance.js?v=1.5.0-r1"></script>
+		<link rel="preload" as="style" href="<%=media%>/bootstrap.css">
+		<% if not blank_page then %>
+		<link rel="preload" as="script" href="<%=media%>/theme.js?v=1.5.0-r2">
+		<% end %>
+		<script src="<%=media%>/appearance.js?v=1.5.0-r2"></script>
 		<script>
 			try {
 				if (localStorage.getItem('maofan-sidebar') === 'collapsed')
 					document.documentElement.setAttribute('data-sidebar', 'collapsed');
 			} catch (e) {}
 		</script>
-		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.5.0-r1">
+		<link rel="stylesheet" href="<%=media%>/cascade.css?v=1.5.0-r2">
 		<link rel="icon" href="<%=media%>/cat-logo.svg" type="image/svg+xml">
 		<% if node and node.css then %>
 		<link rel="stylesheet" href="<%=resource%>/<%=node.css%>">
@@ -216,7 +270,7 @@
 				<span>搜索</span><kbd class="mf-cmd-kbd">Ctrl+K</kbd>
 			</button>
 			<% if #ssr_nav_items > 0 then %>
-			<ul class="nav" id="topmenu" data-mf-ssr="1">
+			<ul class="nav" id="topmenu" data-mf-ssr="1"<%= menu_complete and ' data-mf-complete=""' or "" %>>
 				<% for _, item in ipairs(ssr_nav_items) do
 					local has_sub = #item.subs > 0
 					local li_cls = has_sub and "dropdown mf-branch" or ""
@@ -225,11 +279,11 @@
 					if item.open then li_cls = (li_cls ~= "" and (li_cls .. " ") or "") .. "mf-open" end
 				%>
 				<li data-mf-ssr-item="1"<%= li_cls ~= "" and (' class="' .. li_cls .. '"') or "" %>>
-					<a<%= has_sub and ' class="menu"' or "" %> href="<%=pcdata(item.href)%>" data-mf-nav="1"<%= item.label ~= "" and (' data-mf-tooltip="' .. pcdata(item.label) .. '" data-mf-tooltip-pos="right" data-mf-tooltip-when="collapsed-nav"') or "" %><%= has_sub and (' role="button" aria-controls="' .. item.id .. '" aria-expanded="' .. (item.open and "true" or "false") .. '"') or (item.current and ' aria-current="page"' or "") %>><svg viewBox="0 0 24 24" aria-hidden="true" class="mf-nav-icon"><path d="<%=item.icon%>"></path></svg><span class="mf-nav-label"><%=pcdata(item.label)%></span><% if has_sub then %><span class="mf-nav-chevron" aria-hidden="true">›</span><% end %></a>
+					<a<%= has_sub and ' class="menu"' or "" %> href="<%=pcdata(item.href)%>" data-mf-nav="1"<%= item.server and ' data-mf-server-view=""' or "" %><%= item.label ~= "" and (' data-mf-tooltip="' .. pcdata(item.label) .. '" data-mf-tooltip-pos="right" data-mf-tooltip-when="collapsed-nav"') or "" %><%= has_sub and (' role="button" aria-controls="' .. item.id .. '" aria-expanded="' .. (item.open and "true" or "false") .. '"') or (item.current and ' aria-current="page"' or "") %>><svg viewBox="0 0 24 24" aria-hidden="true" class="mf-nav-icon"><path d="<%=item.icon%>"></path></svg><span class="mf-nav-label"><%=pcdata(item.label)%></span><% if has_sub then %><span class="mf-nav-chevron" aria-hidden="true">›</span><% end %></a>
 					<% if has_sub then %>
 					<ul class="dropdown-menu" id="<%=item.id%>">
 						<% for _, sub in ipairs(item.subs) do %>
-						<li<%= sub.current and ' class="mf-current"' or "" %>><a href="<%=pcdata(sub.href)%>" data-mf-nav="1"<%= sub.current and ' aria-current="page"' or "" %>><span class="mf-nav-label"><%=pcdata(sub.label)%></span></a></li>
+						<li<%= sub.current and ' class="mf-current"' or "" %>><a href="<%=pcdata(sub.href)%>" data-mf-nav="1"<%= sub.server and ' data-mf-server-view=""' or "" %><%= sub.current and ' aria-current="page"' or "" %>><span class="mf-nav-label"><%=pcdata(sub.label)%></span></a></li>
 						<% end %>
 					</ul>
 					<% end %>
@@ -274,16 +328,21 @@
 				try {
 					var hdr = document.querySelector('body > header');
 					if (!hdr) return;
-					var sy = parseInt(sessionStorage.getItem('mf-sidebar-scroll') || '0', 10);
-					if (sy > 0 && window.innerWidth > 800) hdr.scrollTop = sy;
-					if (document.documentElement.getAttribute('data-nav') === 'top' && window.innerWidth <= 800) {
-						var br = hdr.querySelector('#topmenu > li.mf-current-branch');
-						if (br) {
-							br.classList.add('mf-open');
-							var a = br.querySelector('a');
-							if (a) a.setAttribute('aria-expanded', 'true');
-						}
+					var topNav = document.documentElement.getAttribute('data-nav') === 'top';
+					var desktop = window.innerWidth > 800;
+					var branch = hdr.querySelector('#topmenu > li.mf-current-branch');
+					if (desktop && !topNav && !branch) {
+						// Returning home need not close the last expanded section.
+						var id = sessionStorage.getItem('mf-sidebar-branch');
+						var list = id && document.getElementById(id);
+						branch = list && list.closest('#topmenu > li.mf-branch');
 					}
+					if (branch && (!desktop || !topNav)) {
+						branch.classList.add('mf-open');
+						branch.querySelector('a').setAttribute('aria-expanded', 'true');
+					}
+					if (desktop && !topNav)
+						hdr.scrollTop = parseInt(sessionStorage.getItem('mf-sidebar-scroll'), 10) || 0;
 				} catch (e) {}
 			})();
 		</script>
@@ -316,5 +375,19 @@
 				</div>
 			</noscript>
 
+			<% if #ssr_tabs > 0 then %>
+			<div id="tabmenu" data-mf-ssr="1">
+				<% for _, row in ipairs(ssr_tabs) do %>
+				<ul class="tabs">
+					<% for _, tab in ipairs(row) do %>
+					<li class="tabmenu-item-<%=pcdata(tab.name)%><%= tab.current and ' active' or '' %>">
+						<a href="<%=pcdata(tab.href)%>"<%= tab.current and ' aria-current="page"' or '' %><%= tab.server and ' data-mf-server-view=""' or '' %>><%=pcdata(tab.label)%></a>
+					</li>
+					<% end %>
+				</ul>
+				<% end %>
+			</div>
+			<% else %>
 			<div id="tabmenu" style="display:none"></div>
+			<% end %>
 		<% end %>

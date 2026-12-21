@@ -58,6 +58,11 @@
 			</div>
 			<div id="mf-changelog-update" class="mf-changelog-update" hidden aria-live="polite"></div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.5.0-r2</h3>
+				<ul>
+					<li>切换页面时侧栏和顶栏保持原位，菜单与页签随页面一起返回。重复点击当前页不再刷新。</li>
+					<li>修复加载时整页闪动、骨架屏重复出现和滚动条引起的内容横移。</li>
+				</ul>
 				<h3>1.5.0-r1</h3>
 				<ul>
 					<li>状态、网络、系统和服务页面统一采用主页的卡片、按钮和配色。手机端可横向滚动页签栏，编辑配置时保存栏吸底。</li>
@@ -246,9 +251,9 @@
 				<a href="https://github.com/nichijoux/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/tooltip.js?v=1.5.0-r1"></script>
-		<script src="<%=media%>/theme.js?v=1.5.0-r1"></script>
-		<script>L.require('menu-maofan')</script>
+		<script src="<%=media%>/tooltip.js?v=1.5.0-r2"></script>
+		<script src="<%=media%>/theme.js?v=1.5.0-r2"></script>
+		<script>if (!document.querySelector('#topmenu[data-mf-complete]')) L.require('menu-maofan');</script>
 		<% end %>
 	</body>
 </html>

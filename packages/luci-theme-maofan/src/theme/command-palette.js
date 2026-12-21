@@ -79,11 +79,6 @@ function mountThemeCommandPalette(options) {
 		var nav = document.getElementById('topmenu');
 		if (!nav)
 			return [];
-		function navigate(link) {
-			if (link.origin === window.location.origin && window.mfSkeleton && window.mfSkeleton.previewNavigation)
-				window.mfSkeleton.previewNavigation(link.pathname);
-			window.location.href = link.href;
-		}
 		var results = [];
 		var seen = {};
 		var topLis = Array.from(nav.children).filter(function(n) { return n.tagName === 'LI'; });
@@ -106,7 +101,7 @@ function mountThemeCommandPalette(options) {
 						title: title,
 						keywords: parentTitle + ' ' + title + ' ' + href + ' ' + aliasesFor(parentTitle + ' ' + title, href),
 						badge: parentTitle,
-						run: function() { navigate(a); }
+						run: function() { a.click(); }
 					});
 				});
 			} else if (topLink) {
@@ -120,7 +115,7 @@ function mountThemeCommandPalette(options) {
 					title: parentTitle,
 					keywords: parentTitle + ' ' + href + ' ' + aliasesFor(parentTitle, href),
 					badge: '页面',
-					run: function() { navigate(topLink); }
+					run: function() { topLink.click(); }
 				});
 			}
 		});
