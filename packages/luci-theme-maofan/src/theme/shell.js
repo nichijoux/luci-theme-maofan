@@ -63,7 +63,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 
 function mountTheme() {
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.4.7-r1';
+	var THEME_VER = '1.4.8-r1';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -290,6 +290,8 @@ function mountTheme() {
 	}
 
 	mountThemeLegacyIcons(observeLuciContainers, createSvgEl);
+	if (typeof mountThemeSkeletons === 'function')
+		mountThemeSkeletons(observeLuciContainers);
 	initThemePageRuntime(observeLuciContainers, THEME_VER);
 
 	/* ============================================================================
@@ -516,17 +518,14 @@ function mountTheme() {
 			setTimeout(clearEnter, 320);
 		}
 
-		// Smooth reveal when LuCI async JS views (#view) replace initial .spinning loader
+		// Smooth reveal when LuCI async JS views (#view) replace initial skeleton/loader
 		var viewEl = document.getElementById('view');
 		if (viewEl && !reduced && typeof MutationObserver === 'function') {
 			var hasRealContent = function(node) {
-				if (!node)
+				if (!node || (typeof findThemeViewLoader === 'function' && findThemeViewLoader(node)))
 					return false;
-				for (var i = 0; i < node.children.length; i++) {
-					if (!node.children[i].classList.contains('spinning'))
-						return true;
-				}
-				return false;
+				return !!node.querySelector(':scope > :not(script, style, [hidden])') &&
+					!node.querySelector(':is(.mf-view-skeleton, .mf-skel-shell, [data-mf-skel-pending="1"]):not([hidden])');
 			};
 			if (!hasRealContent(viewEl)) {
 				var viewObserver = new MutationObserver(function() {
@@ -544,7 +543,12 @@ function mountTheme() {
 					viewEl.addEventListener('animationend', clearViewAnim, { once: true });
 					setTimeout(clearViewAnim, 320);
 				});
-				viewObserver.observe(viewEl, { childList: true });
+				viewObserver.observe(viewEl, {
+					childList: true,
+					subtree: true,
+					attributes: true,
+					attributeFilter: ['data-mf-skel-pending', 'data-mf-skel', 'hidden']
+				});
 			}
 		}
 

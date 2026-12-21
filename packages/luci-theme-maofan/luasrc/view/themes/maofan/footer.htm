@@ -58,6 +58,12 @@
 			</div>
 			<div id="mf-changelog-update" class="mf-changelog-update" hidden aria-live="polite"></div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.4.8-r1</h3>
+				<ul>
+					<li>仪表盘、状态概览、实时图表和配置页等采用 12 种骨架布局，适配深浅色、手机窄屏和减少动态效果的系统设置。</li>
+					<li>连接关系图、实时连接弹窗和网络设置在首次读取时显示对应的骨架。连接读取失败后会显示错误提示，重新打开弹窗时清空上次的统计数据。</li>
+					<li>修复局部刷新后加载状态残留、隐藏骨架仍占位和页面过早播放入场动画的问题。保存按钮和告警提示保留原有的操作反馈。</li>
+				</ul>
 				<h3>1.4.7-r1</h3>
 				<ul>
 					<li>仪表盘、设置和主题更新日志支持在线安装与进度跟踪。启动更新使用独立写权限，发布附件新增 SHA256SUMS 校验清单。</li>
@@ -222,8 +228,8 @@
 				<a href="https://github.com/nichijoux/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/tooltip.js?v=1.4.7-r1"></script>
-		<script src="<%=media%>/theme.js?v=1.4.7-r1"></script>
+		<script src="<%=media%>/tooltip.js?v=1.4.8-r1"></script>
+		<script src="<%=media%>/theme.js?v=1.4.8-r1"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

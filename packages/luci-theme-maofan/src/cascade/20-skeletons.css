@@ -1,0 +1,746 @@
+/* ============================================================================
+ * Unified Page-Adapted Skeleton Loading System
+ * Replaces generic spinner cards with geometry-matched skeletons for every view
+ * ============================================================================ */
+
+:root {
+	--mf-skel-base: rgba(15, 23, 42, 0.055);
+	--mf-skel-shine: rgba(15, 23, 42, 0.105);
+	--mf-skel-soft: rgba(15, 23, 42, 0.035);
+}
+
+html[data-darkmode="true"] {
+	--mf-skel-base: rgba(255, 255, 255, 0.065);
+	--mf-skel-shine: rgba(255, 255, 255, 0.13);
+	--mf-skel-soft: rgba(255, 255, 255, 0.04);
+}
+
+.mf-sr-only {
+	position: absolute !important;
+	width: 1px !important;
+	height: 1px !important;
+	padding: 0 !important;
+	margin: -1px !important;
+	overflow: hidden !important;
+	clip: rect(0, 0, 0, 0) !important;
+	white-space: nowrap !important;
+	border: 0 !important;
+}
+
+/* Pre-hydration pure-CSS skeleton fallback: prevents spinner/text flash before theme.js runs */
+#view > :is(div, p).spinning:only-child:not(:has(*), .btn, .cbi-button, .cbi-dropdown, .alert-message, [role="alert"], [role="button"], [hidden]) {
+	padding: 0 !important;
+	margin: 0;
+	font-size: 0;
+	line-height: 0;
+	color: transparent;
+	min-height: 260px;
+	border-radius: 16px;
+	border: 1px solid var(--mf-border);
+	background:
+		linear-gradient(90deg, var(--mf-skel-base) 25%, var(--mf-skel-shine) 50%, var(--mf-skel-base) 75%)
+		18px 22px / 200% 24px no-repeat,
+		linear-gradient(90deg, var(--mf-skel-soft) 25%, var(--mf-skel-base) 50%, var(--mf-skel-soft) 75%)
+		18px 66px / 200% 16px no-repeat,
+		linear-gradient(90deg, var(--mf-skel-soft) 25%, var(--mf-skel-base) 50%, var(--mf-skel-soft) 75%)
+		18px 104px / 200% 16px no-repeat,
+		linear-gradient(90deg, var(--mf-skel-soft) 25%, var(--mf-skel-base) 50%, var(--mf-skel-soft) 75%)
+		18px 142px / 200% 16px no-repeat,
+		var(--mf-card);
+	box-shadow: var(--mf-shadow);
+}
+
+#view > :is(div, p).spinning:only-child:not(:has(*), .btn, .cbi-button, .cbi-dropdown, .alert-message, [role="alert"], [role="button"], [hidden])::before {
+	content: none;
+}
+
+/* Hydrated View & Section Skeleton Roots */
+:is(div, p).spinning[hidden] {
+	display: none !important;
+}
+
+#view > .mf-view-skeleton.spinning,
+.mf-view-skeleton,
+.mf-sec-skeleton.spinning,
+.mf-sec-skeleton {
+	display: block;
+	width: 100%;
+	padding: 0 !important;
+	margin: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	color: inherit;
+	font-size: 14px;
+	line-height: 1.5;
+	box-sizing: border-box;
+}
+
+.mf-view-skeleton::before,
+.mf-sec-skeleton::before,
+html[data-darkmode="true"] .mf-view-skeleton::before,
+html[data-darkmode="true"] .mf-sec-skeleton::before {
+	display: none !important;
+	content: none !important;
+	animation: none !important;
+}
+
+/* Shared Shimmer Primitives */
+.mf-skel-bar {
+	display: block;
+	max-width: 100%;
+	border-radius: 8px;
+	background: linear-gradient(90deg, var(--mf-skel-base) 25%, var(--mf-skel-shine) 50%, var(--mf-skel-base) 75%);
+	background-size: 200% 100%;
+	animation: mf-shimmer 1.45s ease-in-out infinite;
+	box-sizing: border-box;
+}
+
+.mf-skel-pill {
+	border-radius: 999px;
+}
+
+.mf-skel-circle {
+	border-radius: 50%;
+	flex: none;
+}
+
+@keyframes mf-shimmer {
+	0% { background-position: 200% 0; }
+	100% { background-position: -200% 0; }
+}
+
+/* Page Skeleton Shell */
+.mf-page-skel {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.mf-page-skel-card {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 18px 20px;
+	border-radius: 16px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+	box-shadow: var(--mf-shadow);
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.mf-skel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	min-height: 32px;
+}
+
+.mf-skel-head-left {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	min-width: 0;
+}
+
+.mf-skel-head-right {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.mf-skel-h2 {
+	width: 176px;
+	height: 26px;
+	border-radius: 9px;
+}
+
+.mf-skel-h3 {
+	width: 132px;
+	height: 18px;
+	border-radius: 7px;
+}
+
+.mf-skel-sub {
+	width: min(360px, 85%);
+	height: 13px;
+}
+
+.mf-skel-btn-sm {
+	width: 82px;
+	height: 30px;
+	border-radius: 9px;
+}
+
+.mf-skel-btn-md {
+	width: 108px;
+	height: 34px;
+	border-radius: 10px;
+}
+
+.mf-skel-badge {
+	width: 68px;
+	height: 22px;
+	border-radius: 999px;
+}
+
+.mf-skel-tabs {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	padding: 4px;
+	border-radius: 12px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+	width: fit-content;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.mf-skel-tab {
+	width: 84px;
+	height: 28px;
+	border-radius: 8px;
+}
+
+.mf-skel-tab.is-wide {
+	width: 112px;
+}
+
+.mf-skel-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	flex-wrap: wrap;
+	padding-top: 2px;
+}
+
+/* 1. Dashboard Skeleton (Geometry-matched to dashboard.js) */
+.mf-skel-banner-bar {
+	width: 100%;
+	height: 40px;
+	border-radius: 12px;
+}
+
+.mf-skel-kpi-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 14px;
+}
+
+.mf-skel-kpi {
+	display: flex;
+	flex-direction: column;
+	gap: 11px;
+	padding: 16px 18px;
+	border-radius: 16px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+	box-shadow: var(--mf-shadow);
+	min-width: 0;
+}
+
+.mf-skel-kpi-lbl {
+	width: 72px;
+	height: 13px;
+}
+
+.mf-skel-kpi-val {
+	width: 118px;
+	height: 28px;
+}
+
+.mf-skel-kpi-sub {
+	width: 96px;
+	height: 11px;
+}
+
+.mf-skel-mid-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+	gap: 14px;
+}
+
+.mf-skel-chart-box {
+	width: 100%;
+	height: 196px;
+	border-radius: 11px;
+}
+
+/* 2. Status Overview (KV + SVG Ring Grid + Dual Network Cards) */
+.mf-skel-kv-list {
+	display: flex;
+	flex-direction: column;
+}
+
+.mf-skel-kv-row {
+	display: grid;
+	grid-template-columns: minmax(96px, 30%) minmax(0, 1fr);
+	align-items: center;
+	gap: 14px;
+	padding: 10px 0;
+	border-top: 1px solid var(--mf-border);
+}
+
+.mf-skel-kv-row:first-child {
+	border-top: 0;
+	padding-top: 4px;
+}
+
+.mf-skel-kv-row:last-child {
+	padding-bottom: 2px;
+}
+
+.mf-skel-kv-k {
+	height: 13px;
+	width: 72%;
+}
+
+.mf-skel-kv-v {
+	height: 14px;
+	width: 62%;
+}
+
+.mf-skel-ring-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.mf-skel-ring-card {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 14px 16px;
+	border-radius: 13px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.mf-skel-ring {
+	width: 54px;
+	height: 54px;
+	border-radius: 50%;
+	flex: none;
+	box-sizing: border-box;
+	border: 5px solid var(--mf-skel-base);
+	background: transparent;
+	position: relative;
+	overflow: hidden;
+}
+
+.mf-skel-ring::after {
+	content: "";
+	position: absolute;
+	inset: -5px;
+	border-radius: 50%;
+	border: 5px solid transparent;
+	border-top-color: var(--mf-skel-shine);
+	border-right-color: var(--mf-skel-shine);
+	animation: mf-luci-spin 1.4s ease-in-out infinite;
+}
+
+.mf-skel-ring-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.mf-skel-dual-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px;
+}
+
+.mf-skel-mini-card {
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+	padding: 14px 16px;
+	border-radius: 13px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+	min-width: 0;
+}
+
+/* 3. Realtime Graphs Skeleton */
+.mf-skel-rt-stage {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	height: 348px;
+	padding: 16px 18px 14px;
+	border-radius: 16px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+	box-shadow: var(--mf-shadow);
+	box-sizing: border-box;
+}
+
+.mf-skel-rt-plot {
+	flex: 1 1 auto;
+	min-height: 0;
+	border-radius: 12px;
+	border: 1px dashed var(--mf-border);
+	padding: 16px;
+	display: flex;
+	align-items: flex-end;
+	gap: 10px;
+	background: var(--mf-card-subtle);
+	box-sizing: border-box;
+}
+
+.mf-skel-rt-col {
+	flex: 1 1 0;
+	border-radius: 6px 6px 2px 2px;
+}
+
+/* 4. System / Kernel Logs Terminal Skeleton */
+.mf-skel-log-card {
+	padding: 0;
+	gap: 0;
+	overflow: hidden;
+}
+
+.mf-skel-log-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+	padding: 12px 16px;
+	border-bottom: 1px solid var(--mf-border);
+	background: var(--mf-card);
+}
+
+.mf-skel-search {
+	flex: 1 1 220px;
+	max-width: 340px;
+	height: 34px;
+	border-radius: 10px;
+}
+
+.mf-skel-log-body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 16px 18px 20px;
+	background: var(--mf-card-subtle);
+	min-height: 340px;
+}
+
+.mf-skel-log-line {
+	height: 13px;
+	border-radius: 5px;
+}
+
+/* 5. Filter Controls + Table Cards (Routes, Processes, Firewall Status, Rules, Packages) */
+.mf-skel-filter-card {
+	padding: 12px 16px;
+	gap: 10px;
+}
+
+.mf-skel-filter-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 12px;
+	flex-wrap: wrap;
+}
+
+.mf-skel-pills {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex-wrap: wrap;
+}
+
+.mf-skel-table {
+	display: flex;
+	flex-direction: column;
+}
+
+.mf-skel-tr {
+	display: grid;
+	grid-template-columns: minmax(110px, 1.3fr) minmax(80px, 1fr) minmax(90px, 1.1fr) auto;
+	align-items: center;
+	gap: 12px;
+	padding: 11px 0;
+	border-top: 1px solid var(--mf-border);
+}
+
+.mf-skel-tr.is-head {
+	border-top: 0;
+	padding: 4px 0 10px;
+}
+
+.mf-skel-tr.is-head .mf-skel-bar {
+	height: 11px;
+	opacity: 0.72;
+}
+
+.mf-skel-td {
+	height: 14px;
+}
+
+/* 6. Network Interfaces & Wireless Cards Skeleton */
+.mf-skel-net-row {
+	display: grid;
+	grid-template-columns: 164px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 16px;
+	padding: 14px 0;
+	border-top: 1px solid var(--mf-border);
+}
+
+.mf-skel-net-row:first-child {
+	border-top: 0;
+	padding-top: 4px;
+}
+
+.mf-skel-ifacebox {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: 12px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+}
+
+.mf-skel-net-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.mf-skel-net-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+/* 7. Crontab Workbench Skeleton */
+.mf-skel-cron-row {
+	display: grid;
+	grid-template-columns: 40px minmax(110px, 150px) minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+}
+
+.mf-skel-toggle {
+	width: 38px;
+	height: 22px;
+	border-radius: 999px;
+}
+
+/* 8. Diagnostics 3-Column Tool Skeleton */
+.mf-skel-diag-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px;
+}
+
+/* 9. Connections Graph Standalone Page Skeleton */
+.mf-skel-chips-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	overflow: hidden;
+	flex-wrap: wrap;
+}
+
+.mf-skel-chip {
+	width: 124px;
+	height: 36px;
+	border-radius: 10px;
+	flex: none;
+}
+
+.mf-skel-cg-stage {
+	display: grid;
+	grid-template-columns: minmax(140px, 210px) minmax(0, 1fr) minmax(140px, 220px);
+	align-items: center;
+	gap: 18px;
+	min-height: 340px;
+	padding: 18px 20px;
+}
+
+.mf-skel-cg-col {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.mf-skel-cg-node {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	padding: 10px 12px;
+	border-radius: 12px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card-subtle);
+}
+
+.mf-skel-cg-links {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	padding: 8px 4px;
+}
+
+.mf-skel-cg-flow {
+	height: 6px;
+	border-radius: 999px;
+	opacity: 0.72;
+}
+
+/* 10. Form / Settings CBI Skeleton (also default fallback) */
+.mf-skel-form-row {
+	display: grid;
+	grid-template-columns: minmax(120px, 26%) minmax(0, 1fr);
+	align-items: center;
+	gap: 12px 20px;
+	padding: 11px 0;
+	border-top: 1px solid var(--mf-border);
+}
+
+.mf-skel-form-row:first-child {
+	border-top: 0;
+	padding-top: 4px;
+}
+
+.mf-skel-form-label {
+	height: 14px;
+	width: 74%;
+	justify-self: end;
+}
+
+.mf-skel-form-control {
+	height: 34px;
+	width: min(380px, 100%);
+	border-radius: 9px;
+}
+
+/* 11. Package Manager Progress Row */
+.mf-skel-pkg-prog {
+	width: 100%;
+	height: 10px;
+	border-radius: 999px;
+}
+
+/* Tier 2: Inline Section Skeleton (e.g. Status Overview #includes Collecting data...) */
+.mf-sec-skeleton {
+	padding: 6px 0 4px !important;
+}
+
+.mf-sec-skeleton .mf-skel-ring-grid {
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+/* Responsive Adaptations */
+@media (max-width: 1080px) {
+	.mf-skel-kpi-grid,
+	.mf-skel-ring-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.mf-skel-mid-grid,
+	.mf-skel-diag-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 800px) {
+	.mf-page-skel-card {
+		padding: 14px 15px;
+		border-radius: 14px;
+	}
+
+	.mf-skel-dual-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.mf-skel-net-row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+	}
+
+	.mf-skel-form-row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 7px;
+	}
+
+	.mf-skel-form-label {
+		justify-self: start;
+		width: 42%;
+	}
+
+	.mf-skel-cron-row {
+		grid-template-columns: 38px minmax(0, 1fr);
+	}
+
+	.mf-skel-cron-row > :nth-child(n + 3) {
+		grid-column: 1 / -1;
+	}
+
+	.mf-skel-cg-stage {
+		grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+		gap: 8px;
+		padding: 14px;
+		min-height: 260px;
+	}
+
+	.mf-skel-tr {
+		grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+	}
+
+	.mf-skel-tr > :nth-child(3) {
+		display: none;
+	}
+}
+
+@media (max-width: 640px) {
+	.mf-skel-kpi-grid,
+	.mf-skel-ring-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.mf-skel-rt-stage {
+		height: 296px;
+		padding: 12px;
+		border-radius: 14px;
+	}
+
+	.mf-skel-chip {
+		width: 102px;
+		height: 32px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mf-skel-bar,
+	.mf-skel-ring::after {
+		animation: none !important;
+	}
+}

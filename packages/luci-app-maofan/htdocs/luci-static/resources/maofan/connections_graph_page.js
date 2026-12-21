@@ -9,7 +9,7 @@
 var el = dom.el;
 var add = dom.add;
 var setText = dom.setText;
-var CSS_REV = '1.4.7-r1';
+var CSS_REV = '1.4.8-r1';
 
 function pickEnum(value, allowed, fallback) {
 	return allowed.indexOf(value) >= 0 ? value : fallback;
@@ -223,7 +223,49 @@ function mount(root, api, initial) {
 			changeFilter();
 		}
 	});
-	var stageCard = add(el('section', 'mf-card mf-cg-page-stage'), [graph.root]);
+	function buildGraphSkeleton() {
+		var leftCol = el('div', 'mf-cg-skel-col');
+		var rightCol = el('div', 'mf-cg-skel-col');
+		var flowCol = el('div', 'mf-cg-skel-links');
+		for (var s = 0; s < 4; s++) {
+			leftCol.appendChild(add(el('div', 'mf-cg-skel-node'), [
+				el('span', 'mf-skel-bar mf-skel-sm'),
+				el('span', 'mf-skel-bar mf-skel-xs')
+			]));
+		}
+		for (var t = 0; t < 5; t++) {
+			rightCol.appendChild(add(el('div', 'mf-cg-skel-node'), [
+				el('span', 'mf-skel-bar mf-skel-sm'),
+				el('span', 'mf-skel-bar mf-skel-xs')
+			]));
+		}
+		for (var f = 0; f < 5; f++)
+			flowCol.appendChild(el('span', 'mf-skel-bar mf-cg-skel-flow'));
+		var wrap = add(el('div', 'mf-cg-skel-stage'), [leftCol, flowCol, rightCol]);
+		wrap.setAttribute('aria-busy', 'true');
+		wrap.setAttribute('aria-label', '正在读取连接关系图');
+		return wrap;
+	}
+
+	var graphSkelEl = buildGraphSkeleton();
+	var stageCard = add(el('section', 'mf-card mf-cg-page-stage'), [graphSkelEl, graph.root]);
+	graph.root.hidden = true;
+
+	function setInitialLoading(active) {
+		root.classList.toggle('is-initial-loading', active);
+		if (active)
+			root.setAttribute('data-mf-skel-pending', '1');
+		else
+			root.removeAttribute('data-mf-skel-pending');
+		graphSkelEl.hidden = !active;
+		graph.root.hidden = active;
+		if (active) {
+			var skChips = [];
+			for (var i = 0; i < 5; i++)
+				skChips.push(el('span', 'mf-skel-bar mf-cm-chip-skel'));
+			devChipsWrap.replaceChildren.apply(devChipsWrap, skChips);
+		}
+	}
 
 	// Inline drilldown detail table card (opens on clicking target or edge)
 	var detailTitle = el('span', 'mf-cg-detail-title', '连接明细');
@@ -250,6 +292,7 @@ function mount(root, api, initial) {
 	var footerNote = el('div', 'mf-cg-page-footer', '正在读取实时连接…');
 
 	root.replaceChildren(head, controlsCard, stageCard, detailCard, footerNote);
+	setInitialLoading(true);
 
 	function updatePauseBtn() {
 		pauseBtn.replaceChildren(
@@ -342,7 +385,18 @@ function mount(root, api, initial) {
 		tbody.replaceChildren.apply(tbody, rows);
 	}
 
+	function showLoadError(message) {
+		if (!lastData) {
+			devChipsWrap.replaceChildren();
+			graph.unavailable(message);
+			setInitialLoading(false);
+		}
+		setText(footerNote, message);
+	}
+
 	function renderData(data) {
+		if (!lastData)
+			setInitialLoading(false);
 		lastData = data;
 		var globalSum = data.summary || {};
 		var sum = data.filtered_summary || globalSum;
@@ -435,11 +489,15 @@ function mount(root, api, initial) {
 				scope: state.scope,
 				target: state.target
 			});
-			if (!stopped && requestRevision === revision && res && res.summary)
-				renderData(res);
+			if (!stopped && requestRevision === revision) {
+				if (res && res.summary)
+					renderData(res);
+				else
+					showLoadError('连接数据暂不可用');
+			}
 		} catch (e) {
 			if (!stopped && requestRevision === revision)
-				setText(footerNote, '读取连接失败：' + (e.message || e));
+				showLoadError('读取连接失败：' + (e && e.message || e));
 		} finally {
 			loading = false;
 			first = false;

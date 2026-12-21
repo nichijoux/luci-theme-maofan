@@ -42,8 +42,14 @@ function create(api, onSaved) {
 	cancel.type = 'button';
 	var save = el('button', 'mf-btn mf-btn-sm mf-primary', '保存并应用');
 	save.type = 'submit';
+	var loadingSkel = add(el('div', 'mf-skel-form mf-feat-skel'), [
+		el('span', 'mf-skel-bar mf-skel-input')
+	]);
+	loadingSkel.setAttribute('aria-busy', 'true');
+	loadingSkel.setAttribute('aria-label', '正在读取设置');
+	loadingSkel.hidden = true;
 	var actions = add(el('div', 'mf-feature-actions'), [cancel, save]);
-	add(editor, [title, description, add(el('div', 'mf-feature-controls'), [select, actions]), status]);
+	add(editor, [title, description, loadingSkel, add(el('div', 'mf-feature-controls'), [select, actions]), status]);
 
 	function feedback(message, isError) {
 		setText(status, message);
@@ -64,6 +70,7 @@ function create(api, onSaved) {
 			var trigger = tiles[active].button;
 			trigger.setAttribute('aria-expanded', 'false');
 			active = null;
+			loadingSkel.hidden = true;
 			editor.hidden = true;
 			trigger.focus();
 		}
@@ -84,12 +91,14 @@ function create(api, onSaved) {
 		setText(description, descriptions[key] + (providerHints[key] || ''));
 		editor.hidden = false;
 		select.hidden = save.hidden = true;
-		feedback('正在读取设置…');
+		loadingSkel.hidden = false;
+		feedback('');
 		syncControls();
 		try {
 			var result = await api.networkGet(key);
 			if (id !== requestId)
 				return;
+			loadingSkel.hidden = true;
 			if (!result || !result.ok)
 				throw Error(result && result.error || '设置接口不可用');
 			setting = result;
@@ -109,8 +118,10 @@ function create(api, onSaved) {
 			if (!select.disabled && document.activeElement === tiles[key].button)
 				select.focus();
 		} catch (e) {
-			if (id === requestId)
+			if (id === requestId) {
+				loadingSkel.hidden = true;
 				feedback('读取设置失败。' + (e.message || ''), true);
+			}
 		}
 	}
 

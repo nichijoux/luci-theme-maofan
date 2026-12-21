@@ -265,10 +265,10 @@ function create(helpers, select) {
 		highlight(focus);
 	}
 
-	function unavailable() {
+	function unavailable(message) {
 		current = null;
 		scene.hidden = true; empty.hidden = false;
-		dom.setText(empty, '当前数据服务暂不支持关系图，请升级 maofan-data 后刷新，或切换连接列表。');
+		dom.setText(empty, message || '当前数据服务暂不支持关系图，请升级 maofan-data 后刷新，或切换连接列表。');
 		dom.setText(summary, '关系图数据不可用');
 	}
 

@@ -23,7 +23,7 @@ var formatWanProto = format.formatWanProto;
 var guessDeviceIcon = format.guessDeviceIcon;
 var copyText = dom.copyText;
 
-var VERSION = '1.4.7-r1';
+var VERSION = '1.4.8-r1';
 
 function mount(root, api) {
 	var control = controls.create();
@@ -65,7 +65,10 @@ function mount(root, api) {
 	function renderLoadingSkeleton() {
 		var skTop = add(el('div', 'mf-skel-top'), [
 			el('span', 'mf-skel-bar mf-skel-title'),
-			el('span', 'mf-skel-bar mf-skel-btn')
+			add(el('div', 'mf-skel-top-right'), [
+				el('span', 'mf-skel-bar mf-skel-btn'),
+				el('span', 'mf-skel-bar mf-skel-btn')
+			])
 		]);
 		var skStatus = el('div', 'mf-skel-bar mf-skel-banner');
 		var skMetrics = el('div', 'mf-metrics');
@@ -89,13 +92,29 @@ function mount(root, api) {
 				el('span', 'mf-skel-bar mf-skel-row')
 			])
 		]);
-		var skWrap = add(el('div', 'mf-skel-shell'), [skTop, skStatus, skMetrics, skMid]);
+		var skClients = add(el('div', 'mf-card mf-skel-card mf-skel-clients'), [
+			add(el('div', 'mf-skel-clients-head'), [
+				el('span', 'mf-skel-bar mf-skel-sm'),
+				el('span', 'mf-skel-bar mf-skel-btn')
+			])
+		]);
+		for (var r = 0; r < 3; r++) {
+			skClients.appendChild(add(el('div', 'mf-skel-tbl-row'), [
+				el('span', 'mf-skel-bar mf-skel-tbl-cell'),
+				el('span', 'mf-skel-bar mf-skel-tbl-cell'),
+				el('span', 'mf-skel-bar mf-skel-tbl-cell'),
+				el('span', 'mf-skel-bar mf-skel-tbl-cell')
+			]));
+		}
+		var skWrap = add(el('div', 'mf-skel-shell'), [skTop, skStatus, skMetrics, skMid, skClients]);
 		skWrap.setAttribute('aria-busy', 'true');
 		skWrap.setAttribute('aria-label', '正在读取路由器数据');
+		root.setAttribute('data-mf-skel-pending', '1');
 		root.replaceChildren(skWrap);
 	}
 
 	function renderInitialError(message) {
+		root.removeAttribute('data-mf-skel-pending');
 		var retryBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '立即重试');
 		retryBtn.type = 'button';
 		retryBtn.onclick = function() {
@@ -316,6 +335,7 @@ function mount(root, api) {
 	function ensureSkeleton() {
 		if (ui)
 			return ui;
+		root.removeAttribute('data-mf-skel-pending');
 
 		ui = layout.create(root, api, {
 			onError: function(message) {

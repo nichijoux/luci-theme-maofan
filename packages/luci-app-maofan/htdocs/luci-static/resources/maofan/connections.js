@@ -29,6 +29,7 @@ function createConnectionsModal(hostRoot, api, helpers, callbacks) {
 	var isOpen = false;
 	var paused = false;
 	var loading = false;
+	var initialLoading = false;
 	var pending = false;
 	var revision = 0;
 	var lastData = null;
@@ -227,7 +228,51 @@ function createConnectionsModal(hostRoot, api, helpers, callbacks) {
 
 	var footerNote = el('div', 'mf-cm-footer', '正在读取实时连接…');
 
-	var modalBody = add(el('div', 'mf-cm-body'), [summaryRow, devSection, toolbar, targetFilter, graphTools, graph.root, tableWrap]);
+	function buildGraphSkeleton() {
+		var leftCol = el('div', 'mf-cg-skel-col');
+		var rightCol = el('div', 'mf-cg-skel-col');
+		var flowCol = el('div', 'mf-cg-skel-links');
+		for (var s = 0; s < 4; s++) {
+			leftCol.appendChild(add(el('div', 'mf-cg-skel-node'), [
+				el('span', 'mf-skel-bar mf-skel-sm'),
+				el('span', 'mf-skel-bar mf-skel-xs')
+			]));
+		}
+		for (var t = 0; t < 4; t++) {
+			rightCol.appendChild(add(el('div', 'mf-cg-skel-node'), [
+				el('span', 'mf-skel-bar mf-skel-sm'),
+				el('span', 'mf-skel-bar mf-skel-xs')
+			]));
+		}
+		for (var f = 0; f < 4; f++)
+			flowCol.appendChild(el('span', 'mf-skel-bar mf-cg-skel-flow'));
+		var wrap = add(el('div', 'mf-cg-skel-stage'), [leftCol, flowCol, rightCol]);
+		wrap.setAttribute('aria-busy', 'true');
+		wrap.setAttribute('aria-label', '正在读取实时连接');
+		wrap.hidden = true;
+		return wrap;
+	}
+
+	function renderTableSkeleton() {
+		var widths = ['44px', '72%', '80%', '54px', '42px', '56px'];
+		var rows = [];
+		for (var r = 0; r < 5; r++) {
+			var tr = el('tr', 'mf-cm-skel-row');
+			for (var c = 0; c < 6; c++) {
+				var td = el('td');
+				var bar = el('span', 'mf-skel-bar mf-cm-skel-cell');
+				bar.style.width = widths[c];
+				td.appendChild(bar);
+				tr.appendChild(td);
+			}
+			rows.push(tr);
+		}
+		tbody.replaceChildren.apply(tbody, rows);
+	}
+
+	var graphSkelEl = buildGraphSkeleton();
+
+	var modalBody = add(el('div', 'mf-cm-body'), [summaryRow, devSection, toolbar, targetFilter, graphTools, graphSkelEl, graph.root, tableWrap]);
 	add(modal, [header, modalBody, footerNote]);
 	backdrop.appendChild(modal);
 	hostRoot.appendChild(backdrop);
@@ -284,7 +329,8 @@ function createConnectionsModal(hostRoot, api, helpers, callbacks) {
 		var isGraph = state.view === 'graph';
 		modal.classList.toggle('is-graph-view', isGraph);
 		tableWrap.hidden = isGraph;
-		graph.root.hidden = !isGraph;
+		graphSkelEl.hidden = !(isGraph && initialLoading);
+		graph.root.hidden = !isGraph || initialLoading;
 		graphTools.hidden = !isGraph;
 		updateExpandBtn();
 		Object.keys(viewButtons).forEach(function(key) {
@@ -401,7 +447,41 @@ function createConnectionsModal(hostRoot, api, helpers, callbacks) {
 	closeBtn.onclick = close;
 	dom.dismissOnBackdrop(backdrop, modal, close);
 
+	function setInitialLoading(active) {
+		initialLoading = active;
+		modal.classList.toggle('is-initial-loading', active);
+		if (active) {
+			setText(footerNote, '正在读取实时连接…');
+			setText(totalPill, '共 — 条');
+			[tcpBox, udpBox, otherBox, poolBox].forEach(function(box) {
+				setText(box.val, '—');
+				setText(box.sub, '');
+			});
+			poolFill.style.width = '0%';
+			var skChips = [];
+			for (var i = 0; i < 5; i++)
+				skChips.push(el('span', 'mf-skel-bar mf-cm-chip-skel'));
+			devChipsWrap.replaceChildren.apply(devChipsWrap, skChips);
+			renderTableSkeleton();
+		}
+		updateView();
+	}
+
+	function showLoadError(message) {
+		if (!lastData) {
+			devChipsWrap.replaceChildren();
+			var cell = el('td', 'mf-note', message);
+			cell.colSpan = 6;
+			tbody.replaceChildren(add(el('tr', 'mf-cm-empty-row'), [cell]));
+			graph.unavailable(message);
+			setInitialLoading(false);
+		}
+		setText(footerNote, message);
+	}
+
 	function renderData(data) {
+		if (initialLoading)
+			setInitialLoading(false);
 		lastData = data;
 		var globalSum = data.summary || {};
 		var sum = data.filtered_summary || globalSum;
@@ -554,11 +634,15 @@ function createConnectionsModal(hostRoot, api, helpers, callbacks) {
 				scope: state.scope,
 				target: state.target
 			});
-			if (isOpen && requestRevision === revision && res && res.summary)
-				renderData(res);
+			if (isOpen && requestRevision === revision) {
+				if (res && res.summary)
+					renderData(res);
+				else
+					showLoadError('连接数据暂不可用');
+			}
 		} catch (e) {
 			if (isOpen && requestRevision === revision)
-				setText(footerNote, '读取连接失败：' + (e.message || e));
+				showLoadError('读取连接失败：' + (e && e.message || e));
 		} finally {
 			loading = false;
 			refreshBtn.classList.remove('is-spinning');
@@ -594,6 +678,7 @@ function createConnectionsModal(hostRoot, api, helpers, callbacks) {
 		paused = false;
 		updatePauseBtn();
 		updateFilterButtons();
+		setInitialLoading(true);
 		if (!isOpen) {
 			previousFocus = document.activeElement;
 			isOpen = true;
