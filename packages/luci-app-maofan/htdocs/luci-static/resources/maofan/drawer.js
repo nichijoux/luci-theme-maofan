@@ -473,21 +473,23 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	});
 
 	function makeQualityTile(label, mainNodes, subText, clickableFn) {
-		var tile = el('div', 'mf-dr-qtile' + (clickableFn ? ' is-clickable' : ''));
+		var tile = el(clickableFn ? 'button' : 'div', 'mf-dr-qtile' + (clickableFn ? ' is-clickable' : ''));
 		var mainWrap = add(el('div', 'mf-dr-qmain'), mainNodes);
 		add(tile, [
 			el('div', 'mf-dr-qlabel', label),
 			mainWrap,
 			el('div', 'mf-dr-qsub', subText || '')
 		]);
-		if (clickableFn)
+		if (clickableFn) {
+			tile.type = 'button';
 			tile.onclick = clickableFn;
+		}
 		return tile;
 	}
 
 	function renderTrafficCard(item) {
-		tabRtBtn.classList.toggle('is-active', chartMode === 'realtime');
-		tab7dBtn.classList.toggle('is-active', chartMode === 'daily');
+		dom.setPressed(tabRtBtn, chartMode === 'realtime');
+		dom.setPressed(tab7dBtn, chartMode === 'daily');
 
 		setText(drDownVal, core.rate(item.rx));
 		setText(drUpVal, core.rate(item.tx));
@@ -540,7 +542,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		var isOffline = c.online === false || c.state === 'OFFLINE';
 		var isReachable = !isOffline && (c.state === 'REACHABLE' || c.state === 'DELAY' || c.state === 'PROBE');
 		statusBadge.className = 'mf-badge-sm ' + (isOffline ? 'muted' : (isReachable ? 'ok' : 'muted'));
-		setText(statusBadge, isOffline ? '● 已离线' : (isReachable ? '● 活跃在线' : '● 休眠待机'));
+		setText(statusBadge, isOffline ? '离线' : (isReachable ? '在线' : '待机'));
 
 		var w = c.wireless;
 		if (isOffline) {
@@ -594,7 +596,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 				el('strong', 'mf-dr-qval', c.dhcp_static ? '静态绑定' : (c.dhcp_expires != null ? '租约有效' : '无活跃租约'))
 			], dhcpSub));
 		} else if (w) {
-			setText(qualityTitle, '无线连接质量');
+			setText(qualityTitle, '无线连接');
 			var sq = signalQuality(w.signal);
 			tiles.push(makeQualityTile('信号强度', [
 				createSignalBarsSvg(sq.bars, sq.cls),

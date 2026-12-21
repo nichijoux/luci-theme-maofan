@@ -14,15 +14,23 @@ function mountMobileMenu(nav, trigger) {
 	var header = nav.parentNode;
 	var root = document.documentElement;
 
-	function closeMenu() {
+	function restoreMenu() {
+		// Commands and native dialog dismissal can close the drawer independently.
 		if (dialog.open)
-			dialog.close();
+			return;
 		if (nav.parentNode === dialog)
 			header.insertBefore(nav, dialog);
 		root.classList.remove('mf-mobile-menu-open');
 		trigger.setAttribute('aria-expanded', 'false');
 	}
 
+	function closeMenu() {
+		if (dialog.open)
+			dialog.close();
+		restoreMenu();
+	}
+
+	dialog.addEventListener('close', restoreMenu);
 	trigger.setAttribute('aria-haspopup', 'dialog');
 	trigger.setAttribute('aria-controls', dialog.id);
 	trigger.addEventListener('click', function() {

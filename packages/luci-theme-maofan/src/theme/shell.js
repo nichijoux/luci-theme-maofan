@@ -63,7 +63,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 
 function mountTheme() {
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.4.8-r1';
+	var THEME_VER = '1.5.0-r1';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -116,7 +116,7 @@ function mountTheme() {
 		var cmdBtn = document.getElementById('mf-cmd-trigger');
 		if (cmdBtn) {
 			var cmdShortcut = (window.mfCommandPalette && window.mfCommandPalette.shortcutLabel) || 'Ctrl+K';
-			setTooltip(cmdBtn, '快捷指令与全局搜索 (' + cmdShortcut + ')', tipPos);
+			setTooltip(cmdBtn, '搜索页面和操作 (' + cmdShortcut + ')', tipPos);
 		}
 		var guideBtn = document.getElementById('mf-guide-trigger');
 		if (guideBtn)
@@ -586,7 +586,9 @@ function mountTheme() {
 			themeSelects.closeAll();
 			startProgress();
 
-			if (supportsVT || reduced || navigating)
+			var pagePreview = window.mfSkeleton && window.mfSkeleton.previewNavigation
+				&& a.closest('#topmenu, #tabmenu, ul.tabs') && window.mfSkeleton.previewNavigation(url.pathname);
+			if (pagePreview || supportsVT || reduced || navigating)
 				return;
 
 			navigating = true;
@@ -660,7 +662,11 @@ function mountTheme() {
 
 	initRealtimeChartsLoader();
 
+	mountThemeLiveConnections(observeLuciContainers);
 	mountThemeMobileTables(observeLuciContainers);
+	mountThemeFormNavigation(observeLuciContainers);
+	mountThemeSectionIcons(observeLuciContainers);
+	mountThemeActions(observeLuciContainers);
 
 	mountThemeFileUploads(observeLuciContainers, createSvgEl);
 	mountThemeLuciModalDismiss(observeLuciContainers);

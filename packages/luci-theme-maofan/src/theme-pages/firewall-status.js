@@ -204,8 +204,9 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			searchInput = document.createElement('input');
 			searchInput.type = 'search';
 			searchInput.className = 'mf-fw-search';
-			searchInput.placeholder = '搜索表、链名、目标、协议、端口、IP、注释...';
+			searchInput.placeholder = '链名、协议、端口或 IP';
 			searchInput.setAttribute('aria-label', '搜索防火墙规则');
+			searchInput.setAttribute('data-mf-slash-search', '1');
 			searchInput.setAttribute('autocomplete', 'off');
 			searchInput.setAttribute('spellcheck', 'false');
 
@@ -216,6 +217,12 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			setTooltip(clearBtn, '清除搜索', 'top');
 			clearBtn.textContent = '×';
 			clearBtn.hidden = true;
+			searchInput.addEventListener('keydown', function(event) {
+				if (event.key === 'Escape' && !event.isComposing && searchInput.value) {
+					event.preventDefault();
+					clearBtn.click();
+				}
+			});
 
 			searchWrap.appendChild(searchIcon);
 			searchWrap.appendChild(searchInput);
@@ -268,7 +275,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			resetBtn = document.createElement('button');
 			resetBtn.type = 'button';
 			resetBtn.className = 'mf-fw-reset-btn';
-			resetBtn.textContent = '重置过滤';
+			resetBtn.textContent = '重置筛选';
 			resetBtn.hidden = true;
 
 			extraGroup.appendChild(trafficChip);
@@ -537,7 +544,7 @@ function mountThemeFirewallStatus(observeLuciContainers) {
 			var btn = document.createElement('button');
 			btn.type = 'button';
 			btn.className = 'mf-fw-reset-btn';
-			btn.textContent = '重置过滤';
+			btn.textContent = '重置筛选';
 			btn.addEventListener('click', clearAllFilters);
 
 			banner.appendChild(msg);

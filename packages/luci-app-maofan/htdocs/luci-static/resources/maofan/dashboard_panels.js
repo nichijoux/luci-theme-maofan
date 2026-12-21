@@ -1,6 +1,7 @@
 'use strict';
 'require baseclass';
 'require maofan.dom as dom';
+'require maofan.core as core';
 
 var el = dom.el;
 var add = dom.add;
@@ -192,7 +193,50 @@ function create(ui, callbacks) {
 		ui.wifiListEl.replaceChildren.apply(ui.wifiListEl, rows);
 	}
 
-	return { updatePorts: updatePorts, updateRadios: updateRadios };
+	// Readouts and axes always describe the same time window and units.
+	function updateTraffic(mode, samples, stats, rates, wans, uplink) {
+		Object.keys(ui.trafficViewBtns).forEach(function(key) {
+			dom.setPressed(ui.trafficViewBtns[key], mode === key);
+		});
+		var live = mode === '15m';
+		var rows = stats && (mode === 'today' ? stats.hourly : stats.daily);
+		var hasTotals = Array.isArray(rows) && rows.length === (mode === 'today' ? 24 : 7);
+		var total = 0;
+		function render(metric, key, index, label, description) {
+			var parts;
+			var details = [];
+			if (live) {
+				parts = core.rateParts(rates[key]);
+				if (wans.total > 1) {
+					wans.list.forEach(function(w) {
+						details.push((w.label || w.name) + ' ' + (w.up ? core.rate(w.rate && w.rate[key]) : '离线'));
+					});
+				}
+			} else {
+				var bytes = hasTotals ? rows.reduce(function(sum, pair) {
+					return sum + (pair && Number(pair[index]) || 0);
+				}, 0) : null;
+				total += bytes || 0;
+				var value = core.bytes(bytes).split(' ');
+				parts = { num: value[0], unit: value[1] || '' };
+			}
+			setText(metric.label, label + (live ? '速率' : '流量'));
+			setText(metric.num, parts.num);
+			setText(metric.unit, parts.unit);
+			setText(metric.note, details.join(' · '));
+			dom.setTooltip(metric.el, live ? (details.join('\n') || description) : '');
+		}
+		render(ui.down, 'rx', 0, '下载', uplink.rxNote);
+		render(ui.up, 'tx', 1, '上传', uplink.txNote);
+		setText(ui.trafficTitle, live ? '实时流量' : (mode === 'today' ? '今日流量' : '近 7 天流量'));
+		setText(ui.trafficSubEl, !live && hasTotals ? '共 ' + core.bytes(total) : '');
+		if (live)
+			ui.chart.update(samples, 900);
+		else
+			ui.chart.updateBars(mode, stats);
+	}
+
+	return { updatePorts: updatePorts, updateRadios: updateRadios, updateTraffic: updateTraffic };
 }
 
 return baseclass.extend({ create: create });

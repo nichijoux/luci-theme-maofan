@@ -1,7 +1,5 @@
 
-/* ============================================================================
- * Maofan Unified Design System for Native LuCI Subpages (v0.7.0)
- * ============================================================================ */
+/* Native LuCI headings, cards and form controls. */
 #maincontent {
 	font-variant-numeric: tabular-nums;
 }
@@ -103,9 +101,9 @@ fieldset.cbi-section:not(.mf-dashboard *) > legend:empty,
 .cbi-section {
 	background: var(--mf-card);
 	border: 1px solid var(--mf-border);
-	border-radius: 16px;
-	padding: 18px 20px;
-	margin-bottom: 16px;
+	border-radius: var(--mf-panel-radius);
+	padding: var(--mf-panel-padding);
+	margin-bottom: var(--mf-panel-gap);
 	box-shadow: var(--mf-shadow);
 }
 
@@ -120,8 +118,15 @@ fieldset.cbi-section:not(.mf-dashboard *) > legend:empty,
 	background: transparent;
 }
 
+.cbi-section-create > :is(button, .btn, .cbi-button, input[type="submit"], input[type="button"]) {
+	flex: 0 1 auto;
+	width: auto;
+	margin: 0;
+}
+
 .cbi-section-create {
-	margin-top: 12px;
+	margin: 12px 0 0;
+	padding: 0;
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -204,18 +209,20 @@ ul.cbi-tabmenu {
 	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 4px;
-	margin: 0 0 16px;
-	padding: 4px;
+	gap: 2px;
+	margin: 0 0 var(--mf-panel-gap);
+	padding: 3px;
 	list-style: none;
 	background: var(--mf-card);
-	background-image: none;
 	border: 1px solid var(--mf-border);
-	border-radius: 12px;
+	border-radius: 10px;
 	box-shadow: var(--mf-shadow);
 }
 
 .cbi-section > ul.cbi-tabmenu {
+	justify-self: start;
+	max-width: 100%;
+	box-sizing: border-box;
 	background: var(--mf-card-subtle);
 	box-shadow: none;
 	margin-bottom: 14px;
@@ -229,14 +236,14 @@ ul.cbi-tabmenu > .cbi-tab-disabled {
 	max-width: none;
 	margin: 0;
 	padding: 0;
-	border: 1px solid var(--border-color-high);
-	border-radius: 8px;
+	border: 1px solid var(--mf-card-subtle);
+	border-radius: 7px;
 	background: var(--mf-card-subtle);
 	background-image: none;
 	color: var(--mf-muted);
 	font-size: 13px;
 	font-weight: 500;
-	transition: background 0.15s ease, color 0.15s ease;
+	transition: background-color .16s ease, color .16s ease, box-shadow .2s ease;
 }
 
 ul.tabs > li:not(.active):hover,
@@ -562,7 +569,9 @@ table.table > tr:not(.table-titles):not(.cbi-section-table-titles):not(.placehol
 
 /* Form Rows */
 .cbi-value {
-	padding: 11px 0;
+	padding: 12px 0;
+	min-width: 0;
+	scroll-margin-block: 78px 100px;
 	margin-bottom: 0;
 	border-bottom: 1px solid var(--mf-border);
 	align-items: flex-start;
@@ -580,6 +589,53 @@ table.table > tr:not(.table-titles):not(.cbi-section-table-titles):not(.placehol
 	padding-top: 6px;
 }
 
+.cbi-value-field {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.cbi-value-field > br + input,
+.cbi-value-field > br + .mf-select {
+	margin-top: 6px;
+}
+
+.cbi-value:focus-within > .cbi-value-title {
+	color: var(--mf-info-fg);
+}
+
+.cbi-value:has(.cbi-input-invalid, [aria-invalid="true"]) > .cbi-value-title {
+	color: var(--mf-danger-fg);
+}
+
+#maincontent .cbi-value-field :is(input, textarea, .cbi-dropdown).cbi-input-invalid,
+.cbi-value-field .mf-select.is-invalid .mf-select-trigger {
+	border-color: var(--mf-danger-fg);
+	box-shadow: 0 0 0 2px var(--mf-danger-bg);
+	outline-color: var(--mf-danger-fg) !important;
+}
+
+@media (min-width: 641px) {
+	.cbi-section .cbi-value > label.cbi-value-title {
+		flex: 0 0 clamp(152px, 18%, 222px);
+		text-align: left;
+		font-size: 14px;
+		line-height: 1.55;
+		padding: 6px 12px 0 0;
+		overflow-wrap: anywhere;
+	}
+
+	.cbi-value > .cbi-value-field {
+		margin-left: 0;
+	}
+
+	.cbi-value-field > :is(input[type="text"], input[type="password"]):not([size]):not([style*="width"]),
+	.cbi-value-field > :is(.cbi-select, .mf-select-cbi):only-child,
+	.cbi-value-field > .cbi-select.mf-select-host,
+	.cbi-value-field > select.mf-native-select-hidden + .mf-select.mf-select-cbi {
+		width: min(100%, 336px);
+	}
+}
+
 .cbi-value-description {
 	color: var(--mf-muted);
 	font-size: 12px;
@@ -589,6 +645,7 @@ table.table > tr:not(.table-titles):not(.cbi-section-table-titles):not(.placehol
 }
 
 .cbi-value-description:not(:empty) {
+	max-width: 72ch;
 	padding-left: 20px;
 }
 
@@ -876,6 +933,34 @@ input[type="file"].mf-native-file-hidden {
 	transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.mf-select-menu [hidden] {
+	display: none !important;
+}
+
+.mf-select-menu input.mf-select-search {
+	box-sizing: border-box;
+	position: sticky;
+	z-index: 1;
+	top: -5px;
+	width: 100%;
+	margin-bottom: 6px;
+	font-size: 14px;
+	background: var(--mf-card);
+	border-radius: 8px;
+	box-shadow: 0 4px 0 var(--mf-card);
+}
+
+.mf-select-menu:has(.mf-select-search) {
+	scroll-padding-top: 48px;
+}
+
+.mf-select-empty {
+	padding: 16px;
+	font-size: 13px;
+	text-align: center;
+	color: var(--mf-muted);
+}
+
 .mf-select-menu.is-up {
 	transform: translateY(4px) scale(0.985);
 	transform-origin: bottom center;
@@ -951,6 +1036,7 @@ html[data-darkmode="true"] .mf-select-menu {
 }
 
 .mf-select-opt-label {
+	overflow-wrap: anywhere;
 	flex: 1;
 	min-width: 0;
 	overflow-wrap: anywhere;
@@ -973,4 +1059,137 @@ html[data-darkmode="true"] .mf-select-menu {
 .mf-select-opt.is-selected .mf-select-check {
 	opacity: 1;
 	transform: scale(1);
+}
+
+/* Line icons use the same visual weight and title rhythm as the home cards. */
+.mf-section-icon {
+	display: inline-block;
+	vertical-align: -.18em;
+	flex: none;
+	margin-right: 8px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.7;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	color: var(--mf-muted);
+	pointer-events: none;
+}
+
+#maincontent .cbi-section > h3:has(.mf-section-icon) {
+	line-height: 1.3;
+	margin-bottom: 14px;
+}
+
+#maincontent .cbi-section > h3 .mf-section-icon {
+	width: 17px;
+	height: 17px;
+	color: var(--mf-accent);
+}
+
+.cbi-value:focus-within .mf-section-icon {
+	color: currentColor;
+}
+
+/* LuCI omits data-tab-active until a panel has been visited. Keep hidden
+ * panels measurable for native widgets, with no residual card spacing. */
+#maincontent [data-tab-title]:not([data-tab-active="true"]) {
+	min-height: 0 !important;
+	height: 0 !important;
+	margin-block: 0 !important;
+	padding-block: 0 !important;
+	border-block-width: 0 !important;
+	overflow: hidden !important;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#maincontent [data-tab-title][data-tab-active="true"] {
+		animation: mf-field-reveal .21s var(--mf-ease);
+	}
+
+	@keyframes mf-field-reveal {
+		from { opacity: .5; transform: translateY(4px); }
+		to { opacity: 1; transform: none; }
+	}
+}
+
+/* Keep sizing local to the panel LuCI owns. Hidden tabs retain native visibility. */
+@media (min-width: 641px) {
+	#maincontent .mf-field-panel > .cbi-value > .cbi-value-field {
+		margin-left: 0;
+		min-width: 0;
+	}
+
+	#maincontent .mf-field-panel > .cbi-value > .cbi-value-field > :is(input[type="text"], input[type="password"], input[type="number"], .cbi-select, .mf-select, .control-group, textarea),
+	#maincontent .mf-field-panel .cbi-value-field :is(.cbi-select, .cbi-dynlist) > :is(.mf-select, input[type="text"]) {
+		width: 100%;
+		max-width: none;
+		box-sizing: border-box;
+	}
+
+	#maincontent .mf-field-panel .cbi-value-field > .control-group > input:not([type="button"]) {
+		flex: 1 1 auto;
+		min-width: 0;
+		width: 0;
+	}
+
+	#maincontent .mf-field-panel > .cbi-value:has(> .cbi-value-title):not([hidden], .hidden) {
+		display: grid;
+		grid-template-columns: minmax(150px, .8fr) minmax(0, 2fr);
+		gap: 12px;
+		align-items: center;
+	}
+
+	#maincontent .mf-field-panel > .cbi-value > .cbi-value-title {
+		padding: 0;
+		text-align: left;
+	}
+}
+
+@media (min-width: 1121px) {
+	#maincontent .mf-field-panel:not([hidden], .hidden, [data-tab-active="false"]) {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, max(360px, 43%)), 1fr));
+		column-gap: clamp(24px, 2.4vw, 44px);
+	}
+
+	#maincontent .mf-field-panel > :not(.cbi-value),
+	#maincontent .mf-field-panel > .cbi-value:has(.cbi-dynlist, .cbi-dynamic-list, textarea, pre, table, .table) {
+		grid-column: 1 / -1;
+	}
+
+	#maincontent .mf-field-panel > .cbi-value:has(> .cbi-value-title):not([hidden], .hidden) {
+		grid-template-columns: 1fr;
+		align-content: start;
+		gap: 8px;
+		padding: 12px 0;
+		border: 0;
+	}
+
+	#maincontent .mf-field-panel > .cbi-value:has(> .cbi-value-field > .cbi-checkbox):not([hidden], .hidden) {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-content: center;
+		align-self: stretch;
+		background: var(--mf-card-subtle);
+		border: 1px solid var(--mf-border);
+		border-radius: 12px;
+		padding: 12px 14px;
+		margin-block: 6px;
+		gap: 6px;
+	}
+
+	#maincontent .mf-field-panel > .cbi-value > .cbi-value-field:has(> .cbi-checkbox:only-child, > .cbi-checkbox:first-child + .cbi-value-description:last-child) {
+		display: contents;
+	}
+
+	#maincontent .mf-field-panel .cbi-checkbox + .cbi-value-description {
+		grid-column: 1 / -1;
+		margin-top: 0;
+	}
+}
+
+#maincontent .cbi-value-field:has(.cbi-input-invalid, [aria-invalid="true"]) > .cbi-value-description {
+	color: var(--mf-danger-fg);
 }

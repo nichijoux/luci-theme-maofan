@@ -38,11 +38,13 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 	staticIpInput.type = 'text';
 	staticIpInput.inputMode = 'decimal';
 	staticIpInput.placeholder = '例如 192.168.1.100';
+	staticIpInput.setAttribute('aria-label', '静态 IPv4 地址');
 
 	var staticNameInput = el('input', 'mf-dr-input');
 	staticNameInput.type = 'text';
 	staticNameInput.maxLength = 48;
-	staticNameInput.placeholder = '可选，留空不修改';
+	staticNameInput.placeholder = '留空不修改';
+	staticNameInput.setAttribute('aria-label', '主机名');
 
 	var staticGwSelect = helpers.createSelect({
 		className: 'mf-dr-select',
@@ -74,7 +76,8 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 
 	var staticDnsInput = el('input', 'mf-dr-input');
 	staticDnsInput.type = 'text';
-	staticDnsInput.placeholder = '多个地址用空格或逗号分隔，如 223.5.5.5, 119.29.29.29';
+	staticDnsInput.setAttribute('aria-label', 'DNS 服务器地址');
+	staticDnsInput.placeholder = '多个地址用空格或逗号分隔';
 	var staticDnsCustomRow = add(el('div', 'mf-dr-field'), [
 		el('label', 'mf-dr-edit-label', 'DNS 服务器地址'),
 		staticDnsInput
@@ -215,7 +218,7 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 
 		unbindStaticBtn.style.display = b.bound ? '' : 'none';
 		if (isDg && info.dg_enabled === false) {
-			showStaticMsg('「指定网关」插件当前处于全局停用状态，保存前请先前往指定网关页面启用。', 'warn');
+			showStaticMsg('请先在「指定网关」中启用插件。', 'warn');
 		}
 	}
 
@@ -286,7 +289,7 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 		var dnsMode = isDg ? staticDnsSelect.value : 'inherit';
 		var dnsVal = (isDg && dnsMode === 'custom') ? staticDnsInput.value.trim() : '';
 		if (!isDelete && isDg && dnsMode === 'custom' && !dnsVal) {
-			showStaticMsg('自定义 DNS 不能为空，请填写至少一个 IPv4 地址', 'err');
+			showStaticMsg('请至少输入一个 DNS 服务器的 IPv4 地址。', 'err');
 			staticDnsInput.focus();
 			return;
 		}

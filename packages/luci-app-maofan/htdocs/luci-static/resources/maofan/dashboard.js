@@ -23,7 +23,7 @@ var formatWanProto = format.formatWanProto;
 var guessDeviceIcon = format.guessDeviceIcon;
 var copyText = dom.copyText;
 
-var VERSION = '1.4.8-r1';
+var VERSION = '1.5.0-r1';
 
 function mount(root, api) {
 	var control = controls.create();
@@ -35,6 +35,7 @@ function mount(root, api) {
 	var samples = [];
 	var trafficView = '15m'; // '15m' | 'today' | '7d'
 	var showAllDevices = false;
+	var clientSort = { online: null, offline: null };
 	var pendingDevicesAnimate = false;
 	var clientTabMode = 'online'; // 'online' | 'offline'
 	var trafficPeriodMode = 'today'; // 'today' | 'period' (month)
@@ -63,35 +64,29 @@ function mount(root, api) {
 	var unregisterPalette = null;
 
 	function renderLoadingSkeleton() {
-		var skTop = add(el('div', 'mf-skel-top'), [
-			el('span', 'mf-skel-bar mf-skel-title'),
-			add(el('div', 'mf-skel-top-right'), [
-				el('span', 'mf-skel-bar mf-skel-btn'),
-				el('span', 'mf-skel-bar mf-skel-btn')
-			])
-		]);
-		var skStatus = el('div', 'mf-skel-bar mf-skel-banner');
-		var skMetrics = el('div', 'mf-metrics');
-		for (var i = 0; i < 4; i++) {
-			skMetrics.appendChild(add(el('div', 'mf-card mf-kpi mf-skel-card'), [
-				el('span', 'mf-skel-bar mf-skel-sm'),
-				el('span', 'mf-skel-bar mf-skel-lg'),
-				el('span', 'mf-skel-bar mf-skel-xs')
-			]));
+		// Reuse the theme's first paint while the first snapshot is pending.
+		// The app also works under other LuCI themes, which need the fallback below.
+		root.setAttribute('data-mf-skel-pending', '1');
+		if (typeof window !== 'undefined' && window.mfSkeleton && typeof window.mfSkeleton.renderViewSkeleton === 'function') {
+			var shell = el('div', 'mf-skel-shell mf-view-skeleton');
+			shell.setAttribute('role', 'status');
+			shell.setAttribute('aria-busy', 'true');
+			shell.setAttribute('data-mf-skel', 'dashboard');
+			shell.appendChild(window.mfSkeleton.renderViewSkeleton('dashboard', '正在读取路由器数据…'));
+			root.replaceChildren(shell);
+			return;
 		}
-		var skMid = add(el('div', 'mf-row-mid'), [
-			add(el('div', 'mf-card mf-equal-card mf-skel-card'), [
-				el('span', 'mf-skel-bar mf-skel-sm'),
-				el('span', 'mf-skel-bar mf-skel-chart')
-			]),
-			add(el('div', 'mf-card mf-equal-card mf-skel-card'), [
-				el('span', 'mf-skel-bar mf-skel-sm'),
-				el('span', 'mf-skel-bar mf-skel-row'),
-				el('span', 'mf-skel-bar mf-skel-row'),
-				el('span', 'mf-skel-bar mf-skel-row'),
-				el('span', 'mf-skel-bar mf-skel-row')
-			])
+		function bar(name) { return el('span', 'mf-skel-bar mf-skel-' + name); }
+		var skTop = add(el('div', 'mf-skel-top'), [bar('title'), bar('btn')]);
+		var skMetrics = el('div', 'mf-card mf-metrics');
+		for (var i = 0; i < 2; i++)
+			skMetrics.appendChild(add(el('div', 'mf-kpi mf-skel-card'), [bar('sm'), bar('lg'), bar('xs')]));
+		var skGraph = add(el('div', 'mf-card mf-traffic-card mf-skel-card'), [
+			bar('sm'), add(el('div', 'mf-flow-rates'), [bar('lg'), bar('lg')]), bar('chart')
 		]);
+		var skInternet = add(el('div', 'mf-card mf-internet-card mf-skel-card'), [bar('sm')]);
+		for (var j = 0; j < 6; j++)
+			skInternet.appendChild(bar('row'));
 		var skClients = add(el('div', 'mf-card mf-skel-card mf-skel-clients'), [
 			add(el('div', 'mf-skel-clients-head'), [
 				el('span', 'mf-skel-bar mf-skel-sm'),
@@ -106,10 +101,14 @@ function mount(root, api) {
 				el('span', 'mf-skel-bar mf-skel-tbl-cell')
 			]));
 		}
-		var skWrap = add(el('div', 'mf-skel-shell'), [skTop, skStatus, skMetrics, skMid, skClients]);
+		var skHardware = add(el('div', 'mf-col-right-bottom'), [
+			add(el('div', 'mf-card mf-skel-card'), [bar('sm'), bar('row'), bar('chart'), bar('row')])
+		]);
+		var skWrap = add(el('div', 'mf-skel-shell'), [skTop,
+			add(el('div', 'mf-board'), [skGraph, skMetrics, skClients, skInternet, skHardware])
+		]);
 		skWrap.setAttribute('aria-busy', 'true');
 		skWrap.setAttribute('aria-label', '正在读取路由器数据');
-		root.setAttribute('data-mf-skel-pending', '1');
 		root.replaceChildren(skWrap);
 	}
 
@@ -131,7 +130,7 @@ function mount(root, api) {
 			icon('alert', 'mf-notice-svg'),
 			add(el('div', 'mf-init-error-body'), [
 				el('strong', '', message || '无法读取路由器状态数据'),
-				el('p', 'mf-note', '请检查与路由器的网络连接、登录会话是否有效，或点击下方按钮重试。'),
+				el('p', 'mf-note', '请检查网络连接或重新登录。'),
 				add(el('div', 'mf-init-error-actions'), [retryBtn, reloadBtn])
 			])
 		]);
@@ -185,11 +184,14 @@ function mount(root, api) {
 		ui.devFilterBar.style.display = showBar ? '' : 'none';
 		ui.devFilterToggle.classList.toggle('is-active', showBar);
 		ui.devFilterToggle.setAttribute('aria-expanded', String(showBar));
+		ui.devFilterToggle.setAttribute('aria-label', showBar ? '关闭筛选' : '筛选客户端');
+		dom.setTooltip(ui.devFilterToggle, showBar ? '清除并关闭筛选' : '筛选客户端', 'top');
 		if (ui.devFilterInput.value !== clientQuery)
 			ui.devFilterInput.value = clientQuery;
 		if (clientBandFilter) {
-			setText(ui.devBandChip, '频段：' + clientBandFilter + ' ×');
+			setText(ui.devBandChip, clientBandFilter + ' ×');
 			ui.devBandChip.style.display = '';
+			ui.devBandChip.setAttribute('aria-label', '取消 ' + clientBandFilter + ' 筛选');
 		} else {
 			ui.devBandChip.style.display = 'none';
 		}
@@ -204,7 +206,7 @@ function mount(root, api) {
 	}
 	css._maofanUsers = (css._maofanUsers || 0) + 1;
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-1';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION;
 	root.classList.add('mf-dashboard');
 
 	var observer = new MutationObserver(function() {
@@ -214,7 +216,7 @@ function mount(root, api) {
 	observer.observe(document.body, { childList: true, subtree: true });
 
 	function onKeyDown(ev) {
-		if (ev.key === 'Escape') {
+		if (!ev.defaultPrevented && !ev.isComposing && ev.key === 'Escape') {
 			if (settingsModal && settingsModal.isOpen())
 				settingsModal.close();
 			else if (releaseUpdate && releaseUpdate.isOpen())
@@ -322,7 +324,7 @@ function mount(root, api) {
 		try {
 			await api.nat();
 			errorText = '';
-			dom.toast({ message: '已开始重新检测 NAT 类型…', tone: 'info', duration: 2400 });
+			dom.toast({ message: '正在检测 NAT 类型…', tone: 'info', duration: 2400 });
 			schedule(300);
 		} catch (e) {
 			errorText = '无法开始检测：' + (e.message || e);
@@ -349,7 +351,23 @@ function mount(root, api) {
 			},
 			openConnections: function() { if (connModal) connModal.open(''); },
 			triggerNat: triggerNat,
-			setTrafficView: function(key) { trafficView = key; renderTrafficChart(); },
+			setTrafficView: function(key) {
+				if (trafficView === key) return;
+				trafficView = key;
+				if (latest) updateView(latest);
+			},
+			showOnlineClients: function() {
+				clientTabMode = 'online';
+				clientQuery = clientBandFilter = '';
+				clientFilterOpen = false;
+				if (latest) updateView(latest);
+			},
+			sortClients: function(key) {
+				var prev = clientSort[clientTabMode];
+				clientSort[clientTabMode] = !prev || prev.key !== key ? { key: key, direction: -1 }
+					: prev.direction === -1 ? { key: key, direction: 1 } : null;
+				if (latest) updateView(latest);
+			},
 			setClientTab: function(mode) {
 				clientTabMode = mode;
 				showAllDevices = false;
@@ -361,14 +379,13 @@ function mount(root, api) {
 				if (latest) updateView(latest);
 			},
 			toggleClientFilter: function() {
-				clientFilterOpen = !clientFilterOpen;
-				if (!clientFilterOpen && !clientQuery && !clientBandFilter) {
-					syncClientFilterUi();
-					return;
+				clientFilterOpen = !(clientFilterOpen || clientQuery || clientBandFilter);
+				if (!clientFilterOpen && (clientQuery || clientBandFilter)) {
+					clientQuery = clientBandFilter = '';
+					if (latest) updateView(latest);
 				}
 				syncClientFilterUi();
-				if (clientFilterOpen)
-					setTimeout(function() { ui.devFilterInput.focus(); }, 20);
+				if (clientFilterOpen) ui.devFilterInput.focus();
 			},
 			setClientQuery: function(q) {
 				clientQuery = String(q || '');
@@ -387,8 +404,10 @@ function mount(root, api) {
 			clearClientFilter: function(collapse) {
 				clientQuery = '';
 				clientBandFilter = '';
-				if (collapse)
+				if (collapse) {
 					clientFilterOpen = false;
+					ui.devFilterToggle.focus();
+				}
 				syncClientFilterUi();
 				if (latest) updateView(latest);
 			},
@@ -468,7 +487,7 @@ function mount(root, api) {
 					clientTabMode = 'online';
 					clientFilterOpen = true;
 					if (ui.devicesCard && typeof ui.devicesCard.scrollIntoView === 'function')
-						ui.devicesCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+						dom.scrollToSection(ui.devicesCard);
 				}
 				syncClientFilterUi();
 				if (latest) updateView(latest);
@@ -484,9 +503,8 @@ function mount(root, api) {
 				var cmds = [
 					{
 						id: 'dash:connections',
-						group: '当前页面 · 仪表盘',
-						title: '查看实时连接监控',
-						subtitle: '关系图与连接明细列表 · 支持按设备/协议筛选',
+						group: '仪表盘',
+						title: '实时连接',
 						keywords: '连接 监控 关系图 conntrack connections graph',
 						badge: '仪表盘',
 						priority: 90,
@@ -494,9 +512,8 @@ function mount(root, api) {
 					},
 					{
 						id: 'dash:filter-clients',
-						group: '当前页面 · 仪表盘',
-						title: '筛选在线 / 离线客户端',
-						subtitle: '按设备名、IP、MAC 或 Wi-Fi 频段快速过滤',
+						group: '仪表盘',
+						title: '筛选客户端',
 						keywords: '筛选 搜索 设备 客户端 filter search clients',
 						badge: '客户端',
 						priority: 85,
@@ -504,15 +521,14 @@ function mount(root, api) {
 							clientFilterOpen = true;
 							syncClientFilterUi();
 							if (ui.devicesCard && ui.devicesCard.scrollIntoView)
-								ui.devicesCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+								dom.scrollToSection(ui.devicesCard);
 							setTimeout(function() { ui.devFilterInput.focus(); }, 40);
 						}
 					},
 					{
 						id: 'dash:nat',
-						group: '当前页面 · 仪表盘',
+						group: '仪表盘',
 						title: '重新检测 NAT 类型',
-						subtitle: '触发 STUN 探测并刷新公网 IP 与 NAT 类型',
 						keywords: 'nat stun 公网 ip 刷新 检测',
 						badge: '网络',
 						priority: 75,
@@ -520,25 +536,25 @@ function mount(root, api) {
 					},
 					{
 						id: 'dash:reboot',
-						group: '当前页面 · 仪表盘',
-						title: '重启路由器（5 秒可撤销）',
-						subtitle: '进入 5 秒安全倒计时，随时按 Esc 或点击取消',
+						group: '仪表盘',
+						title: '重启路由器',
+						subtitle: '5 秒内可取消',
 						keywords: '重启 复位 reboot restart router',
 						badge: '系统',
 						priority: 60,
 						run: function() { if (ui && ui.triggerReboot) ui.triggerReboot(); }
 					}
 				];
-				allDeviceList.slice(0, 18).forEach(function(item) {
+				allDeviceList.forEach(function(item) {
 					var c = item.client;
 					var isOff = c.online === false || c.state === 'OFFLINE';
-					var rateSub = isOff ? '离线终端' : ('↓ ' + core.rate(item.rx) + ' · ↑ ' + core.rate(item.tx));
+					var rateSub = isOff ? '' : ('↓ ' + core.rate(item.rx) + ' · ↑ ' + core.rate(item.tx));
 					cmds.push({
 						id: 'dash:dev:' + c.mac,
-						group: '在线与离线终端',
+						group: '设备',
 						title: c.name || c.ip || c.mac,
 						subtitle: [c.ip || c.mac, c.access || '', rateSub].filter(Boolean).join(' · '),
-						keywords: [c.name, c.hostname, c.ip, c.mac, c.access, '设备 终端 静态 ip device client'].filter(Boolean).join(' '),
+						keywords: [c.name, c.hostname, c.ip, c.ipv6, c.mac, c.access, '设备 终端 静态 ip device client'].filter(Boolean).join(' '),
 						badge: isOff ? '离线' : '在线',
 						priority: isOff ? 15 : 40,
 						run: function() {
@@ -551,28 +567,6 @@ function mount(root, api) {
 			});
 		}
 		return ui;
-	}
-
-	function renderTrafficChart() {
-		if (!ui)
-			return;
-		Object.keys(ui.trafficViewBtns).forEach(function(k) {
-			ui.trafficViewBtns[k].classList.toggle('is-active', trafficView === k);
-		});
-		var stats = latest && latest.traffic_stats;
-		if (trafficView === 'today' || trafficView === '7d') {
-			var arr = trafficView === 'today'
-				? ((stats && stats.hourly) || [])
-				: ((stats && stats.daily) || []);
-			var sumAll = 0;
-			arr.forEach(function(p) { sumAll += (p[0] || 0) + (p[1] || 0); });
-			setText(ui.trafficSubEl, (trafficView === 'today' ? '今日共 ' : '7 天共 ') + core.bytes(sumAll));
-			ui.trafficSubEl.style.display = '';
-			ui.chart.updateBars(trafficView, stats);
-		} else {
-			ui.trafficSubEl.style.display = 'none';
-			ui.chart.update(samples, 900);
-		}
 	}
 
 	function ingestSamples(s) {
@@ -678,7 +672,7 @@ function mount(root, api) {
 		setText(ui.statusWanText, statusWanText);
 		setText(ui.wanIpLabel, isMultiWan ? 'WAN IPv4' : uplink.ipLabel);
 		setText(ui.natTitleEl, isMultiWan ? 'NAT 类型' : uplink.natTitle);
-		setText(ui.statusDevText, (s.clients || []).length + ' 台在线客户端');
+		setText(ui.statusDevText, (s.clients || []).length + ' 台在线');
 		setText(ui.statusUptimeText, '已运行 ' + formatUptime(s.uptime));
 		if (ui.statusActionLink)
 			ui.statusActionLink.style.display = (wanSummary.state === 'down' || wanSummary.state === 'partial') ? '' : 'none';
@@ -696,46 +690,7 @@ function mount(root, api) {
 			ui.errorEl.style.display = 'none';
 		}
 
-		// KPI: Download & Upload with separated numeric/unit typography
-		var downP = core.rateParts(rates.rx);
-		setText(ui.downNum, downP.num);
-		setText(ui.downUnit, downP.unit);
-
-		var upP = core.rateParts(rates.tx);
-		setText(ui.upNum, upP.num);
-		setText(ui.upUnit, upP.unit);
-
-		if (!isMultiWan) {
-			ui.downNote.className = 'mf-note';
-			ui.upNote.className = 'mf-note';
-			setText(ui.downNote, uplink.rxNote);
-			setText(ui.upNote, uplink.txNote);
-			dom.setTooltip(ui.downNote, '');
-			dom.setTooltip(ui.upNote, '');
-		} else {
-			var downParts = [];
-			var upParts = [];
-			var hasPerWanRate = false;
-			wanSummary.list.forEach(function(w) {
-				var lbl = w.label || w.name;
-				if (!w.up) {
-					downParts.push(lbl + ' 离线');
-					upParts.push(lbl + ' 离线');
-				} else if (w.rate && w.rate.rx != null) {
-					hasPerWanRate = true;
-					downParts.push(lbl + ' ' + core.rate(w.rate.rx));
-					upParts.push(lbl + ' ' + core.rate(w.rate.tx));
-				}
-			});
-			ui.downNote.className = 'mf-note mf-kpi-note-multi';
-			ui.upNote.className = 'mf-note mf-kpi-note-multi';
-			var downNoteText = hasPerWanRate ? downParts.join(' · ') : '多 WAN 聚合接收速率';
-			var upNoteText = hasPerWanRate ? upParts.join(' · ') : '多 WAN 聚合发送速率';
-			setText(ui.downNote, downNoteText);
-			setText(ui.upNote, upNoteText);
-			dom.setTooltip(ui.downNote, downNoteText, 'top');
-			dom.setTooltip(ui.upNote, upNoteText, 'top');
-		}
+		panelRenderer.updateTraffic(trafficView, samples, s.traffic_stats, rates, wanSummary, uplink);
 
 		// KPI: Connections with progress bar
 		var cCount = s.connections && s.connections.count;
@@ -769,18 +724,17 @@ function mount(root, api) {
 		var longNatBadge = natInfo.text.length >= 16;
 		ui.natBadge.className = 'mf-badge ' + natInfo.cls + (longNatBadge ? ' is-compact' : '');
 		setText(ui.natBadge, natInfo.text);
-		var natNote = isMultiWan ? ((activeWan.label || activeWan.name) + ' · stun6.gou.fan') : 'stun6.gou.fan';
+		var natNote = isMultiWan ? (activeWan.label || activeWan.name) : uplink.natNote;
 		if (activeNat && activeNat.time) {
 			var ageMin = Math.max(0, Math.floor((s.time - activeNat.time) / 60));
 			var ageText = ageMin < 1 ? '刚刚' : (ageMin < 60 ? (ageMin + ' 分钟前') : (Math.floor(ageMin / 60) + ' 小时前'));
-			natNote = (isMultiWan ? (activeWan.label || activeWan.name) : uplink.natNote) + ' · ' + ageText;
+			natNote = isMultiWan ? (natNote + ' · ' + ageText) : ageText;
 		}
 		setText(ui.natNote, natNote);
 		ui.natBtn.disabled = !!s.nat_running;
 		ui.natBtn.classList.toggle('is-spinning', !!s.nat_running);
 		dom.setTooltip(ui.natCard, '');
 
-		renderTrafficChart();
 
 		// Hardware ports full-width bar
 		panelRenderer.updatePorts(s.ports, s.usb_ports);
@@ -794,7 +748,8 @@ function mount(root, api) {
 				ui.wanTabsEl.dataset.sig = tabsSig;
 				ui.wanTabsEl.replaceChildren.apply(ui.wanTabsEl, wanSummary.list.map(function(w) {
 					var active = w.name === selectedWanName;
-					var btn = el('button', 'mf-seg-btn mf-wan-tab-btn' + (active ? ' is-active' : ''));
+					var btn = el('button', 'mf-seg-btn mf-wan-tab-btn');
+					dom.setPressed(btn, active);
 					btn.type = 'button';
 					dom.setTooltip(btn, w.name + (w.up ? '（在线）' : '（离线）'), 'top');
 					add(btn, [
@@ -939,9 +894,9 @@ function mount(root, api) {
 		var acc = s.accounting || {};
 		var periodLabel = acc.period || '本月';
 		setText(ui.periodBtnMonth, periodLabel);
-		ui.periodBtnMonth.classList.toggle('is-active', trafficPeriodMode === 'period');
-		ui.periodBtnToday.classList.toggle('is-active', trafficPeriodMode === 'today');
-		setText(ui.totalColTh, (trafficPeriodMode === 'today' ? '今日' : periodLabel) + '流量');
+		dom.setPressed(ui.periodBtnMonth, trafficPeriodMode === 'period');
+		dom.setPressed(ui.periodBtnToday, trafficPeriodMode === 'today');
+		setText(ui.sortButtons.total, (trafficPeriodMode === 'today' ? '今日' : periodLabel) + '流量');
 
 		var totals = acc.totals || {};
 		var todayTotals = acc.today || {};
@@ -987,8 +942,8 @@ function mount(root, api) {
 
 		setText(ui.tabOnlineBtn, '在线 ' + onlineList.length);
 		setText(ui.tabOfflineBtn, '离线 ' + offlineList.length);
-		ui.tabOnlineBtn.classList.toggle('is-active', clientTabMode === 'online');
-		ui.tabOfflineBtn.classList.toggle('is-active', clientTabMode === 'offline');
+		dom.setPressed(ui.tabOnlineBtn, clientTabMode === 'online');
+		dom.setPressed(ui.tabOfflineBtn, clientTabMode === 'offline');
 
 		var isOfflineTab = clientTabMode === 'offline';
 		var baseList = isOfflineTab ? offlineList : onlineList;
@@ -1016,11 +971,13 @@ function mount(root, api) {
 			showAllDevices: showAllDevices || hasActiveFilter,
 			selectedMac: selectedMac,
 			trafficPeriodMode: trafficPeriodMode,
-			animateToggle: animateToggle
+			animateToggle: animateToggle,
+			sort: clientSort[clientTabMode],
+			filtered: hasActiveFilter
 		});
 		if (deviceDrawer) deviceDrawer.sync(allDeviceList);
 		if (hasActiveFilter && !activeList.length) {
-			setText(ui.emptyClientsText, '未找到匹配的客户端' + (clientQuery ? ('（「' + clientQuery.trim() + '」）') : ''));
+			setText(ui.emptyClientsText, '没有匹配的客户端');
 			ui.emptyClientsResetBtn.style.display = '';
 		} else {
 			setText(ui.emptyClientsText, isOfflineTab ? '暂无离线客户端记录' : '暂无在线客户端');

@@ -258,7 +258,7 @@ function runStatusPages(page, container) {
 	const body = createEl('body', { attrs: { 'data-page': page } }, [container]);
 	const document = { body, createElement: tag => createEl(tag) };
 	const fn = new Function('document', 'MutationObserver', 'requestAnimationFrame',
-		`${statusPagesSrc}\nreturn mountThemeStatusPages;`
+		`${helpersSrc}\n${statusPagesSrc}\nreturn mountThemeStatusPages;`
 	)(document, undefined, cb => cb());
 	fn(cb => cb(container));
 }

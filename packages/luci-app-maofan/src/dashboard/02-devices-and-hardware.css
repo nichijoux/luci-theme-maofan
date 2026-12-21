@@ -48,6 +48,7 @@
 }
 
 .mf-table-wrap {
+	container: clients / inline-size;
 	width: 100%;
 	overflow-x: auto;
 }
@@ -65,6 +66,46 @@
 	text-align: left;
 	padding: 8px 10px;
 	white-space: nowrap;
+}
+
+.mf-table th:has(.mf-sort-btn) {
+	padding-block: 0;
+}
+
+.mf-sort-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 0;
+	min-height: 36px;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	font: inherit;
+	cursor: pointer;
+}
+
+.mf-sort-btn::after {
+	content: "";
+	width: 5px;
+	height: 5px;
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: translateY(-1px) rotate(45deg);
+	opacity: .48;
+	transition: transform .2s var(--mf-ease);
+}
+
+.mf-sort-btn:hover, th[aria-sort] .mf-sort-btn {
+	color: var(--mf-info-fg);
+}
+
+th[aria-sort] .mf-sort-btn::after {
+	opacity: 1;
+}
+
+th[aria-sort="ascending"] .mf-sort-btn::after {
+	transform: translateY(1px) rotate(225deg);
 }
 
 .mf-table th:first-child {
@@ -293,7 +334,9 @@ html[data-darkmode="true"] .mf-dr-big-ico[data-mf-icon]:not(.has-oui-logo) {
 
 .mf-dev-meta small {
 	display: block;
-	font-size: 11px;
+	font-size: 11.5px;
+	max-width: 180px;
+	overflow-wrap: anywhere;
 }
 
 .mf-access-cell {
@@ -384,6 +427,7 @@ html[data-darkmode="true"] .mf-access-ico[data-mf-access] {
 	overflow: hidden;
 }
 
+
 .mf-more-btn {
 	display: flex;
 	align-items: center;
@@ -392,9 +436,9 @@ html[data-darkmode="true"] .mf-access-ico[data-mf-access] {
 	width: 100%;
 	margin-top: 12px;
 	padding: 8px 12px;
-	border: 1px dashed var(--mf-border);
+	border: 0;
 	border-radius: 10px;
-	background: transparent;
+	background: var(--mf-card-subtle);
 	color: var(--mf-muted);
 	font: inherit;
 	font-size: 12px;
@@ -489,13 +533,42 @@ html[data-darkmode="true"] .mf-access-ico[data-mf-access] {
 	background: var(--mf-danger);
 }
 
-/* Responsive */
-@media (max-width: 1180px) {
-	.mf-metrics {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+/* The table may share a row with the router panel on a wide viewport. */
+@container clients (max-width: 559px) {
+	.mf-table .mf-spark-wrap { display: none; }
+}
+
+@container clients (min-width: 560px) and (max-width: 700px) {
+	.mf-table .mf-spark { width: 38px; }
+	.mf-table .mf-rate-cell { gap: 4px; }
+	.mf-table .mf-rate-num { min-width: 52px; }
+}
+
+@container clients (max-width: 700px) {
+	.mf-table :is(th, td) { padding-inline: 6px; }
+	.mf-table .mf-dev-cell { min-width: 0; gap: 7px; }
+	.mf-table .mf-dev-name, .mf-table .mf-dev-meta small { max-width: 124px; }
+	.mf-table .mf-access-cell { white-space: normal; overflow-wrap: anywhere; }
+}
+
+@container clients (min-width: 390px) and (max-width: 500px) {
+	.mf-table .mf-dev-name, .mf-table .mf-dev-meta small { max-width: 92px; }
+	.mf-table :is(th, td) { padding-inline: 4px; }
+}
+
+@container clients (min-width: 701px) and (max-width: 815px) {
+	.mf-table .mf-spark { width: 42px; }
+	.mf-table :is(td, th) { padding-inline: 7px; }
+	.mf-table .mf-dev-name { max-width: 135px; }
+}
+
+@container clients (max-width: 299px) {
+	.mf-devices-card .mf-table tbody tr > td:is(:nth-child(3), :nth-child(4))::before {
+		display: none;
 	}
 }
 
+/* Responsive */
 @media (max-width: 680px) {
 	.mf-spark-wrap,
 	.mf-title-sub {
@@ -574,189 +647,115 @@ html[data-darkmode="true"] .mf-access-ico[data-mf-access] {
 		justify-content: flex-end;
 	}
 
-	.mf-devices-card .mf-table-wrap {
-		overflow-x: hidden;
-	}
 	.mf-devices-card .mf-table,
+	.mf-devices-card .mf-table thead,
 	.mf-devices-card .mf-table tbody {
 		display: block;
 		width: 100%;
 	}
-	.mf-devices-card .mf-table thead {
+
+	.mf-devices-card .mf-table tr {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: center;
+		gap: 0 4px;
+	}
+
+	.mf-devices-card .mf-table thead tr {
+		background: var(--mf-card-subtle);
+		border-radius: 9px;
+		padding: 0 6px;
+	}
+
+	.mf-devices-card .mf-table th {
+		padding: 0;
+		background: transparent;
+	}
+
+	.mf-devices-card .mf-table th:nth-child(-n+2) {
 		display: none;
 	}
+
 	.mf-devices-card .mf-table tbody tr {
-		display: grid;
-		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-		gap: 8px 8px;
-		padding: 11px 12px;
-		margin-bottom: 8px;
-		border-radius: 12px;
-		border: 1px solid var(--mf-border);
-		background: var(--mf-card-subtle);
+		gap: 8px 4px;
+		padding: 12px 6px;
+		border-bottom: 1px solid var(--mf-border);
 	}
+
 	.mf-devices-card .mf-table tbody tr:last-child {
-		margin-bottom: 0;
+		border-bottom: 0;
 	}
-	.mf-devices-card .mf-table tbody tr.is-selected {
-		border-color: var(--mf-accent);
-		background: var(--mf-info-bg);
-	}
+
 	.mf-devices-card .mf-table tbody tr > td {
-		display: flex;
-		align-items: center;
-		gap: 3px;
 		padding: 0;
 		border: 0;
 		min-width: 0;
 	}
-	.mf-devices-card .mf-table tbody tr > td:nth-child(2) {
-		justify-content: flex-end;
-		align-items: flex-start;
+
+	.mf-devices-card .mf-table td:first-child,
+	.mf-devices-card .mf-table :is(td, th):nth-child(5) {
+		grid-column: span 2;
 	}
-	.mf-devices-card .mf-table tbody tr > td:nth-child(3),
-	.mf-devices-card .mf-table tbody tr > td:nth-child(4),
-	.mf-devices-card .mf-table tbody tr > td:nth-child(5),
-	.mf-devices-card .mf-table tbody tr > td:nth-child(6) {
-		padding-top: 7px;
-		border-top: 1px solid var(--mf-border);
-	}
-	.mf-devices-card .mf-table tbody tr > td:nth-child(3) {
-		grid-column: 1 / 2;
-		justify-content: flex-start;
-	}
-	.mf-devices-card .mf-table tbody tr > td:nth-child(3)::before {
-		content: "↓";
-		font-size: 11px;
-		font-weight: 700;
-		color: var(--mf-down);
-	}
-	.mf-devices-card .mf-table tbody tr > td:nth-child(4) {
-		grid-column: 2 / 3;
-		justify-content: flex-end;
-	}
-	.mf-devices-card .mf-table tbody tr > td:nth-child(4)::before {
-		content: "↑";
-		font-size: 11px;
-		font-weight: 700;
-		color: var(--mf-up);
-	}
-	.mf-devices-card .mf-table tbody tr > td:nth-child(5) {
-		grid-column: 1 / 2;
-		justify-content: flex-start;
-	}
-	.mf-devices-card .mf-table tbody tr > td:nth-child(6) {
-		grid-column: 2 / 3;
-		justify-content: flex-end;
+
+	.mf-devices-card .mf-table td:nth-child(2) {
 		text-align: right;
 	}
+
+	.mf-devices-card .mf-table :is(td, th):nth-child(4) {
+		text-align: center;
+	}
+
+	.mf-devices-card .mf-table td:nth-child(3)::before,
+	.mf-devices-card .mf-table td:nth-child(4)::before {
+		content: "↓";
+		font-weight: 650;
+		color: var(--mf-down);
+		margin-right: 3px;
+	}
+
+	.mf-devices-card .mf-table td:nth-child(4)::before {
+		content: "↑";
+		color: var(--mf-up);
+	}
+
 	.mf-devices-card .mf-dev-ico-box {
-		display: inline-flex;
-		width: 32px;
-		height: 32px;
+		width: 34px;
+		height: 34px;
 		border-radius: 9px;
 	}
-	.mf-devices-card .mf-dev-ico {
-		width: 18px;
-		height: 18px;
-	}
-	.mf-devices-card .mf-access-ico {
-		width: auto;
-		height: auto;
-		border-radius: 0;
-		background: transparent;
-	}
+
 	.mf-devices-card .mf-dev-cell {
 		min-width: 0;
-		width: 100%;
-		gap: 8px;
+		gap: 9px;
 	}
 	.mf-devices-card .mf-dev-name {
 		max-width: 100%;
-		font-size: 13px;
+		font-size: 14px;
 	}
-	.mf-devices-card .mf-dev-name,
-	.mf-devices-card .mf-dev-meta small,
-	.mf-devices-card .mf-rate-cell,
-	.mf-devices-card .mf-total-cell,
 	.mf-devices-card .mf-access-cell {
+		max-width: 100%;
+		font-size: 12px;
+		gap: 4px;
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
-	.mf-devices-card .mf-access-cell {
-		box-sizing: border-box;
-		max-width: 100%;
-		font-size: 11px;
-		padding: 2px 7px;
-		border-radius: 999px;
-		background: var(--mf-card);
-		border: 1px solid var(--mf-border);
-	}
-	.mf-devices-card .mf-acc-svg {
-		width: 13px;
-		height: 13px;
+	.mf-devices-card .mf-access-ico {
+		flex: none;
 	}
 }
 
 @media (max-width: 520px) {
-	.mf-metrics {
-		gap: 10px;
-	}
 	.mf-card {
 		padding: 14px;
 		border-radius: 14px;
 	}
-	.mf-kpi {
-		min-height: 110px;
-		padding: 13px 14px;
-	}
-	.mf-model {
-		font-size: 16px;
-	}
-	.mf-kpi-num {
-		font-size: 22px;
-	}
-	.mf-kpi-unit {
-		font-size: 12px;
-	}
 	.mf-status {
 		font-size: 12px;
-		padding: 9px 12px;
 		gap: 6px 10px;
 	}
 	.mf-status-sep {
 		display: none;
 	}
-}
-
-/* ============================================================================
- * Clickable KPI Card & Selected Device Row
- * ============================================================================ */
-.mf-kpi-clickable {
-	cursor: pointer;
-	transition: border-color 0.16s ease;
-}
-
-.mf-kpi-clickable:hover {
-	border-color: rgba(31, 35, 40, 0.28);
-}
-
-.mf-kpi-clickable:focus-visible {
-	outline: 2px solid var(--mf-ink);
-	outline-offset: 2px;
-}
-
-.mf-kpi-link {
-	margin-left: auto;
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--mf-ink);
-	opacity: 0.72;
-	transition: opacity 0.14s ease;
-}
-
-.mf-kpi-clickable:hover .mf-kpi-link {
-	opacity: 1;
 }
 
 .mf-table tbody tr.is-selected {

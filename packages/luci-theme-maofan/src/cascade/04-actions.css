@@ -1,5 +1,19 @@
 
-/* 3-Tier Restrained Button System (Primary Charcoal / Secondary White / Soft Danger) */
+/* Shared action sizing for LuCI controls and the dashboard. */
+:root {
+	--mf-button-height: 30px;
+	--mf-row-action-height: 28px;
+	--mf-button-radius: 8px;
+	--mf-button-padding: 10px;
+}
+
+@media (max-width: 800px) {
+	:root {
+		--mf-button-height: 32px;
+		--mf-row-action-height: 30px;
+	}
+}
+
 .btn,
 .cbi-button,
 .cbi-button-neutral,
@@ -17,20 +31,20 @@
 .cbi-page-actions .cbi-button-apply + .cbi-button-save,
 .cbi-page-actions .cbi-button-negative + .cbi-button-save {
 	height: auto;
-	min-height: 32px;
-	padding: 5px 13px;
-	border-radius: 9px;
+	min-height: var(--mf-button-height);
+	padding: 4px var(--mf-button-padding);
+	border-radius: var(--mf-button-radius);
 	border: 1px solid var(--mf-border);
 	background: var(--mf-card);
 	background-image: none;
 	color: var(--mf-ink);
-	font-size: 13px;
+	font-size: 12.5px;
 	font-weight: 550;
 	line-height: 1.4;
 	word-break: normal;
 	text-shadow: none;
 	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-	transition: background 0.15s ease, border-color 0.16s ease, color 0.15s ease, box-shadow 0.2s linear, filter 0.14s ease;
+	transition: background 0.15s ease, border-color 0.16s ease, color 0.15s ease, box-shadow 0.2s linear, filter 0.14s ease, scale 0.24s var(--mf-spring);
 }
 
 .btn:hover,
@@ -56,8 +70,7 @@
 .cbi-button-action.important,
 .cbi-page-actions .cbi-button-apply,
 .cbi-page-actions .cbi-button-save,
-.cbi-button-positive.important,
-.cbi-section-actions .cbi-button-edit {
+.cbi-button-positive.important {
 	background: var(--mf-primary);
 	background-image: none;
 	color: var(--mf-primary-fg);
@@ -69,8 +82,7 @@
 .cbi-button-action.important:hover:not(:disabled),
 .cbi-page-actions .cbi-button-apply:hover:not(:disabled),
 .cbi-page-actions .cbi-button-save:hover:not(:disabled),
-.cbi-button-positive.important:hover:not(:disabled),
-.cbi-section-actions .cbi-button-edit:hover:not(:disabled) {
+.cbi-button-positive.important:hover:not(:disabled) {
 	background: var(--mf-primary-hover);
 	background-image: none;
 	color: var(--mf-primary-fg);
@@ -177,23 +189,6 @@
 	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
 }
 
-/* Keyboard focus remains visible over hover and semantic button states. */
-a:focus-visible,
-button:focus-visible,
-.btn:focus-visible,
-.cbi-button:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 3px rgba(24, 163, 186, 0.22) !important;
-}
-
-html[data-darkmode="true"] a:focus-visible,
-html[data-darkmode="true"] button:focus-visible,
-html[data-darkmode="true"] .btn:focus-visible,
-html[data-darkmode="true"] .cbi-button:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 3px rgba(60, 202, 224, 0.26) !important;
-}
-
 @media (any-pointer: coarse) {
 	:where(a, button, input, label, select, textarea, summary, .btn, .cbi-button, .mf-btn, [role="button"]) {
 		-webkit-tap-highlight-color: transparent;
@@ -203,30 +198,72 @@ html[data-darkmode="true"] .cbi-button:focus-visible {
 	}
 }
 
-/* Bottom Page Action Bar (kept at page bottom in clean card strip) */
+/* A compact action bar, sized to its contents. */
 .cbi-page-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	flex-wrap: wrap;
 	margin: 16px 0 6px;
-	padding: 14px 18px;
-	background: var(--mf-card);
-	border: 1px solid var(--mf-border);
-	border-radius: 14px;
-	box-shadow: var(--mf-shadow);
 	text-align: right;
 }
 
 .cbi-page-actions > * {
-	margin-left: 6px;
+	margin: 0;
 }
 
-.cbi-page-actions .cbi-button-apply,
-.cbi-page-actions .cbi-button-save,
-.cbi-page-actions .cbi-button-reset {
-	min-height: 36px;
-	padding: 6px 16px;
+#maincontent .mf-form-actions {
+	width: fit-content;
+	max-width: 100%;
+	margin-inline-start: auto;
+	box-sizing: border-box;
+	background: var(--mf-card);
+	border: 1px solid var(--mf-border);
+	border-radius: 12px;
+	box-shadow: var(--mf-shadow);
+	gap: 3px;
+	padding: 5px;
+}
+
+#maincontent .mf-form-actions > .mf-form-jump {
+	display: none;
+	order: -1;
+	align-items: center;
+	padding: 4px 7px;
+	min-height: var(--mf-button-height);
+	border: 0;
+	border-radius: var(--mf-button-radius);
+	background: var(--mf-danger-bg);
+	color: var(--mf-danger-fg);
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+#maincontent .mf-form-scope:has(.cbi-input-invalid:not(:disabled), [aria-invalid="true"]:not(:disabled), .cbi-tab-disabled[data-errors]:not([data-errors="0"])) .mf-form-actions > .mf-form-jump {
+	display: inline-flex;
+}
+
+@media (min-height: 510px) {
+	#maincontent.mf-editing .mf-form-actions,
+	#maincontent .mf-form-scope:has(.cbi-input-invalid, [aria-invalid="true"], .cbi-tab-disabled[data-errors]:not([data-errors="0"])) .mf-form-actions {
+		position: sticky;
+		bottom: max(12px, env(safe-area-inset-bottom));
+		z-index: 20;
+		box-shadow: 0 5px 16px -6px rgba(18, 34, 50, .16), var(--mf-shadow);
+	}
+}
+
+@media (max-width: 640px) {
+	#maincontent .mf-form-actions {
+		justify-content: center;
+		margin-inline: auto;
+	}
 }
 
 /* Joined Input + Button Control Groups (matching 9px border-radius & 34px height) */
-.control-group {
+.control-group:where(:not(.cbi-page-actions)) {
 	display: inline-flex;
 	align-items: stretch;
 	gap: 6px;
@@ -234,40 +271,40 @@ html[data-darkmode="true"] .cbi-button:focus-visible {
 	vertical-align: middle;
 }
 
-.control-group:has(> input + :not(input):not(select)),
-.control-group:has(> select + :not(input):not(select):not(.mf-select)),
-.control-group:has(> .cbi-select + :not(input):not(select)),
-.control-group:has(> .mf-select + :not(input):not(select)),
-.control-group:has(> .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select)),
+.control-group:where(:not(.cbi-page-actions)):has(> input + :not(input):not(select)),
+.control-group:where(:not(.cbi-page-actions)):has(> select + :not(input):not(select):not(.mf-select)),
+.control-group:where(:not(.cbi-page-actions)):has(> .cbi-select + :not(input):not(select)),
+.control-group:where(:not(.cbi-page-actions)):has(> .mf-select + :not(input):not(select)),
+.control-group:where(:not(.cbi-page-actions)):has(> .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select)),
 .cbi-dynlist > .add-item {
 	gap: 0;
 }
 
-.control-group > select.mf-native-select-hidden + .mf-select {
+.control-group:where(:not(.cbi-page-actions)) > select.mf-native-select-hidden + .mf-select {
 	margin-left: 0;
 	padding: 0;
 	border-radius: 0;
 }
 
-.control-group > input:not(:last-child),
-.control-group > .cbi-dropdown:not(.btn):not(.cbi-button):not(:last-child),
+.control-group:where(:not(.cbi-page-actions)) > input:not(:last-child),
+.control-group:where(:not(.cbi-page-actions)) > .cbi-dropdown:not(.btn):not(.cbi-button):not(:last-child),
 .cbi-dynlist > .add-item > input:not(:last-child),
 .cbi-dynlist > .add-item > .cbi-dropdown:not(.btn):not(.cbi-button):not(:last-child) {
 	border-radius: 9px 0 0 9px;
 }
 
-.control-group > .mf-select:not(:last-child) .mf-select-trigger,
-.control-group > .cbi-select:not(:last-child) .mf-select-trigger {
+.control-group:where(:not(.cbi-page-actions)) > .mf-select:not(:last-child) .mf-select-trigger,
+.control-group:where(:not(.cbi-page-actions)) > .cbi-select:not(:last-child) .mf-select-trigger {
 	border-radius: 9px 0 0 9px;
 }
 
-.control-group > input + :not(input):not(select),
-.control-group > select + :not(input):not(select):not(.mf-select),
-.control-group > .cbi-select + :not(input):not(select),
-.control-group > .mf-select + :not(input):not(select),
-.control-group > .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select),
-.control-group > input + :not(input):not(select) ~ :not(input):not(select),
-.control-group > .mf-select + :not(input):not(select) ~ :not(input):not(select),
+.control-group:where(:not(.cbi-page-actions)) > input + :not(input):not(select),
+.control-group:where(:not(.cbi-page-actions)) > select + :not(input):not(select):not(.mf-select),
+.control-group:where(:not(.cbi-page-actions)) > .cbi-select + :not(input):not(select),
+.control-group:where(:not(.cbi-page-actions)) > .mf-select + :not(input):not(select),
+.control-group:where(:not(.cbi-page-actions)) > .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select),
+.control-group:where(:not(.cbi-page-actions)) > input + :not(input):not(select) ~ :not(input):not(select),
+.control-group:where(:not(.cbi-page-actions)) > .mf-select + :not(input):not(select) ~ :not(input):not(select),
 .cbi-dynlist > .add-item > input + :not(input):not(select),
 .cbi-dynlist > .add-item > .cbi-dropdown + :not(input):not(select) {
 	margin-left: -1px;
@@ -282,17 +319,17 @@ html[data-darkmode="true"] .cbi-button:focus-visible {
 	box-sizing: border-box;
 }
 
-.control-group > input + :not(input):not(select):not(:last-child),
-.control-group > select + :not(input):not(select):not(.mf-select):not(:last-child),
-.control-group > .cbi-select + :not(input):not(select):not(:last-child),
-.control-group > .mf-select + :not(input):not(select):not(:last-child),
-.control-group > .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select):not(:last-child) {
+.control-group:where(:not(.cbi-page-actions)) > input + :not(input):not(select):not(:last-child),
+.control-group:where(:not(.cbi-page-actions)) > select + :not(input):not(select):not(.mf-select):not(:last-child),
+.control-group:where(:not(.cbi-page-actions)) > .cbi-select + :not(input):not(select):not(:last-child),
+.control-group:where(:not(.cbi-page-actions)) > .mf-select + :not(input):not(select):not(:last-child),
+.control-group:where(:not(.cbi-page-actions)) > .cbi-dropdown:not(.btn):not(.cbi-button) + :not(input):not(select):not(:last-child) {
 	border-radius: 0;
 }
 
-.control-group > :hover,
-.control-group > :focus,
-.control-group > :focus-within,
+.control-group:where(:not(.cbi-page-actions)) > :hover,
+.control-group:where(:not(.cbi-page-actions)) > :focus,
+.control-group:where(:not(.cbi-page-actions)) > :focus-within,
 .cbi-dynlist > .add-item > :hover,
 .cbi-dynlist > .add-item > :focus,
 .cbi-dynlist > .add-item > :focus-within {
@@ -374,5 +411,121 @@ img.mf-legacy-icon-hidden {
 @keyframes mf-luci-spin {
 	to {
 		transform: rotate(360deg);
+	}
+}
+
+#maincontent h2 .mf-intro-toggle {
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	vertical-align: middle;
+	background: transparent;
+	color: var(--mf-muted);
+	border: 0;
+	margin: -5px 0 -4px 4px;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	padding: 0;
+	box-shadow: none;
+}
+
+#maincontent h2 .mf-intro-toggle svg {
+	width: 16px;
+	height: 16px;
+}
+
+#maincontent h2 .mf-intro-toggle:is(:hover, [aria-expanded="true"]) {
+	background: var(--mf-info-bg);
+	color: var(--mf-info-fg);
+}
+
+#maincontent .cbi-map-descr[data-mf-intro][hidden] {
+	display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.cbi-map-descr[data-mf-intro]:not([hidden]) {
+		animation: mf-field-reveal .2s var(--mf-ease);
+	}
+}
+
+/* Use the original hit region and label. Only the glyph is decorative. */
+.mf-action-icon {
+	flex: none;
+	order: -1;
+	margin: 0;
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+
+.spinning > .mf-action-icon,
+[aria-busy="true"] > .mf-action-icon {
+	display: none;
+}
+
+:is(#maincontent, #modal_overlay) [data-mf-action]:not([hidden], .hidden) {
+	display: inline-flex;
+	position: relative;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	vertical-align: middle;
+	gap: 5px;
+	font-size: 12.5px;
+	font-weight: 550;
+	line-height: 1.35;
+	text-decoration: none;
+	text-shadow: none;
+	transition: color .15s ease, background-color .16s ease, border-color .16s ease, scale .24s var(--mf-spring);
+}
+
+#maincontent .mf-form-actions [data-mf-action] {
+	flex: none;
+	padding: 4px 10px;
+	min-height: var(--mf-button-height);
+	margin: 0;
+	border-radius: var(--mf-button-radius);
+	box-shadow: none;
+}
+
+#maincontent .mf-form-actions .cbi-button-apply ~ .cbi-button-save,
+#maincontent .mf-form-actions .cbi-button-reset {
+	background: transparent;
+	border-color: transparent !important;
+	color: var(--mf-muted);
+}
+
+#maincontent .mf-form-actions :is(.cbi-button-apply ~ .cbi-button-save, .cbi-button-reset):hover {
+	background: var(--mf-card-subtle);
+	color: var(--mf-ink);
+}
+
+@media (max-width: 380px) {
+	#maincontent .mf-form-actions [data-mf-action] {
+		font-size: 12px;
+		padding-inline: 7px;
+	}
+	#maincontent .mf-form-scope:has(.cbi-input-invalid, [aria-invalid="true"], .cbi-tab-disabled[data-errors]) .mf-form-actions .mf-action-icon {
+		display: none;
+	}
+}
+
+@media (any-pointer: coarse) {
+	:is(.mf-pkg-item-rm, .mf-dz-act-btn, .mf-fw-action-btn, .mf-rt-leg-btn, .mf-log-btn, .mf-page-arrow, .mf-filter-toggle, .diag-action > button, .diag-action .cbi-dropdown > .open) {
+		position: relative;
+	}
+	:is(button, a)[data-mf-action]::after,
+	:is(.mf-pkg-item-rm, .mf-dz-act-btn, .mf-fw-action-btn, .mf-rt-leg-btn, .mf-log-btn, .mf-page-arrow, .mf-filter-toggle, .diag-action > button, .diag-action .cbi-dropdown > .open)::after {
+		content: "";
+		position: absolute;
+		inset: -5px -1px;
+		border-radius: inherit;
 	}
 }

@@ -111,3 +111,237 @@ body[data-page^="admin-services"] #maincontent .cbi-section iframe {
 		font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 	}
 }
+
+/* Short inline states stay readable with color and a shape, like the home status badge. */
+:is(body[data-page^="admin-services"], body[data-page^="admin-vpn"], body[data-page^="admin-nas"]) #maincontent .mf-field-panel .cbi-value-field > :is(span, strong, font):only-child:is([style*="color:green" i], [style*="color: green" i], [color="green" i], [style*="color:red" i], [style*="color: red" i], [color="red" i]) {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 12px;
+	background: color-mix(in srgb, currentColor 9%, transparent);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+body[data-page^="admin-services"] #maincontent .mf-field-panel .cbi-value-field > :is(span, strong, font):only-child:is([style*="color:green" i], [style*="color: green" i], [color="green" i], [style*="color:red" i], [style*="color: red" i], [color="red" i])::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+/* Lua CBI and JS services share status sections but not control markup. */
+:is(body[data-page^="admin-services-"], body[data-page^="admin-vpn-"], body[data-page="admin-network-turboacc"], body[data-page="admin-network-socat"]) #maincontent .cbi-section > p:only-child {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin: 0;
+	color: var(--mf-ink);
+	font-size: 13px;
+}
+
+:is(body[data-page^="admin-services-"], body[data-page^="admin-vpn-"]) #maincontent .cbi-section > p:only-child :is(span, font, b, strong):not(:empty) {
+	overflow-wrap: anywhere;
+	max-width: 100%;
+}
+
+:is(body[data-page^="admin-services-"], body[data-page^="admin-vpn-"], body[data-page="admin-network-socat"]) #maincontent .cbi-section > p:only-child :is(button, .btn, .cbi-button) {
+	width: auto;
+	flex: none;
+	min-height: var(--mf-button-height);
+	padding-inline: var(--mf-button-padding);
+}
+
+/* Keep the original status nodes, icons and click handlers in PassWall. */
+body[data-page^="admin-services-passwall"] #maincontent .pure-g.status {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 10px;
+	margin: 0;
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .pure-g.status > [class*="pure-u-"] {
+	width: auto;
+	min-width: 0;
+	padding: 0;
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status .block.pure-g {
+	display: flex;
+	flex-flow: row nowrap;
+	align-items: center;
+	gap: 12px;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 12px;
+	min-height: 72px;
+	height: 100%;
+	overflow: hidden;
+	border: 1px solid var(--mf-border);
+	border-radius: 12px;
+	background: var(--mf-card-subtle);
+	box-shadow: none;
+	transition: scale .18s var(--mf-spring), background .16s ease, border-color .16s ease;
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status .check .block {
+	background: var(--mf-card);
+	cursor: pointer;
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status .check .block:hover {
+	background: var(--mf-info-bg);
+	border-color: var(--mf-accent);
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status .block > :where(:first-child) {
+	flex: 0 0 auto;
+	width: auto;
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status .block > :last-child {
+	flex: 1;
+	min-width: 0;
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status .img-con,
+body[data-page^="admin-services-passwall"] #maincontent .status .img-con :is(img, svg) {
+	display: block;
+	width: 30px;
+	height: 30px;
+	object-fit: contain;
+	margin: 0;
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status h4 {
+	display: block;
+	color: var(--mf-muted);
+	font: 500 12px/1.55 var(--mf-font);
+	height: auto;
+	margin: 0;
+	padding: 0;
+	letter-spacing: normal;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status h4 span {
+	font-weight: 600;
+	font-size: 13px;
+	color: var(--mf-ink);
+}
+
+body[data-page^="admin-services-passwall"] #maincontent .status h4 .red { color: var(--mf-danger-fg); }
+body[data-page^="admin-services-passwall"] #maincontent .status h4 .green { color: var(--mf-ok-fg); }
+body[data-page^="admin-services-passwall"] #maincontent .status .check h4 .red { color: var(--mf-accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+	body[data-page^="admin-services-passwall"] #maincontent .status .check .block:active { scale: .97; }
+}
+
+@media (max-width: 1050px) {
+	body[data-page^="admin-services-passwall"] #maincontent .pure-g.status {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+}
+
+@media (max-width: 520px) {
+	body[data-page^="admin-services-passwall"] #maincontent .status .block.pure-g {
+		gap: 8px;
+		padding: 9px;
+		min-height: 62px;
+	}
+	body[data-page^="admin-services-passwall"] #maincontent .status .img-con,
+	body[data-page^="admin-services-passwall"] #maincontent .status .img-con :is(img, svg) {
+		width: 24px;
+		height: 24px;
+	}
+}
+
+/* File transfer is three independent forms. Preserve their submit boundaries. */
+body[data-page="admin-system-filetransfer"] #maincontent form .cbi-section-node > div.cbi-value {
+	display: flex;
+	flex-flow: column nowrap;
+	min-width: 0;
+	align-items: stretch;
+	gap: 10px;
+	padding: 0;
+	border: 0;
+}
+
+body[data-page="admin-system-filetransfer"] #maincontent form div.cbi-value > label.cbi-value {
+	flex: none;
+	padding: 0;
+	margin: 0;
+	border: 0;
+	width: auto;
+	font-weight: 550;
+}
+
+body[data-page="admin-system-filetransfer"] #maincontent form .cbi-value > .mf-dropzone {
+	flex: none;
+	min-width: 0;
+	margin: 0;
+}
+
+body[data-page="admin-system-filetransfer"] #maincontent .mf-dropzone:not(.has-file) {
+	padding: 14px;
+}
+
+body[data-page="admin-system-filetransfer"] #maincontent .mf-dz-empty {
+	flex-flow: row wrap;
+}
+
+body[data-page="admin-system-filetransfer"] #maincontent .mf-dz-ico-box {
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+}
+
+body[data-page="admin-system-filetransfer"] #maincontent form .cbi-value > input[type="text"] {
+	width: 100%;
+	max-width: none;
+	box-sizing: border-box;
+}
+
+body[data-page="admin-system-filetransfer"] #maincontent form .cbi-value > .cbi-button {
+	flex: none;
+	width: auto;
+	align-self: flex-start;
+	margin: 0;
+}
+
+body[data-page="admin-system-filetransfer"] #maincontent form div.cbi-value-last:has(> span:only-child:empty) {
+	display: none;
+}
+
+@media (min-width: 960px) {
+	body[data-page="admin-system-filetransfer"] #maincontent:has(> form input[type="file"]) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: var(--mf-panel-gap);
+		align-content: start;
+	}
+
+	body[data-page="admin-system-filetransfer"] #maincontent > * { grid-column: 1 / -1; }
+	body[data-page="admin-system-filetransfer"] #maincontent form .cbi-value:has(> .cbi-button) { flex: 1; }
+	body[data-page="admin-system-filetransfer"] #maincontent form .cbi-value > .cbi-button { margin-top: auto; }
+
+	body[data-page="admin-system-filetransfer"] #maincontent > form:has(input.cbi-input-file, input[type="file"], .cbi-value > input[type="text"]) {
+		grid-column: auto;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	body[data-page="admin-system-filetransfer"] #maincontent form:has(input.cbi-input-file, input[type="file"], .cbi-value > input[type="text"]) :is(.cbi-map, .cbi-section, .cbi-section-node) {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+	}
+}

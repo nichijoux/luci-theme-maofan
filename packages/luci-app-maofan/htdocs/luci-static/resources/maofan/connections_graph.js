@@ -74,7 +74,7 @@ function rateText(item, graph) {
 function create(helpers, select) {
 	var el = dom.el, add = dom.add, svg = dom.svgNode;
 	var root = el('div', 'mf-cg');
-	var hint = el('div', 'mf-cg-hint', '悬停或聚焦查看关联路径，点击终端筛选，点击目标或连线查看明细；窄屏可左右滑动');
+	var hint = el('div', 'mf-cg-hint', '选择设备筛选，选择目标查看明细');
 	var viewport = el('div', 'mf-cg-viewport');
 	viewport.tabIndex = 0;
 	viewport.setAttribute('aria-label', '连接关系图，可滚动查看全部节点');
@@ -82,7 +82,7 @@ function create(helpers, select) {
 	var links = svg('svg', { 'class': 'mf-cg-links', 'aria-label': '终端与目标之间的连接' });
 	var labelLayer = el('div', 'mf-cg-labels');
 	labelLayer.setAttribute('aria-hidden', 'true');
-	var leftLabel = el('span', 'mf-cg-column mf-cg-column-source', '源终端');
+	var leftLabel = el('span', 'mf-cg-column mf-cg-column-source', '设备');
 	var rightLabel = el('span', 'mf-cg-column mf-cg-column-target', '目标');
 	add(scene, [links, labelLayer, leftLabel, rightLabel]);
 	viewport.appendChild(scene);
@@ -90,13 +90,37 @@ function create(helpers, select) {
 	empty.hidden = true;
 	viewport.appendChild(empty);
 	var legend = el('div', 'mf-cg-legend');
-	[['down', '下载'], ['up', '上传'], ['idle', '空闲已建立'], ['connecting', '连接中'], ['closing', '等待关闭']].forEach(function(item) {
+	[['down', '下载'], ['up', '上传'], ['idle', '空闲'], ['connecting', '连接中'], ['closing', '等待关闭']].forEach(function(item) {
 		legend.appendChild(add(el('span', 'mf-cg-legend-item'), [el('i', 'mf-cg-swatch is-' + item[0]), el('span', '', item[1])]));
 	});
 	var widthNote = el('span', 'mf-cg-width-note');
 	legend.appendChild(widthNote);
 	var summary = el('div', 'mf-cg-summary');
-	add(root, [hint, viewport, add(el('div', 'mf-cg-bottom'), [legend, summary])]);
+	var zoom = el('button', 'mf-cg-zoom', '详细视图');
+	zoom.type = 'button';
+	zoom.setAttribute('aria-pressed', 'false');
+	zoom.onclick = function() {
+		var detailed = viewport.classList.toggle('is-detailed');
+		zoom.setAttribute('aria-pressed', String(detailed));
+		dom.setText(zoom, detailed ? '适应宽度' : '详细视图');
+		viewport.scrollLeft = 0;
+		syncSide();
+	};
+	var jump = el('button', 'mf-cg-jump', '查看目标 →');
+	jump.type = 'button';
+	var targetSide = false;
+	function syncSide() {
+		var next = viewport.scrollLeft > (viewport.scrollWidth - viewport.clientWidth) / 2;
+		if (targetSide === next) return;
+		targetSide = next;
+		dom.setText(jump, next ? '← 查看设备' : '查看目标 →');
+	}
+	jump.onclick = function() {
+		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		viewport.scrollTo({ left: targetSide ? 0 : viewport.scrollWidth, behavior: reduced ? 'auto' : 'smooth' });
+	};
+	viewport.addEventListener('scroll', syncSide, { passive: true });
+	add(root, [add(el('div', 'mf-cg-guide'), [hint, jump, zoom]), viewport, add(el('div', 'mf-cg-bottom'), [legend, summary])]);
 	var sourceSlots = [], targetSlots = [];
 	var nodes = new Map(), paths = new Map();
 	var focus = null;
@@ -127,7 +151,7 @@ function create(helpers, select) {
 			record.group.classList.toggle('is-highlighted', !!value && active);
 			record.tag.classList.toggle('is-highlighted', !!value && active);
 		});
-		dom.setText(hint, value ? value.detail : defaultHint);
+		dom.setText(hint, value ? value.detail : scene.hidden ? '' : defaultHint);
 	}
 
 	function bind(node, value, activate) {
@@ -159,8 +183,9 @@ function create(helpers, select) {
 		links.setAttribute('preserveAspectRatio', 'none');
 		empty.hidden = visibleEdges.length > 0;
 		scene.hidden = !visibleEdges.length;
+		jump.hidden = zoom.hidden = scene.hidden;
 		if (reset) viewport.scrollTop = 0;
-		dom.setText(empty, '当前范围没有可展示的连接。可切换“含内网”或调整上方筛选。');
+		dom.setText(empty, '暂无连接，请调整筛选范围。');
 		var liveNodes = new Set(), livePaths = new Set();
 
 		function nodeAt(item, index, source, slots) {
@@ -185,8 +210,20 @@ function create(helpers, select) {
 			var rates = rateText(item, graph);
 			var detail = title + ' · ' + description + ' · ' + rates + ' · ' +
 				(graph.accounting === false ? '流量不可用' : '当前连接流量 ' + core.bytes(item.bytes || 0));
-			var content = add(el('span', 'mf-cg-node-content'), [el('strong', 'mf-cg-node-title', title),
-				el('span', 'mf-cg-node-meta', description), el('span', 'mf-cg-node-rate', rates)]);
+			var compactMeta = item.ip;
+			if (!source) {
+				var kinds = Array.from(new Set((item.protocols || []).map(function(name) {
+					return String(name).split(/[:\s]/)[0];
+				})));
+				compactMeta = kinds.slice(0, 2).join(' / ') + (kinds.length > 2 ? ' +' + (kinds.length - 2) : '');
+			}
+			var content = add(el('span', 'mf-cg-node-content'), [
+				el('strong', 'mf-cg-node-title', title),
+				el('span', 'mf-cg-node-meta', description),
+				el('span', 'mf-cg-node-rate', rates),
+				el('span', 'mf-cg-compact', compactMeta && compactMeta !== title ? compactMeta : ''),
+				el('span', 'mf-cg-compact', (item.count || 0) + ' 条连接')
+			]);
 			// Retain the button itself across samples, including keyboard focus.
 			if (source) node.replaceChildren(helpers.icon(item.icon || (item.is_router ? 'router' : helpers.guessIcon(title)), 'mf-cg-node-icon'), content);
 			else node.replaceChildren(content);
@@ -254,10 +291,10 @@ function create(helpers, select) {
 		dom.setText(widthNote, '线宽=' + ({ rate: '实时速率', count: '连接数', bytes: '流量' })[metric]);
 		var foldedTargets = Math.max(0, (graph.target_count || targets.length) - visibleTargets.size);
 		var foldedDevices = Math.max(0, (graph.device_count || devices.length) - visibleSources.size);
-		var note = '展示 ' + visibleSources.size + ' 台设备 → ' + visibleTargets.size + ' 个目标（' + visibleEdges.length + ' 条边）';
+		var note = visibleSources.size + ' 台设备，' + visibleTargets.size + ' 个目标';
 		if (foldedDevices) note += ' · 折叠其余 ' + foldedDevices + ' 台设备';
 		if (foldedTargets) note += ' · 折叠其余 ' + foldedTargets + ' 个目标';
-		note += ' · 已忽略组播/回环 ' + (graph.ignored || 0) + ' 条';
+		if (graph.ignored) note += ' · 已忽略组播/回环 ' + graph.ignored + ' 条';
 		if (graph.excluded) note += ' · 已过滤内网 ' + graph.excluded + ' 条';
 		if (graph.omitted_flows || graph.omitted) note += ' · 达到聚合上限，省略 ' + (graph.omitted_flows || graph.omitted) + ' 条连接';
 		dom.setText(summary, note);
@@ -267,12 +304,15 @@ function create(helpers, select) {
 
 	function unavailable(message) {
 		current = null;
-		scene.hidden = true; empty.hidden = false;
+		scene.hidden = true;
+		jump.hidden = zoom.hidden = true;
+		empty.hidden = false;
+		dom.setText(hint, '');
 		dom.setText(empty, message || '当前数据服务暂不支持关系图，请升级 maofan-data 后刷新，或切换连接列表。');
 		dom.setText(summary, '关系图数据不可用');
 	}
 
-	return { root: root, draw: draw, unavailable: unavailable, reset: function() { sourceSlots = []; targetSlots = []; highlight(null); } };
+	return { root: root, draw: draw, unavailable: unavailable, reset: function() { sourceSlots = []; targetSlots = []; viewport.scrollLeft = 0; viewport.scrollTop = 0; highlight(null); } };
 }
 
 return baseclass.extend({ create: create, stableSlots: stableSlots, channels: channels, widthFor: widthFor, slotY: slotY });

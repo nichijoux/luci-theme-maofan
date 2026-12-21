@@ -106,6 +106,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 		searchInput.className = 'mf-fw-search';
 		searchInput.placeholder = placeholder;
 		searchInput.setAttribute('aria-label', ariaLabel);
+		searchInput.setAttribute('data-mf-slash-search', '1');
 		searchInput.setAttribute('autocomplete', 'off');
 		searchInput.setAttribute('spellcheck', 'false');
 
@@ -116,6 +117,12 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 		setTooltip(clearBtn, '清除搜索', 'top');
 		clearBtn.textContent = '×';
 		clearBtn.hidden = true;
+		searchInput.addEventListener('keydown', function(event) {
+			if (event.key === 'Escape' && !event.isComposing && searchInput.value) {
+				event.preventDefault();
+				clearBtn.click();
+			}
+		});
 
 		searchWrap.appendChild(searchIcon);
 		searchWrap.appendChild(searchInput);
@@ -211,7 +218,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 		var btn = document.createElement('button');
 		btn.type = 'button';
 		btn.className = 'mf-fw-reset-btn';
-		btn.textContent = '重置过滤';
+		btn.textContent = '重置筛选';
 		btn.addEventListener('click', onReset);
 
 		banner.appendChild(msg);
@@ -322,7 +329,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 			if (!firstCard || !firstCard.parentNode)
 				return;
 
-			ui = buildControlShell('搜索 IP、MAC、网关、接口、路由表、协议...', '搜索路由与邻居表', '全部收起');
+			ui = buildControlShell('IP、网关或接口', '搜索路由与邻居表', '全部收起');
 
 			sectionGroup = document.createElement('div');
 			sectionGroup.className = 'mf-fw-chip-group mf-fw-seg';
@@ -338,7 +345,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 			resetBtn = document.createElement('button');
 			resetBtn.type = 'button';
 			resetBtn.className = 'mf-fw-reset-btn';
-			resetBtn.textContent = '重置过滤';
+			resetBtn.textContent = '重置筛选';
 			resetBtn.hidden = true;
 			extraGroup.appendChild(resetBtn);
 
@@ -690,7 +697,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 			if (!card || !card.parentNode)
 				return;
 
-			ui = buildControlShell('搜索 PID、所有者、命令关键字...', '搜索系统进程', null);
+			ui = buildControlShell('PID、用户或命令', '搜索系统进程', null);
 
 			ownerGroup = document.createElement('div');
 			ownerGroup.className = 'mf-fw-chip-group mf-fw-seg';
@@ -715,7 +722,7 @@ function mountThemeRoutesAndProcesses(observeLuciContainers) {
 			resetBtn = document.createElement('button');
 			resetBtn.type = 'button';
 			resetBtn.className = 'mf-fw-reset-btn';
-			resetBtn.textContent = '重置过滤';
+			resetBtn.textContent = '重置筛选';
 			resetBtn.hidden = true;
 
 			extraGroup.appendChild(kernelChip);

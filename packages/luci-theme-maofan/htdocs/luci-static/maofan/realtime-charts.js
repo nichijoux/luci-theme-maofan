@@ -339,7 +339,22 @@
 
 		var rows = table.querySelectorAll('.tr, tr');
 		var seriesIdx = 0;
+		var titles = null;
 		for (var r = 0; r < rows.length; r++) {
+			/* Some builds provide a header and four columns, others inline label/value pairs. */
+			var cells = rows[r].children;
+			if (!r && cells.length === 4 && rows[r].querySelector('th, .th')) {
+				titles = Array.from(cells, function(cell) { return cell.textContent.trim(); });
+				rows[r].classList.add('mf-rt-titles');
+				continue;
+			}
+			if (titles && cells.length === titles.length) {
+				rows[r].classList.add('mf-rt-columns');
+				for (var col = 1; col < cells.length; col++) {
+					if (cells[col].dataset.mfMetric !== titles[col])
+						cells[col].dataset.mfMetric = titles[col];
+				}
+			}
 			var strong = rows[r].querySelector('strong[style*="border"], strong');
 			if (!strong)
 				continue;
@@ -439,6 +454,7 @@
 		var canvasWrap = document.createElement('div');
 		canvasWrap.className = 'mf-rt-canvas-wrap';
 		var canvas = document.createElement('canvas');
+		canvas.setAttribute('role', 'img');
 		canvasWrap.appendChild(canvas);
 
 		// Card header with interactive legend chips + live badge
@@ -607,16 +623,18 @@
 		function renderLegendButtons() {
 			var curDark = isDark();
 			legendWrap.textContent = '';
+			canvas.setAttribute('aria-label', seriesIds.map(getSeriesLabel).join('、') + '趋势');
 			legendButtons = [];
 			seriesIds.forEach(function(id, idx) {
 				var color = getSeriesColor(id, idx, curDark);
 				var btn = document.createElement('button');
 				btn.type = 'button';
 				btn.className = 'mf-rt-leg-btn' + (hiddenState[id] ? ' is-off' : '');
+				btn.setAttribute('aria-pressed', String(!hiddenState[id]));
 				if (window.maofanTooltip && typeof window.maofanTooltip.set === 'function')
-					window.maofanTooltip.set(btn, '点击切换显示/隐藏', 'top');
+					window.maofanTooltip.set(btn, '显示或隐藏曲线', 'top');
 				else
-					btn.setAttribute('data-mf-tooltip', '点击切换显示/隐藏');
+					btn.setAttribute('data-mf-tooltip', '显示或隐藏曲线');
 
 				var dot = document.createElement('span');
 				dot.className = 'mf-rt-leg-dot';
@@ -632,6 +650,7 @@
 						return;
 					hiddenState[id] = !hiddenState[id];
 					btn.classList.toggle('is-off', !!hiddenState[id]);
+					btn.setAttribute('aria-pressed', String(!hiddenState[id]));
 					chart.setDatasetVisibility(idx, !hiddenState[id]);
 					if (isVisible()) chart.update('none');
 					else dirty = true;

@@ -352,7 +352,7 @@ test('crontab visual mode parses active & commented tasks, preserves comments, a
 test('crontab guided builder creates tasks with templates, validates invalid custom fields, and edits existing tasks', () => {
 	const { view, textarea, advance } = buildCrontabFixture('0 3 * * * /usr/bin/a.sh\n');
 
-	// Open builder via "+ 新建任务"
+	// Open the task editor.
 	view.querySelector('.mf-cron-bar .mf-cron-primary-btn').click();
 	const builder = view.querySelector('.mf-cron-builder');
 	assert.equal(builder.hidden, false);
@@ -364,7 +364,7 @@ test('crontab guided builder creates tasks with templates, validates invalid cus
 	assert.equal(cmdInput.value, 'sleep 70 && touch /etc/banner && reboot');
 	assert.equal(builder.querySelector('.mf-cron-expr-code').textContent, '0 4 * * *');
 	assert.equal(builder.querySelector('.mf-cron-preview-desc').textContent, '每天 04:00 执行');
-	assert.match(builder.querySelector('.mf-cron-preview-next').textContent, /预计最近执行：/);
+	assert.match(builder.querySelector('.mf-cron-preview-next').textContent, /预计执行（浏览器时间）/);
 
 	// Submit adds task and syncs textarea
 	builder.querySelector('.mf-cron-builder-btns .mf-cron-primary-btn').click();
@@ -385,6 +385,20 @@ test('crontab guided builder creates tasks with templates, validates invalid cus
 	builder.querySelector('.mf-cron-builder-btns .mf-cron-primary-btn').click();
 	assert.equal(builder.querySelector('.mf-cron-builder-error').hidden, false);
 	assert.equal(view.querySelectorAll('.mf-cron-item').length, 2);
+});
+
+test('editing a task survives copying and undoing a deletion above it', () => {
+	const { view, textarea } = buildCrontabFixture('0 2 * * * /first\n0 3 * * * /second\n');
+	const actions = () => view.querySelectorAll('.mf-cron-item-actions');
+	actions()[1].children[0].click();
+	actions()[0].children[1].click();
+	const copied = textarea.value;
+	actions()[0].children[2].click();
+	view.querySelector('.mf-cron-undo button').click();
+	assert.equal(textarea.value, copied);
+	view.querySelector('.mf-cron-cmd-input').value = '/updated';
+	view.querySelector('.mf-cron-builder-btns .mf-cron-primary-btn').click();
+	assert.equal(textarea.value.trim(), '0 2 * * * /first\n0 2 * * * /first\n0 3 * * * /updated');
 });
 
 test('crontab raw mode toggles cleanly, flags syntax errors live, and syncs valid edits back to visual mode', () => {

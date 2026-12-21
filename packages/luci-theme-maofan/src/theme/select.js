@@ -4,6 +4,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 	 * Replaces ugly OS-native select popups with MaoFan portal dropdown everywhere
 	 * ============================================================================ */
 	var activeSelect = null;
+	var selectId = 0;
 	var selectGlobalsBound = false;
 
 	function closeActiveSelect(restoreFocus) {
@@ -25,8 +26,10 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 		}, true);
 
 		document.addEventListener('keydown', function(ev) {
-			if (!activeSelect)
+			if (!activeSelect || ev.isComposing || ev.keyCode === 229)
 				return;
+			var editing = ev.target === activeSelect.filter;
+			if (editing && (ev.key === 'Home' || ev.key === 'End' || ev.key === ' ')) return;
 			if (ev.key === 'Escape') {
 				ev.preventDefault();
 				ev.stopImmediatePropagation();
@@ -52,14 +55,16 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 				ev.stopImmediatePropagation();
 				activeSelect.commitActive();
 			} else if (ev.key === 'Tab') {
-				activeSelect.close(false);
+				activeSelect.close(editing);
 			}
 		}, true);
 
-		window.addEventListener('resize', function() {
-			if (activeSelect)
-				activeSelect.reposition();
-		});
+		function repositionActive() {
+			if (activeSelect) activeSelect.reposition();
+		}
+		window.addEventListener('resize', repositionActive);
+		if (window.visualViewport)
+			window.visualViewport.addEventListener('resize', repositionActive);
 
 		window.addEventListener('scroll', function(ev) {
 			if (!activeSelect)
@@ -133,7 +138,51 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 
 		var menu = document.createElement('div');
 		menu.className = 'mf-select-menu';
-		menu.setAttribute('role', 'listbox');
+		var list = document.createElement('div');
+		list.id = 'mf-options-' + (++selectId);
+		list.setAttribute('role', 'listbox');
+		trigger.setAttribute('aria-controls', list.id);
+		var filter = null;
+		var noResults = null;
+		var groupLabels = [];
+
+		function makeFilter() {
+			filter = document.createElement('input');
+			filter.type = 'search';
+			filter.className = 'mf-select-search';
+			filter.placeholder = '搜索选项';
+			filter.autocomplete = 'off';
+			filter.spellcheck = false;
+			filter.setAttribute('role', 'combobox');
+			filter.setAttribute('aria-label', filter.placeholder);
+			filter.setAttribute('aria-autocomplete', 'list');
+			filter.setAttribute('aria-expanded', 'true');
+			filter.setAttribute('aria-controls', list.id);
+			filter.addEventListener('input', filterOptions);
+			noResults = document.createElement('div');
+			noResults.className = 'mf-select-empty';
+			noResults.setAttribute('role', 'status');
+			noResults.textContent = '无匹配选项';
+		}
+
+		function filterOptions() {
+			var term = filter.value.trim().toLowerCase();
+			var first = -1, matched = 0;
+			groupLabels.forEach(function(group) { group.hidden = true; });
+			optButtons.forEach(function(button, idx) {
+				var item = options[idx];
+				var match = !term || (item.label + ' ' + item.value + ' ' + item.group).toLowerCase().indexOf(term) >= 0;
+				button.hidden = !match;
+				if (!match) return;
+				if (button._group) button._group.hidden = false;
+				if (!item.disabled && first < 0) first = idx;
+				matched++;
+			});
+			noResults.hidden = !!matched;
+			menu.scrollTop = 0;
+			setActiveIndex(first, false);
+			positionMenu();
+		}
 
 		function findIndexByValue(val) {
 			for (var i = 0; i < options.length; i++) {
@@ -161,6 +210,12 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 
 		function setActiveIndex(idx, scroll) {
 			activeIdx = idx;
+			var active = optButtons[idx];
+			[trigger, filter].forEach(function(node) {
+				if (!node) return;
+				if (active) node.setAttribute('aria-activedescendant', active.id);
+				else node.removeAttribute('aria-activedescendant');
+			});
 			for (var i = 0; i < optButtons.length; i++) {
 				var btn = optButtons[i];
 				var on = Number(btn.dataset.idx) === idx;
@@ -172,8 +227,26 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 		}
 
 		function renderMenuItems() {
-			menu.textContent = '';
+			// A native refresh must not detach a focused search field.
+			if (!list.parentNode)
+				menu.appendChild(list);
+			list.textContent = '';
 			optButtons = [];
+			groupLabels = [];
+			if (options.length >= 12) {
+				if (!filter) makeFilter();
+				noResults.hidden = true;
+				if (!filter.parentNode) {
+					menu.insertBefore(filter, list);
+					menu.insertBefore(noResults, list);
+				}
+			} else if (filter && filter.parentNode) {
+				if (document.activeElement === filter)
+					trigger.focus({ preventScroll: true });
+				filter.value = '';
+				filter.remove();
+				noResults.remove();
+			}
 			var lastGroup = '';
 			for (var i = 0; i < options.length; i++) {
 				var opt = options[i];
@@ -181,13 +254,17 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 					var gEl = document.createElement('div');
 					gEl.className = 'mf-select-group';
 					gEl.textContent = opt.group;
-					menu.appendChild(gEl);
+					list.appendChild(gEl);
+					groupLabels.push(gEl);
 					lastGroup = opt.group;
 				}
 				var btn = document.createElement('button');
 				btn.type = 'button';
 				btn.className = 'mf-select-opt';
 				btn.setAttribute('role', 'option');
+				btn.id = list.id + '-' + i;
+				btn.tabIndex = -1;
+				if (opt.group) btn._group = gEl;
 				btn.dataset.idx = String(i);
 				var selected = opt.value === currentValue;
 				btn.setAttribute('aria-selected', String(selected));
@@ -212,8 +289,8 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 				btn.appendChild(chk);
 
 				(function(index, item) {
-					btn.addEventListener('mouseenter', function() {
-						if (!item.disabled)
+					btn.addEventListener('mousemove', function() {
+						if (index !== activeIdx && !item.disabled)
 							setActiveIndex(index, false);
 					});
 					btn.addEventListener('click', function(ev) {
@@ -225,9 +302,11 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 					});
 				})(i, opt);
 
-				menu.appendChild(btn);
+				list.appendChild(btn);
 				optButtons.push(btn);
 			}
+			if (filter && filter.parentNode === menu && filter.value) filterOptions();
+			else setActiveIndex(findIndexByValue(currentValue), false);
 		}
 
 		function positionMenu() {
@@ -239,10 +318,12 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 				return;
 			}
 			var vw = window.innerWidth;
-			var vh = window.innerHeight;
+			var visual = window.visualViewport;
+			var viewportTop = visual ? visual.offsetTop : 0;
+			var vh = visual ? visual.height + viewportTop : window.innerHeight;
 			var gap = 6;
 			var pad = 10;
-			var minW = Math.max(rect.width, 140);
+			var minW = Math.min(vw - pad * 2, Math.max(rect.width, options.length >= 12 ? 240 : 140));
 			var maxW = Math.min(vw - pad * 2, Math.max(rect.width, 420));
 
 			menu.style.minWidth = minW + 'px';
@@ -254,15 +335,15 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 			var mRect = menu.getBoundingClientRect();
 			var menuW = Math.min(Math.max(mRect.width, minW), maxW);
 			var spaceBelow = vh - rect.bottom - gap - pad;
-			var spaceAbove = rect.top - gap - pad;
+			var spaceAbove = rect.top - viewportTop - gap - pad;
 			var flipUp = spaceBelow < Math.min(mRect.height, 180) && spaceAbove > spaceBelow;
 			var availH = Math.max(96, Math.min(280, flipUp ? spaceAbove : spaceBelow));
 
 			menu.style.maxHeight = availH + 'px';
 			var finalH = Math.min(mRect.height, availH);
 			var top = flipUp
-				? Math.max(pad, rect.top - finalH - gap)
-				: Math.min(vh - finalH - pad, rect.bottom + gap);
+				? rect.top - finalH - gap : rect.bottom + gap;
+			top = Math.max(viewportTop + pad, Math.min(vh - finalH - pad, top));
 			var left = Math.min(Math.max(pad, rect.left), Math.max(pad, vw - menuW - pad));
 
 			menu.classList.toggle('is-up', flipUp);
@@ -294,7 +375,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 				start = delta > 0 ? -1 : options.length;
 			for (var step = 0; step < options.length; step++) {
 				var next = (start + delta * (step + 1) + options.length * 2) % options.length;
-				if (!options[next].disabled) {
+				if (!options[next].disabled && !optButtons[next].hidden) {
 					setActiveIndex(next, true);
 					return;
 				}
@@ -307,7 +388,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 			var idx = first ? 0 : options.length - 1;
 			var step = first ? 1 : -1;
 			while (idx >= 0 && idx < options.length) {
-				if (!options[idx].disabled) {
+				if (!options[idx].disabled && !optButtons[idx].hidden) {
 					setActiveIndex(idx, true);
 					return;
 				}
@@ -316,7 +397,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 		}
 
 		function commitActive() {
-			if (activeIdx >= 0 && activeIdx < options.length && !options[activeIdx].disabled)
+			if (activeIdx >= 0 && activeIdx < options.length && !options[activeIdx].disabled && !optButtons[activeIdx].hidden)
 				selectByIndex(activeIdx);
 			else
 				close(true);
@@ -331,6 +412,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 				clearTimeout(closeTimer);
 				closeTimer = null;
 			}
+			if (filter) filter.value = '';
 			isOpen = true;
 			activeSelect = ctrl;
 			renderMenuItems();
@@ -343,6 +425,8 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 			} else {
 				moveEdge(true);
 			}
+			if (filter && filter.parentNode === menu && (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches))
+				filter.focus({ preventScroll: true });
 			wrap.classList.add('is-open');
 			trigger.setAttribute('aria-expanded', 'true');
 			requestAnimationFrame(function() {
@@ -360,6 +444,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 			wrap.classList.remove('is-open');
 			menu.classList.remove('is-open');
 			trigger.setAttribute('aria-expanded', 'false');
+			trigger.removeAttribute('aria-activedescendant');
 			if (closeTimer)
 				clearTimeout(closeTimer);
 			closeTimer = setTimeout(function() {
@@ -385,18 +470,14 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 
 		function setOptions(list, nextVal) {
 			options = normalizeSelectOptions(list);
-			if (arguments.length >= 2) {
-				setValue(nextVal);
-			} else if (findIndexByValue(currentValue) === -1) {
-				currentValue = options.length ? options[0].value : '';
-				updateTriggerView();
-			} else {
-				updateTriggerView();
-			}
-			if (isOpen) {
-				renderMenuItems();
+			var value = arguments.length >= 2 ? nextVal : currentValue;
+			if (arguments.length < 2 && findIndexByValue(value) === -1)
+				value = options.length ? options[0].value : '';
+			setValue(value);
+			if (isOpen && !options.length)
+				close(true);
+			else if (isOpen)
 				positionMenu();
-			}
 		}
 
 		function setDisabled(flag) {
@@ -418,6 +499,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 		trigger.addEventListener('keydown', function(ev) {
 			if (isOpen)
 				return;
+			if (ev.isComposing || ev.keyCode === 229) return;
 			if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'Enter' || ev.key === ' ') {
 				ev.preventDefault();
 				open();
@@ -428,6 +510,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 			el: wrap,
 			trigger: trigger,
 			menu: menu,
+			get filter() { return filter; },
 			onchange: null,
 			open: open,
 			close: close,
@@ -506,11 +589,13 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 		var syncingFromCustom = false;
 		var host = sel.parentElement && sel.parentElement.classList.contains('cbi-select') ? sel.parentElement : null;
 
+		var field = sel.closest('.cbi-value');
+		var label = (sel.labels && sel.labels[0]) || (field && field.querySelector('.cbi-value-title'));
 		var ctrl = createSelectInstance({
 			options: readNativeSelectOptions(sel),
 			value: sel.value,
 			disabled: sel.disabled,
-			ariaLabel: sel.getAttribute('aria-label') || sel.getAttribute('title') || '',
+			ariaLabel: sel.getAttribute('aria-label') || (label && normalizeText(label.textContent)) || sel.getAttribute('title') || '',
 			className: 'mf-select-cbi',
 			onChange: function(val) {
 				syncingFromCustom = true;
@@ -544,7 +629,9 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 				return;
 			var hidden = sel.hidden || sel.style.display === 'none' || sel.classList.contains('hidden');
 			ctrl.el.style.display = hidden ? 'none' : '';
-			ctrl.el.classList.toggle('is-invalid', sel.classList.contains('cbi-input-invalid'));
+			var invalid = sel.classList.contains('cbi-input-invalid') || sel.getAttribute('aria-invalid') === 'true';
+			ctrl.el.classList.toggle('is-invalid', invalid);
+			ctrl.trigger.setAttribute('aria-invalid', String(invalid));
 			ctrl.setDisabled(sel.disabled);
 			var curVal = nativeValDesc && nativeValDesc.get ? nativeValDesc.get.call(sel) : sel.value;
 			ctrl.setOptions(readNativeSelectOptions(sel), curVal);
@@ -590,7 +677,7 @@ function mountThemeSelects(observeLuciContainers, createSvgEl) {
 				childList: true,
 				subtree: true,
 				attributes: true,
-				attributeFilter: ['disabled', 'class', 'style', 'hidden']
+				attributeFilter: ['disabled', 'class', 'style', 'hidden', 'aria-invalid']
 			});
 			sel._mfSelectObserver = mo;
 		}

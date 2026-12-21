@@ -34,28 +34,13 @@ function cardHeader(iconName, title, iconCls, extra) {
 function create(root, api, events) {
 	root.replaceChildren();
 
-	// Top bar: Model + optional Update Pill + Command Palette + Undoable Reboot
+	// Search belongs to the LuCI header. Keep the device and its status together.
 	var modelEl = el('strong', 'mf-model', 'OpenWrt');
 	var topLeft = add(el('div', 'mf-top-left'), [modelEl]);
-	var isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
-	var cmdBtn = el('button', 'mf-btn mf-cmd-pill');
-	cmdBtn.type = 'button';
-	cmdBtn.setAttribute('aria-label', '打开快捷指令面板');
-	add(cmdBtn, [
-		icon('search', 'mf-btn-ico'),
-		el('span', 'mf-cmd-pill-label', '快捷指令'),
-		el('kbd', 'mf-kbd-chip', isMac ? '⌘K' : 'Ctrl+K')
-	]);
-	cmdBtn.onclick = function() {
-		if (typeof window !== 'undefined' && window.mfCommandPalette && typeof window.mfCommandPalette.open === 'function')
-			window.mfCommandPalette.open('');
-	};
-	if (typeof window === 'undefined' || !window.mfCommandPalette)
-		cmdBtn.style.display = 'none';
-
 	var rebootPending = null;
-	var rebootLabelEl = el('span', '', '重启路由器');
-	var rebootBtn = el('button', 'mf-btn mf-primary mf-reboot-btn');
+	var rebootLabelEl = el('span', '', '重启');
+	var rebootBtn = el('button', 'mf-btn mf-reboot-btn');
+	rebootBtn.setAttribute('aria-label', '重启路由器');
 	rebootBtn.type = 'button';
 	add(rebootBtn, [icon('reboot', 'mf-btn-ico'), rebootLabelEl]);
 
@@ -69,9 +54,10 @@ function create(root, api, events) {
 		if (pending.toast && typeof pending.toast.dismiss === 'function')
 			pending.toast.dismiss('cancel-btn');
 		rebootBtn.classList.remove('is-armed');
-		dom.setText(rebootLabelEl, '重启路由器');
+		rebootBtn.setAttribute('aria-label', '重启路由器');
+		dom.setText(rebootLabelEl, '重启');
 		if (!silent)
-			dom.toast({ message: '已取消重启路由器', tone: 'info', duration: 2400 });
+			dom.toast({ message: '已取消重启', tone: 'info', duration: 2400 });
 	}
 
 	async function executeReboot() {
@@ -87,7 +73,7 @@ function create(root, api, events) {
 		} finally {
 			rebootBtn.disabled = false;
 			rebootBtn.classList.remove('is-armed');
-			dom.setText(rebootLabelEl, '重启路由器');
+			dom.setText(rebootLabelEl, '重启');
 		}
 	}
 
@@ -103,20 +89,21 @@ function create(root, api, events) {
 		}
 		var left = 5;
 		rebootBtn.classList.add('is-armed');
-		dom.setText(rebootLabelEl, left + 's 后重启（点击取消）');
+		rebootBtn.setAttribute('aria-label', '取消重启');
+		dom.setText(rebootLabelEl, '取消重启 (' + left + ')');
 		var pending = { interval: null, timer: null, toast: null };
 		rebootPending = pending;
 		pending.interval = setInterval(function() {
 			left--;
 			if (left > 0 && rebootPending === pending)
-				dom.setText(rebootLabelEl, left + 's 后重启（点击取消）');
+				dom.setText(rebootLabelEl, '取消重启 (' + left + ')');
 		}, 1000);
 		pending.toast = dom.toast({
 			id: 'mf-reboot-countdown',
 			tone: 'warn',
 			countdownSec: 5,
 			formatCountdown: function(sec) { return '路由器将在 ' + sec + ' 秒后重启'; },
-			detail: '重启期间网络会短暂断开，按 Esc 或点击右侧按钮可随时撤销',
+			detail: '重启期间网络将断开',
 			actionLabel: '取消重启',
 			onAction: function() { cancelRebootCountdown(false); },
 			secondaryLabel: '立即重启',
@@ -138,8 +125,6 @@ function create(root, api, events) {
 	}
 
 	rebootBtn.onclick = triggerRebootFlow;
-	var topActions = add(el('div', 'mf-top-actions'), [cmdBtn, rebootBtn]);
-	var top = add(el('div', 'mf-top'), [topLeft, topActions]);
 
 	// Status banner (context-aware & intent-driven jump targets)
 	var statusDot = el('span', 'mf-pulse-dot');
@@ -147,9 +132,9 @@ function create(root, api, events) {
 	var statusDevText = el('span', '', '0 台已发现设备');
 	var statusDevBtn = add(el('button', 'mf-status-item mf-status-jump'), [icon('devices', 'mf-status-ico'), statusDevText]);
 	statusDevBtn.type = 'button';
-	dom.setTooltip(statusDevBtn, '定位到客户端列表', 'top');
+	dom.setTooltip(statusDevBtn, '查看在线设备', 'top');
 	var statusUptimeText = el('span', '', '已运行 —');
-	var statusActionLink = el('a', 'mf-status-action', '检查接口配置 ›');
+	var statusActionLink = el('a', 'mf-status-action', '检查接口');
 	statusActionLink.href = (api && api.urls && api.urls.network) || '/cgi-bin/luci/admin/network/network';
 	statusActionLink.style.display = 'none';
 	var statusEl = add(el('div', 'mf-status'), [
@@ -160,6 +145,8 @@ function create(root, api, events) {
 		add(el('span', 'mf-status-item'), [icon('clock', 'mf-status-ico'), statusUptimeText]),
 		statusActionLink
 	]);
+
+	var top = add(el('div', 'mf-top'), [topLeft, statusEl, rebootBtn]);
 
 	var errorMsgEl = el('span', 'mf-error-msg', '');
 	var errorRetryBtn = el('button', 'mf-btn mf-btn-xs mf-error-retry', '立即重试');
@@ -176,39 +163,32 @@ function create(root, api, events) {
 	errorEl.setAttribute('role', 'alert');
 	errorEl.style.display = 'none';
 
-	// 4 KPI metric cards
-	function makeRateCard(title, iconName, colorCls, noteText) {
-		var c = el('section', 'mf-card mf-kpi');
-		var head = add(el('div', 'mf-kpi-head'), [
-			icon(iconName, 'mf-kpi-ico ' + colorCls),
-			el('span', 'mf-kpi-title', title)
+	// The rate labels also act as the chart legend.
+	function makeRate(title, direction) {
+		var color = 'mf-' + direction;
+		var label = el('span', 'mf-kpi-title', title);
+		var num = el('span', 'mf-kpi-num ' + color, '—');
+		var unit = el('span', 'mf-kpi-unit');
+		var note = el('div', 'mf-note mf-kpi-note-multi');
+		var metric = add(el('div', 'mf-flow-rate'), [
+			add(el('div', 'mf-kpi-head'), [icon(direction, 'mf-kpi-ico ' + color), label]),
+			add(el('div', 'mf-kpi-val'), [num, unit]),
+			note
 		]);
-		var numEl = el('span', 'mf-kpi-num ' + colorCls, '—');
-		var unitEl = el('span', 'mf-kpi-unit', '');
-		var valWrap = add(el('div', 'mf-kpi-val'), [numEl, unitEl]);
-		var noteEl = el('div', 'mf-note', noteText);
-		add(c, [head, valWrap, noteEl]);
-		return { card: c, numEl: numEl, unitEl: unitEl, noteEl: noteEl };
+		return { el: metric, label: label, num: num, unit: unit, note: note };
 	}
+	var down = makeRate('下载速率', 'down');
+	var up = makeRate('上传速率', 'up');
 
-	var downCard = makeRateCard('下载速率', 'down', 'mf-down', 'WAN 实际接收速率');
-	var upCard = makeRateCard('上传速率', 'up', 'mf-up', 'WAN 实际发送速率');
-
-	// Connections KPI card (clickable to open live connections monitor)
-	var connCard = el('section', 'mf-card mf-kpi mf-kpi-clickable');
-	connCard.setAttribute('role', 'button');
-	connCard.setAttribute('tabindex', '0');
-	dom.setTooltip(connCard, '点击查看实时连接明细', 'top');
-	var connGraphLink = el('a', 'mf-kpi-graph-link', '关系图 ↗');
+	// The detail button covers the tile without nesting an interactive link inside it.
+	var connCard = el('section', 'mf-kpi mf-kpi-clickable');
+	var details = button('明细', events.openConnections, 'mf-kpi-link');
+	details.setAttribute('aria-label', '查看连接明细');
+	var connGraphLink = el('a', 'mf-kpi-graph-link', '关系图');
 	connGraphLink.href = (api && api.urls && api.urls.connectionsGraph) || '/cgi-bin/luci/admin/status/connections_graph';
-	dom.setTooltip(connGraphLink, '在独立页面打开完整连接关系图', 'top');
-	connGraphLink.onclick = function(ev) {
-		ev.stopPropagation();
-	};
+	dom.setTooltip(connGraphLink, '打开连接关系图', 'top');
 	var connHead = add(el('div', 'mf-kpi-head'), [
-		icon('link', 'mf-kpi-ico'),
-		el('span', 'mf-kpi-title', '连接数'),
-		add(el('span', 'mf-kpi-links'), [connGraphLink, el('span', 'mf-kpi-link', '明细 ›')])
+		icon('link', 'mf-kpi-ico'), el('span', 'mf-kpi-title', '连接数'), details
 	]);
 	var connNumEl = el('span', 'mf-kpi-num', '—');
 	var connMaxEl = el('span', 'mf-kpi-max', '');
@@ -219,21 +199,11 @@ function create(root, api, events) {
 		add(el('div', 'mf-bar-track'), [connFill]),
 		connPctEl
 	]);
-	add(connCard, [connHead, connValWrap, connBarWrap]);
-	connCard.onclick = function() {
-		events.openConnections();
-	};
-	connCard.onkeydown = function(ev) {
-		if (ev.key === 'Enter' || ev.key === ' ') {
-			ev.preventDefault();
-			events.openConnections();
-		}
-	};
+	add(connCard, [connHead, connValWrap, add(el('div', 'mf-kpi-foot'), [connBarWrap, connGraphLink])]);
 
-	// NAT KPI card with capsule badge + compact refresh button
-	var natCard = el('section', 'mf-card mf-kpi');
-	var natBtn = button('刷新', events.triggerNat, 'mf-btn mf-btn-xs', 'refresh');
-	dom.setTooltip(natBtn, '重新检测 NAT 类型', 'top');
+	var natCard = el('section', 'mf-kpi');
+	var natBtn = button('重测', events.triggerNat, 'mf-kpi-link', 'refresh');
+	natBtn.setAttribute('aria-label', '重新检测 NAT 类型');
 	var natTitleEl = el('span', 'mf-kpi-title', 'NAT 类型');
 	var natHead = add(el('div', 'mf-kpi-head'), [
 		icon('nat', 'mf-kpi-ico'),
@@ -242,21 +212,16 @@ function create(root, api, events) {
 	]);
 	var natBadge = el('span', 'mf-badge muted', '尚未检测');
 	var natValWrap = add(el('div', 'mf-kpi-val mf-kpi-badge-wrap'), [natBadge]);
-	var natNote = el('span', 'mf-note', 'stun6.gou.fan');
-	var natExtLink = el('a', 'mf-kpi-ext-link', '测 NAT ↗');
+	var natNote = el('span', 'mf-note', '—');
+	var natExtLink = el('a', 'mf-kpi-ext-link', '在线检测 ↗');
 	natExtLink.href = 'https://mao.fan/mynat';
 	natExtLink.target = '_blank';
 	natExtLink.rel = 'noreferrer';
 	dom.setTooltip(natExtLink, '前往 mao.fan/mynat 在线检测 NAT 类型', 'top');
-	var natFoot = add(el('div', 'mf-nat-foot'), [natNote, natExtLink]);
+	var natFoot = add(el('div', 'mf-kpi-foot mf-nat-foot'), [natNote, natExtLink]);
 	add(natCard, [natHead, natValWrap, natFoot]);
 
-	var metrics = add(el('div', 'mf-metrics'), [
-		downCard.card,
-		upCard.card,
-		connCard,
-		natCard
-	]);
+	var metrics = add(el('div', 'mf-card mf-metrics'), [connCard, natCard]);
 
 	// Full-width Hardware Ports Strip Card (Ethernet + USB)
 	var portsCard = el('section', 'mf-card mf-ports-bar-card');
@@ -277,14 +242,11 @@ function create(root, api, events) {
 	var hwPortsRow = add(el('div', 'mf-hwports-row'), [ethStripEl, portsDivider, usbStripEl]);
 	add(portsCard, [portsCardHead, hwPortsRow]);
 
-	// Traffic chart card (5m / 15m real-time rate + Today 24h / 7-day whole-home totals)
-	var trafficCard = el('section', 'mf-card mf-equal-card');
-	var trafficSubEl = el('span', 'mf-title-sub', '');
-	trafficSubEl.style.display = 'none';
+	var trafficCard = el('section', 'mf-card mf-traffic-card');
+	var trafficTitle = el('h3', '', '实时流量');
+	var trafficSubEl = el('span', 'mf-title-sub');
 	var trafficHeadLeft = add(el('div', 'mf-card-title-left'), [
-		icon('chart', 'mf-card-ico mf-down'),
-		el('h3', '', '实时流量'),
-		trafficSubEl
+		icon('chart', 'mf-card-ico mf-down'), trafficTitle, trafficSubEl
 	]);
 	var trafficViewBtns = {};
 	function makeTrafficBtn(key, label) {
@@ -296,23 +258,20 @@ function create(root, api, events) {
 		trafficViewBtns[key] = b;
 		return b;
 	}
-	var trafficTools = add(el('div', 'mf-traffic-tools'), [
-		add(el('span', 'mf-legend-pair'), [
-			add(el('span', 'mf-legend-chip'), [el('i', 'mf-line-mark down'), document.createTextNode('下载')]),
-			add(el('span', 'mf-legend-chip'), [el('i', 'mf-line-mark up'), document.createTextNode('上传')])
-		]),
-		add(el('div', 'mf-seg'), [
-			makeTrafficBtn('15m', '15 分钟'),
-			makeTrafficBtn('today', '今日'),
-			makeTrafficBtn('7d', '7 天')
-		])
+	var trafficTools = add(el('div', 'mf-seg mf-traffic-tools'), [
+		makeTrafficBtn('15m', '15 分钟'), makeTrafficBtn('today', '今日'), makeTrafficBtn('7d', '7 天')
 	]);
+	trafficTools.setAttribute('role', 'group');
+	trafficTools.setAttribute('aria-label', '流量时段');
 	var chartWrap = el('div', 'mf-chart-wrap');
 	var chartCtrl = charts.createTrafficChart(chartWrap);
-	add(trafficCard, [add(el('div', 'mf-card-head'), [trafficHeadLeft, trafficTools]), chartWrap]);
+	add(trafficCard, [
+		add(el('div', 'mf-card-head'), [trafficHeadLeft, trafficTools]),
+		add(el('div', 'mf-flow-rates'), [down.el, up.el]), chartWrap
+	]);
 
 	// Internet info card (aligned strictly to match Traffic chart height)
-	var internetCard = el('section', 'mf-card mf-equal-card mf-internet-card');
+	var internetCard = el('section', 'mf-card mf-internet-card');
 	var wanTabsEl = el('div', 'mf-seg mf-seg-xs mf-wan-tabs');
 	wanTabsEl.style.display = 'none';
 	var wanProtoDot = el('i', 'mf-proto-dot');
@@ -384,6 +343,8 @@ function create(root, api, events) {
 
 	// Clients card (Online / Offline tabs + Month / Today traffic period switch)
 	var devicesCard = el('section', 'mf-card mf-devices-card');
+	devicesCard.tabIndex = -1;
+	devicesCard.setAttribute('aria-label', '客户端');
 	var tabOnlineBtn = el('button', 'mf-seg-btn is-active', '在线 0');
 	tabOnlineBtn.type = 'button';
 	tabOnlineBtn.onclick = function() {
@@ -427,7 +388,7 @@ function create(root, api, events) {
 	// Progressive inline client filter bar
 	var devFilterInput = el('input', 'mf-dev-filter-input');
 	devFilterInput.type = 'search';
-	devFilterInput.placeholder = '筛选设备名、IP、MAC 或接入方式…';
+	devFilterInput.placeholder = '设备名、IP、MAC 或接入方式';
 	devFilterInput.setAttribute('aria-label', '筛选客户端');
 	devFilterInput.setAttribute('data-mf-slash-search', '1');
 	var devBandChip = el('button', 'mf-dev-band-chip', '');
@@ -455,7 +416,7 @@ function create(root, api, events) {
 			events.setClientQuery(devFilterInput.value);
 	};
 	devFilterInput.addEventListener('keydown', function(ev) {
-		if (ev.key === 'Escape') {
+		if (ev.key === 'Escape' && !ev.isComposing) {
 			ev.preventDefault();
 			if (events && typeof events.clearClientFilter === 'function')
 				events.clearClientFilter(true);
@@ -471,19 +432,28 @@ function create(root, api, events) {
 	};
 
 	statusDevBtn.onclick = function() {
-		if (devicesCard && typeof devicesCard.scrollIntoView === 'function')
-			devicesCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		events.showOnlineClients();
+		devicesCard.focus({ preventScroll: true });
+		dom.scrollToSection(devicesCard);
 	};
 
 	var tableWrap = el('div', 'mf-table-wrap');
 	var table = el('table', 'mf-table');
 	var headRow = el('tr');
 	var colAccessTh = el('th', '', '接入方式');
-	var colDownTh = el('th', '', '下载');
-	var colUpTh = el('th', '', '上传');
-	var colLastSeenTh = el('th', '', '最后在线');
+	var sortButtons = {};
+	function sortColumn(key, title) {
+		var btn = el('button', 'mf-sort-btn', title);
+		btn.type = 'button';
+		btn.onclick = function() { events.sortClients(key); };
+		sortButtons[key] = btn;
+		return add(el('th', key === 'total' ? 'is-right' : ''), [btn]);
+	}
+	var colDownTh = sortColumn('rx', '下载');
+	var colUpTh = sortColumn('tx', '上传');
+	var colLastSeenTh = sortColumn('seen', '最后在线');
 	colLastSeenTh.style.display = 'none';
-	var totalColTh = el('th', 'is-right', '今日流量');
+	var totalColTh = sortColumn('total', '今日流量');
 	add(headRow, [el('th', '', '设备'), colAccessTh, colDownTh, colUpTh, colLastSeenTh, totalColTh]);
 	table.appendChild(add(el('thead'), [headRow]));
 	var tableBody = el('tbody');
@@ -549,16 +519,10 @@ function create(root, api, events) {
 		quickCard
 	]);
 
-	var rowMid = add(el('div', 'mf-row-mid'), [
-		trafficCard,
-		internetCard
+	var board = add(el('div', 'mf-board is-aligned'), [
+		trafficCard, metrics, devicesCard, internetCard, rightBottomCol
 	]);
-	var rowBottom = add(el('div', 'mf-row-bottom is-aligned'), [
-		devicesCard,
-		rightBottomCol
-	]);
-
-	add(root, [top, statusEl, errorEl, metrics, rowMid, rowBottom, portsCard]);
+	add(root, [top, errorEl, board, portsCard]);
 
 	return {
 		topLeft: topLeft,
@@ -573,12 +537,9 @@ function create(root, api, events) {
 		errorMsgEl: errorMsgEl,
 		triggerReboot: triggerRebootFlow,
 		cancelReboot: function() { cancelRebootCountdown(true); },
-		downNum: downCard.numEl,
-		downUnit: downCard.unitEl,
-		downNote: downCard.noteEl,
-		upNum: upCard.numEl,
-		upUnit: upCard.unitEl,
-		upNote: upCard.noteEl,
+		down: down,
+		up: up,
+		trafficTitle: trafficTitle,
 		connNum: connNumEl,
 		connMax: connMaxEl,
 		connFill: connFill,
@@ -617,7 +578,7 @@ function create(root, api, events) {
 		colDownTh: colDownTh,
 		colUpTh: colUpTh,
 		colLastSeenTh: colLastSeenTh,
-		totalColTh: totalColTh,
+		sortButtons: sortButtons,
 		devicesCard: devicesCard,
 		devFilterToggle: devFilterToggle,
 		devFilterBar: devFilterBar,
@@ -632,7 +593,7 @@ function create(root, api, events) {
 		toggleMoreBtn: toggleMoreBtn,
 		nlbwNoticeEl: nlbwNoticeEl,
 		offloadNotice: offloadWarning,
-		rowBottom: rowBottom,
+		rowBottom: board,
 		hardware: hardware,
 		wifiCard: wifiCard,
 		wifiListEl: wifiListEl,

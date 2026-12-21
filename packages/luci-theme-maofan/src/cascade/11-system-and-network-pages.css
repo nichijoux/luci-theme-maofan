@@ -233,7 +233,86 @@ body[data-page="admin-network-routes"] :is(#cbi-network-route, #cbi-network-rout
 	}
 }
 
-body[data-page="admin-network-diagnostics"] .cbi-section :is(div[style*="width:30%"], div[style*="width: 30%"], div.left, .table .td) {
+/* LuCI 21.02 renders a table directly under #view. Keep each action next
+ * to its input because the command handlers read previousSibling.value. */
+body[data-page="admin-network-diagnostics"] #maincontent .table {
+	display: block;
+	container: diagnostics / inline-size;
+	width: 100%;
+	min-width: 0;
+	margin: 0;
+	overflow: visible;
+}
+
+body[data-page="admin-network-diagnostics"] #maincontent .table > tbody {
+	display: block;
+}
+
+body[data-page="admin-network-diagnostics"] #maincontent .table .tr {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--mf-panel-gap);
+	background: none;
+	border: 0;
+}
+
+body[data-page="admin-network-diagnostics"] #maincontent .table .td {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	width: auto;
+	box-sizing: border-box;
+	padding: 14px;
+	border: 1px solid var(--mf-border);
+	border-radius: var(--mf-panel-radius);
+	background: var(--mf-card);
+	box-shadow: var(--mf-shadow);
+}
+
+body[data-page="admin-network-diagnostics"] #maincontent .table .td > input[type="text"] {
+	flex: 1 1 106px;
+	box-sizing: border-box;
+	width: 0;
+	min-width: 0;
+	max-width: 100%;
+	margin: 0 !important; /* LuCI's inline margin separates the old stacked fields. */
+}
+
+body[data-page="admin-network-diagnostics"] #maincontent .diag-action {
+	display: inline-flex;
+	max-width: 100%;
+}
+
+body[data-page="admin-network-diagnostics"] #maincontent .diag-action > :is(.cbi-button, .cbi-dropdown) {
+	box-sizing: border-box;
+	width: auto;
+	max-width: 100%;
+	min-height: var(--mf-button-height);
+	font-size: 12.5px;
+	font-weight: 550;
+}
+
+body[data-page="admin-network-diagnostics"] .diag-action .cbi-dropdown > .open {
+	padding-inline: 9px;
+	border-color: var(--mf-border);
+}
+
+@container diagnostics (min-width: 656px) {
+	body[data-page="admin-network-diagnostics"] #maincontent .table .tr {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@container diagnostics (min-width: 656px) and (max-width: 1050px) {
+	body[data-page="admin-network-diagnostics"] #maincontent .table .td > input[type="text"] {
+		flex-basis: 100%;
+	}
+}
+
+/* Older views use inline groups instead of ComboButton. */
+body[data-page="admin-network-diagnostics"] .cbi-section :is(div[style*="width:30%"], div[style*="width: 30%"], div.left) {
 	box-sizing: border-box;
 	min-width: 0;
 	padding: 12px;
@@ -262,28 +341,34 @@ body[data-page="admin-network-diagnostics"] .cbi-section input[type="text"] {
 	padding: 6px 10px;
 }
 
-body[data-page="admin-network-diagnostics"] .cbi-section .control-group > :is(select, .mf-select) {
+body[data-page="admin-network-diagnostics"] .cbi-section .control-group > :is(select, .cbi-select, .mf-select) {
 	flex: 0 1 92px;
 	min-width: 78px;
 	max-width: 120px;
 }
 
+body[data-page="admin-network-diagnostics"] .cbi-section .control-group .cbi-select > .mf-select {
+	min-width: 0;
+}
+
 body[data-page="admin-network-diagnostics"] :is(pre, textarea, .command-output) {
 	width: 100%;
 	box-sizing: border-box;
-	margin-top: 14px;
-	padding: 14px 16px;
+	margin-top: var(--mf-panel-gap);
+	padding: var(--mf-panel-padding);
 	min-height: 220px;
 	max-height: 62vh;
 	overflow: auto;
-	border-radius: 12px;
+	border-radius: var(--mf-panel-radius);
 	border: 1px solid var(--mf-border);
-	background: var(--mf-card-subtle);
+	background: var(--mf-card);
+	box-shadow: var(--mf-shadow);
 	color: var(--mf-ink);
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	font-size: 12px;
 	line-height: 1.65;
 	white-space: pre-wrap;
+	text-wrap: pretty;
 	overflow-wrap: anywhere;
 }
 
@@ -301,7 +386,7 @@ body[data-page="admin-network-diagnostics"] :is(pre, textarea, .command-output) 
 		font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
 	}
 
-	body[data-page="admin-network-diagnostics"] #maincontent :is(div[style*="width:30%"], div[style*="width: 30%"], div.left, .table .td) {
+	body[data-page="admin-network-diagnostics"] #maincontent :is(div[style*="width:30%"], div[style*="width: 30%"], div.left) {
 		display: block;
 		width: 100% !important;
 		float: none !important;
@@ -309,51 +394,39 @@ body[data-page="admin-network-diagnostics"] :is(pre, textarea, .command-output) 
 		max-width: 100%;
 	}
 
-	body[data-page="admin-network-diagnostics"] #maincontent :is(.table, .table > tbody, .table .tr) {
-		display: block;
-		width: 100%;
-		min-width: 0;
-		max-width: 100%;
-		overflow: visible;
+	body[data-page="admin-network-diagnostics"] #maincontent .table .td {
+		padding: 12px;
 	}
 
-	body[data-page="admin-network-diagnostics"] #maincontent .table .td {
-		margin-bottom: 10px;
-		padding: 12px;
-		border: 1px solid var(--mf-border);
-		border-radius: 12px;
-		background: var(--mf-card);
+	body[data-page="admin-network-diagnostics"] #maincontent .table .td > input[type="text"] {
+		font-size: 16px;
+		height: 38px;
 	}
 
 	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group {
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 	}
 
 	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > input[type="text"] {
-		flex: 1 1 100%;
+		flex-basis: 100%;
 		border-radius: 9px;
 	}
 
-	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > :is(select, .mf-select, button, .btn, .cbi-button) {
-		flex: 1 1 0;
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > :is(select, .cbi-select, .mf-select) {
 		min-width: 0;
-		max-width: 100%;
+	}
+
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > :is(button, .btn, .cbi-button) {
+		flex: 0 0 auto;
+		width: auto;
 		margin-left: 0;
-		border-radius: 9px;
+		padding-inline: var(--mf-button-padding);
+		border-radius: var(--mf-button-radius);
 	}
 
-	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group > .mf-select .mf-select-trigger {
-		border-radius: 9px;
-	}
-
-	body[data-page="admin-network-diagnostics"] #maincontent .table input[type="text"],
-	body[data-page="admin-network-diagnostics"] #maincontent .diag-action > :is(.cbi-button, .cbi-dropdown) {
-		box-sizing: border-box;
-		width: 100%;
-		min-width: 0;
-		max-width: 100%;
-		min-height: 44px;
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section .control-group .mf-select-trigger {
+		border-radius: var(--mf-button-radius);
 	}
 }
 
@@ -420,4 +493,106 @@ body[data-page="admin-network-firewall-custom"] :is(#cbi-firewall-custom textare
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	font-size: 12.5px;
 	line-height: 1.65;
+}
+
+/* The router clock is read-only. Keep both LuCI sync actions beside it. */
+body[data-page="admin-system-system"] #cbi-system-system > h3:first-child {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+body[data-page="admin-system-system"] #maincontent .cbi-value:has(#localtime) {
+	grid-column: 1 / -1;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 6px 16px;
+	border: 1px solid var(--mf-border);
+	border-radius: 12px;
+	background: var(--mf-card-subtle);
+	padding: 12px 14px;
+	margin-bottom: 6px;
+}
+
+body[data-page="admin-system-system"] #maincontent .cbi-value-field:has(> #localtime) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+body[data-page="admin-system-system"] #maincontent .cbi-value-field > #localtime {
+	flex: 1 1 196px;
+	width: auto;
+	min-width: 0;
+	padding: 0;
+	background: transparent;
+	color: var(--mf-ink);
+	border: 0;
+	font: 600 17px/1.4 var(--mf-font);
+	font-variant-numeric: tabular-nums;
+}
+
+#cbi-system-system #localtime + br {
+	display: none;
+}
+
+body[data-page="admin-system-system"] #maincontent #localtime ~ .control-group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	width: auto;
+}
+
+body[data-page="admin-system-system"] #maincontent #localtime ~ .control-group > .cbi-button {
+	margin: 0;
+	border-radius: 8px;
+	border: 1px solid var(--mf-border);
+	background: var(--mf-card);
+	color: var(--mf-ink);
+}
+
+body[data-page="admin-system-system"] #maincontent #localtime ~ .control-group > .cbi-button:hover {
+	color: var(--mf-info-fg);
+	border-color: var(--mf-accent);
+}
+
+@media (max-width: 800px) {
+	body[data-page="admin-system-system"] #maincontent #localtime ~ .control-group {
+		width: 100%;
+	}
+	body[data-page="admin-system-system"] #maincontent #localtime ~ .control-group > .cbi-button {
+		flex: 0 1 auto;
+		min-height: var(--mf-button-height);
+		font-size: 12px;
+		padding-inline: 7px;
+	}
+	body[data-page="admin-system-system"] #maincontent .cbi-value:has(#localtime) {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (max-width: 800px) {
+	body[data-page="admin-system-startup"] #maincontent .table[data-mf-table="cards"] :is(.td, td) :is(button, .btn, .cbi-button),
+	body[data-page="admin-system-flash"] #maincontent .cbi-section .cbi-value-field > :is(button, .btn, .cbi-button),
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section :is(input[type="text"], .mf-select-trigger, .btn, .cbi-button) {
+		min-height: var(--mf-button-height);
+		font-size: 12.5px;
+	}
+
+	body[data-page="admin-system-startup"] #maincontent .table[data-mf-table="cards"] :is(.td, td) :is(button, .btn, .cbi-button) {
+		padding-inline: 6px;
+	}
+
+	body[data-page="admin-system-flash"] #maincontent .cbi-value-field > :is(button, .btn, .cbi-button) {
+		width: auto;
+	}
+
+	body[data-page="admin-network-diagnostics"] #maincontent .cbi-section :is(.left, div[style*="width:30%"], div[style*="width: 30%"]) {
+		border-bottom: 1px solid var(--mf-border);
+		padding: 12px 0;
+	}
 }

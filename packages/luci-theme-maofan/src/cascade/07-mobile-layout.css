@@ -1,13 +1,18 @@
 
 /* Mobile Responsive Shell */
 @media (max-width: 800px) {
+	:root {
+		--mf-panel-padding: 14px;
+		--mf-panel-radius: 14px;
+		--mf-panel-gap: 12px;
+	}
 	body > header {
 		position: relative;
 		inset: auto;
 		width: 100%;
 		min-height: 56px;
-		padding: 10px 14px;
-		padding-top: max(10px, env(safe-area-inset-top));
+		padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+		padding-top: max(8px, env(safe-area-inset-top));
 		overflow: visible;
 		display: flex;
 		flex-direction: row;
@@ -38,7 +43,7 @@
 		padding-right: 0;
 	}
 	.mf-brand-name {
-		font-size: 18px;
+		font-size: clamp(14px, calc(7vw - 8px), 18px);
 		line-height: 1.25;
 		min-width: 0;
 		overflow: hidden;
@@ -108,7 +113,7 @@
 	}
 	#maincontent.container {
 		margin: 0;
-		padding: 14px 14px 16px;
+		padding: 14px max(12px, env(safe-area-inset-right)) 16px max(12px, env(safe-area-inset-left));
 		width: 100%;
 		flex: 1 0 auto;
 		box-sizing: border-box;
@@ -128,9 +133,7 @@
 		gap: 4px;
 	}
 	.cbi-section {
-		padding: 12px;
-		border-radius: 14px;
-		overflow-x: hidden;
+		overflow-x: clip;
 	}
 	.cbi-section .cbi-section {
 		padding: 10px 12px;
@@ -153,7 +156,7 @@
 		gap: 6px;
 	}
 	#maincontent .control-group:not(.mf-dashboard *):not(:has(> input, > select, > .cbi-select, > .mf-select, > .cbi-dropdown:not(.btn):not(.cbi-button))) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]) {
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		min-width: 0;
 		max-width: 100%;
 		margin-left: 0;
@@ -166,7 +169,7 @@
 	/* Firewall Status & floating/right-aligned page toolbars: prevent button collision with tabs */
 	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar-wrap,
 	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar,
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.mf-fw-controls *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
 	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) {
 		position: static !important;
 		float: none !important;
@@ -182,7 +185,7 @@
 		text-align: left !important;
 	}
 	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar,
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.mf-fw-controls *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal),
 	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) {
 		display: flex !important;
 		flex-wrap: wrap !important;
@@ -191,7 +194,7 @@
 		gap: 6px !important;
 	}
 	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #maincontent .mf-fw-toolbar > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]),
-	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]),
+	:is(body[data-page^="admin-status-iptables"], body[data-page^="admin-status-nftables"]) #view :is(p, div):has(> button, > .btn, > .cbi-button):not(.mf-fw-controls *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]),
 	#maincontent > :is(#view, form, .cbi-map) :is(.pull-right, [style*="float:right"], [style*="float: right"], [style*="margin-bottom:-"], [style*="margin-bottom: -"]):has(> button, > .btn, > .cbi-button):not(.mf-dashboard *):not(.cbi-section):not(.table):not(.tr):not(.td):not(.cbi-page-actions):not(.alert-message):not(.modal) > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]) {
 		flex: 1 1 calc(50% - 3px) !important;
 		min-width: 0 !important;
@@ -444,9 +447,9 @@
 		flex-direction: row;
 		flex-wrap: wrap;
 		align-items: stretch;
-		justify-content: flex-start;
-		gap: 6px;
-		padding-top: 9px !important;
+		justify-content: flex-end;
+		gap: 4px;
+		padding-top: 8px !important;
 		margin-top: 2px;
 		border-top: 1px solid var(--mf-border) !important;
 	}
@@ -459,10 +462,10 @@
 		display: flex;
 		width: 100%;
 		max-width: 100%;
-		align-items: stretch;
-		justify-content: flex-start;
+		align-items: center;
+		justify-content: flex-end;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 4px;
 	}
 	.table[data-mf-table="cards"] > .tr > .td.cbi-section-actions::before,
 	table.table[data-mf-table="cards"] > tbody > tr > td.cbi-section-actions::before,
@@ -475,9 +478,10 @@
 		flex: 0 0 100%;
 	}
 	.table[data-mf-table="cards"] :is(.td.cbi-section-actions, td.cbi-section-actions, .td[data-mf-action-cell="multi"], td[data-mf-action-cell="multi"]) :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"], input[type="reset"]):not(.drag-handle):not(.mf-drag-handle) {
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		min-width: 0;
 		max-width: 100%;
+		min-height: var(--mf-row-action-height);
 		margin: 0 !important;
 		white-space: normal !important;
 		overflow-wrap: break-word;
@@ -485,6 +489,8 @@
 		justify-content: center;
 	}
 	.table[data-mf-table="cards"] :is(.td.cbi-section-actions, td.cbi-section-actions) :is(.drag-handle, .mf-drag-handle) {
+		width: 40px;
+		min-height: 40px;
 		flex: 0 0 auto;
 	}
 	.table[data-mf-table="cards"] :is(.td[data-mf-btn-tile], td[data-mf-btn-tile]) {
@@ -657,6 +663,14 @@
 	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid] > .td[data-name="_stat"] {
 		grid-column: 2 / 3;
 	}
+	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid]:has(.mf-radio-fields) {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+		padding: 14px;
+	}
+	#maincontent #cbi-wireless-wifi-device .tr.cbi-section-table-row[data-sid]:has(.mf-radio-fields) > .td[data-name] {
+		grid-column: 1 / -1;
+	}
 	#maincontent #cbi-wireless-wifi-device .td[data-name="_badge"] > .center {
 		display: flex;
 	}
@@ -669,15 +683,15 @@
 	#maincontent #cbi-wireless-wifi-device .td[data-name="_badge"] .ifacebadge[data-mf-badge="signal"] {
 		white-space: nowrap;
 	}
-	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .td.cbi-section-actions > div {
+	#maincontent #cbi-wireless-wifi-device .td.cbi-section-actions > div {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		justify-content: flex-end;
+		gap: 4px;
 	}
 	#maincontent :is(#cbi-network-interface, #cbi-wireless-wifi-device) .td.cbi-section-actions :is(.cbi-button, .btn) {
-		flex: 1 1 4.5rem;
 		min-width: 0;
-		min-height: 44px;
+		min-height: var(--mf-row-action-height);
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
@@ -791,8 +805,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		padding: 12px;
+		padding: 10px;
 	}
+	table.mf-rt-stats > tbody { padding: 0; }
 	.mf-rt-stats > .tr,
 	.mf-rt-stats > tbody > tr,
 	.mf-rt-stats > tr {
@@ -839,6 +854,22 @@
 		gap: 3px;
 		margin-bottom: 12px;
 	}
+	#maincontent :is(ul.tabs, ul.cbi-tabmenu)[data-mf-more] {
+		--mf-fade-start: 0px;
+		--mf-fade-end: 0px;
+		mask-image: linear-gradient(to right, transparent 0, black var(--mf-fade-start), black calc(100% - var(--mf-fade-end)), transparent 100%);
+		scroll-padding-inline: 12px;
+		overscroll-behavior-inline: contain;
+	}
+	#maincontent :is(ul.tabs, ul.cbi-tabmenu):is([data-mf-more="left"], [data-mf-more="both"]) {
+		--mf-fade-start: 16px;
+	}
+	#maincontent :is(ul.tabs, ul.cbi-tabmenu):is([data-mf-more="right"], [data-mf-more="both"]) {
+		--mf-fade-end: 16px;
+	}
+	#maincontent ul.cbi-tabmenu:has(> li:nth-child(4)):not(:has(> li:nth-child(6))) > li a {
+		padding-inline: 6px;
+	}
 	ul.tabs::-webkit-scrollbar,
 	ul.cbi-tabmenu::-webkit-scrollbar {
 		display: none;
@@ -855,19 +886,13 @@
 		justify-content: center;
 		text-align: center;
 		box-sizing: border-box;
-		padding: 7px 11px;
+		padding: 5px 10px;
+		min-height: var(--mf-button-height);
 		font-size: 12.5px;
 		white-space: nowrap;
 	}
 	.td.cbi-section-actions > div {
 		flex-wrap: wrap;
-	}
-	.cbi-page-actions {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 8px;
-		padding: 12px 14px;
 	}
 	.cbi-page-actions > * {
 		float: none !important;
@@ -932,17 +957,42 @@
 		min-width: 0;
 		width: auto;
 	}
-	.cbi-page-actions {
-		justify-content: stretch;
+	/* A switch and its label share one row, with any explanation underneath. */
+	.cbi-value:has(> .cbi-value-field > .cbi-checkbox:only-child),
+	.cbi-value:has(> .cbi-value-field > .cbi-checkbox:first-child + .cbi-value-description:last-child) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 4px 12px;
+	}
+	.cbi-value > .cbi-value-field:has(> .cbi-checkbox:only-child),
+	.cbi-value > .cbi-value-field:has(> .cbi-checkbox:first-child + .cbi-value-description:last-child) {
+		display: contents;
+	}
+	.cbi-value-field > .cbi-checkbox + .cbi-value-description {
+		grid-column: 1 / -1;
+	}
+	.cbi-value-field > .cbi-checkbox {
+		min-height: 36px;
+	}
+	.cbi-value .cbi-value-field :is(input[type="text"], input[type="search"], input[type="number"], input[type="password"]):not(.mf-native-select-hidden),
+	.mf-select-menu input.mf-select-search {
+		min-height: 42px;
+		font-size: 16px;
+	}
+	.cbi-value-field .mf-select.mf-select-cbi .mf-select-trigger,
+	.cbi-value-field .control-group:has(input, .mf-select, select) > :is(button, .btn, .cbi-button),
+	.cbi-value-field .cbi-dropdown:not(.btn):not(.cbi-button),
+	.mf-select-menu .mf-select-opt {
+		min-height: 42px;
+		font-size: 14px;
+	}
+	.cbi-value .cbi-value-field > .cbi-value-description {
+		font-size: 12.5px;
 	}
 	.cbi-page-actions > :is(button, input, .btn, .cbi-button, .cbi-dropdown),
-	.cbi-page-actions > form > :is(button, input, .btn, .cbi-button, .cbi-dropdown) {
-		flex: 1 1 calc(50% - 4px);
-		min-width: 0;
-		max-width: 100%;
-	}
 	.cbi-section-create > :is(button, .btn, .cbi-button, input[type="button"], input[type="submit"]) {
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		min-width: 0;
 		max-width: 100%;
 	}
@@ -969,7 +1019,7 @@
 	}
 	.modal > .button-row > :is(button, .btn, .cbi-button),
 	.modal > .right:last-child > :is(button, .btn, .cbi-button) {
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		min-width: 0;
 		max-width: 100%;
 		margin: 0;
@@ -1001,10 +1051,12 @@
 	}
 }
 
-@media (max-width: 420px) {
-	#maincontent #cbi-network-interface .td.cbi-section-actions > div {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 355px) {
+	body > header {
+		column-gap: 4px;
+	}
+	.mf-brand-wrap {
+		gap: 4px;
 	}
 }
 

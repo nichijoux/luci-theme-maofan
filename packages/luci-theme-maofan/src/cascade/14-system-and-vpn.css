@@ -74,7 +74,15 @@ body[data-page="admin-system-crontab"] textarea {
 	line-height: 1.65;
 }
 
-/* System → Scheduled Tasks (Crontab) Visual Workbench + Raw Editor */
+/* System → Scheduled Tasks (Crontab) */
+body[data-page="admin-system-crontab"] #maincontent .cbi-section:has(.mf-cron-shell) {
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	padding: 0;
+	overflow: visible;
+}
+
 body[data-page="admin-system-crontab"] #maincontent .mf-cron-shell {
 	display: flex;
 	flex-direction: column;
@@ -106,9 +114,9 @@ body[data-page="admin-system-crontab"] #maincontent .mf-cron-bar-right {
 }
 
 body[data-page="admin-system-crontab"] #maincontent button.mf-cron-primary-btn {
-	height: 34px;
-	min-height: 34px;
-	padding: 0 14px;
+	height: var(--mf-button-height);
+	min-height: var(--mf-button-height);
+	padding: 0 var(--mf-button-padding);
 	margin: 0;
 	border-radius: 9px;
 	border: 1px solid var(--mf-primary) !important;
@@ -432,11 +440,71 @@ body[data-page="admin-system-crontab"] #maincontent .mf-cron-item:hover {
 	background: var(--mf-card-subtle);
 }
 
-body[data-page="admin-system-crontab"] #maincontent .mf-cron-item.is-disabled {
-	opacity: 0.65;
+body[data-page="admin-system-crontab"] #maincontent .mf-cron-item.is-disabled .mf-cron-human {
+	color: var(--mf-muted);
+}
+
+body[data-page="admin-system-crontab"] #maincontent .mf-cron-undo {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 14px;
+	font-size: 13px;
+	background: var(--mf-card-subtle);
+	border-bottom: 1px solid var(--mf-border);
+}
+
+body[data-page="admin-system-crontab"] #maincontent .mf-cron-undo > span {
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+
+body[data-page="admin-system-crontab"] #maincontent .mf-cron-switch > input:focus-visible + .mf-cron-switch-track {
+	outline: 2px solid var(--mf-accent);
+	outline-offset: 3px;
+}
+
+body[data-page="admin-system-crontab"] #maincontent .mf-cron-builder {
+	scroll-margin-block: 76px 20px;
+}
+
+body[data-page="admin-system-crontab"] #maincontent .mf-cron-card-title[tabindex="-1"]:focus {
+	outline: none;
+}
+
+body[data-page="admin-system-crontab"] #maincontent .mf-cron-card-head button.mf-fw-reset-btn {
+	width: 40px;
+	height: 40px;
+	font-size: 20px;
+	border: 0;
+	background: transparent;
+}
+
+body[data-page="admin-system-crontab"] #maincontent:has(.mf-cron-visual-pane:not([hidden]) .mf-cron-builder:not([hidden])) .mf-form-actions {
+	position: static;
+}
+
+@media (min-width: 801px) {
+	.mf-cron-sched-seg {
+		align-self: start;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.mf-cron-builder, .mf-cron-undo, .mf-cron-raw-card {
+		animation: mf-cron-in .24s var(--mf-spring);
+	}
+}
+
+@keyframes mf-cron-in {
+	from { opacity: 0; transform: translateY(-6px); }
+	to { opacity: 1; transform: translateY(0); }
 }
 
 body[data-page="admin-system-crontab"] #maincontent .mf-cron-switch {
+	min-height: 40px;
 	position: relative;
 	flex: 0 0 auto;
 	display: inline-flex;
@@ -473,7 +541,7 @@ body[data-page="admin-system-crontab"] #maincontent .mf-cron-switch-track::after
 	border-radius: 999px;
 	background: #ffffff;
 	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
-	transition: transform 0.16s ease;
+	transition: transform .22s var(--mf-spring);
 }
 
 body[data-page="admin-system-crontab"] #maincontent .mf-cron-switch > input:checked + .mf-cron-switch-track {
@@ -485,7 +553,7 @@ body[data-page="admin-system-crontab"] #maincontent .mf-cron-switch > input:chec
 }
 
 body[data-page="admin-system-crontab"] #maincontent .mf-cron-item-main {
-	flex: 1 1 auto;
+	flex: 1 1 0;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
@@ -592,6 +660,7 @@ body[data-page="admin-system-crontab"] #maincontent .mf-cron-raw-snippets {
 }
 
 body[data-page="admin-system-crontab"] #maincontent .mf-cron-syntax-help {
+	white-space: pre-wrap;
 	padding: 9px 14px;
 	background: var(--mf-info-bg);
 	border-bottom: 1px solid var(--mf-border);
@@ -746,7 +815,7 @@ body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.tab
 
 	body[data-page="admin-system-crontab"] #maincontent .mf-cron-bar-right {
 		width: 100%;
-		justify-content: space-between;
+		justify-content: flex-start;
 	}
 
 	body[data-page="admin-system-crontab"] #maincontent .mf-status-card {
@@ -767,15 +836,38 @@ body:is([data-page^="admin-vpn"], [data-page="admin-status-wireguard"]) :is(.tab
 
 	body[data-page="admin-system-crontab"] #maincontent .mf-cron-item {
 		flex-wrap: wrap;
-		align-items: flex-start;
+		align-items: center;
 		gap: 10px 12px;
 		padding: 12px 14px;
 	}
 
 	body[data-page="admin-system-crontab"] #maincontent .mf-cron-item-actions {
 		width: 100%;
-		padding-top: 8px;
-		border-top: 1px solid var(--mf-border);
+		justify-content: flex-end;
+		padding-top: 0;
+	}
+
+	body[data-page="admin-system-crontab"] #maincontent .mf-cron-bar-right .mf-cron-primary-btn {
+		margin-left: auto;
+	}
+
+	body[data-page="admin-system-crontab"] #maincontent .mf-cron-sched-seg {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	body[data-page="admin-system-crontab"] #maincontent .mf-cron-builder-btns {
+		justify-content: flex-end;
+	}
+
+	body[data-page="admin-system-crontab"] #maincontent .mf-cron-shell button {
+		min-height: var(--mf-button-height);
+		font-size: 12.5px;
+	}
+
+	body[data-page="admin-system-crontab"] #maincontent .mf-cron-num-field input[type="number"] {
+		min-height: 42px;
+		font-size: 16px;
 	}
 
 	body[data-page="admin-system-crontab"] #maincontent button.mf-cron-item-btn {

@@ -102,6 +102,21 @@ test('OUI checkbox persists explicit opt-in and false independently of other set
 	assert.equal(fixture.requests[0].oui_icons, false, 'missing preference must not opt in');
 });
 
+test('a pending save applies globally without closing or relabelling a reopened dialog', async () => {
+	let resolve;
+	const fixture = mount(new Promise(done => { resolve = done; }));
+	fixture.view.open({ brand_title: 'Office' });
+	const pending = fixture.save.onclick();
+	fixture.view.close();
+	fixture.view.open({ brand_title: 'Home' });
+	resolve({ ok: true, settings: { brand_title: 'Office' } });
+	await pending;
+	assert.deepEqual(fixture.applied, [{ brand_title: 'Office' }]);
+	assert.equal(fixture.feedback.style.display, 'none');
+	assert.equal(fixture.save.disabled, false);
+	assert.equal(fixture.view.isOpen(), true);
+});
+
 test('ubus errors and invalid replies never apply settings', async () => {
 	for (const response of [6, {}, { ok: false, error: '拒绝写入' }]) {
 		const fixture = mount(response);

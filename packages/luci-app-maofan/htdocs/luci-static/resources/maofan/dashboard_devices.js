@@ -12,6 +12,24 @@ var setText = dom.setText;
 var svgNode = dom.svgNode;
 var icon = icons.icon;
 var DEFAULT_VISIBLE_DEVICES = 6;
+// Sort the whole result before folding. A missing reading always follows real values.
+function sortedClients(list, sort, period, available) {
+	if (!sort) return list;
+	function value(item) {
+		if (sort.key === 'seen') return item.client.last_seen;
+		if (sort.key !== 'total') return item[sort.key];
+		var pair = period === 'today' ? item.todayT : item.t;
+		var sum = pair && pair.rx + pair.tx;
+		return available || sum > 0 ? sum : null;
+	}
+	return list.slice().sort(function(a, b) {
+		var left = value(a), right = value(b);
+		if (left == null || right == null)
+			return Number(left == null) - Number(right == null);
+		return (left - right) * sort.direction;
+	});
+}
+
 function create(ui, rowMap, onOpen) {
 	var animGen = 0;
 	var activeAnims = [];
@@ -151,6 +169,20 @@ function create(ui, rowMap, onOpen) {
 		var prevCollapsing = new Set(collapsingMacs);
 		clearAnimations(false);
 
+		var sort = options.sort;
+		Object.keys(ui.sortButtons || {}).forEach(function(key) {
+			var button = ui.sortButtons[key];
+			var active = sort && sort.key === key;
+			var direction = active && sort.direction === 1 ? 'ascending' : 'descending';
+			if (active)
+				button.parentNode.setAttribute('aria-sort', direction);
+			else
+				button.parentNode.removeAttribute('aria-sort');
+			var action = !active ? '降序排列' : sort.direction === -1 ? '升序排列' : '恢复默认排序';
+			dom.setTooltip(button, action, 'top');
+			button.setAttribute('aria-label', button.textContent + '，' + action);
+		});
+		list = sortedClients(list, sort, trafficPeriodMode, accountingAvailable);
 		var limit = showAllDevices ? list.length : DEFAULT_VISIBLE_DEVICES;
 		var visible = list.slice(0, limit);
 		var activeMacs = new Set();
@@ -179,7 +211,7 @@ function create(ui, rowMap, onOpen) {
 			entry.tr.classList.toggle('mf-row-offline', isOfflineTab);
 			setText(entry.nameStrong, d.client.name);
 			setText(entry.ipSmall, d.client.ip || d.client.mac);
-			entry.tr.setAttribute('aria-label', (d.client.name || d.client.mac) + '，' + (d.client.ip || d.client.mac) + '，点击查看终端详情');
+			entry.tr.setAttribute('aria-label', (d.client.name || d.client.mac) + '，' + (d.client.ip || d.client.mac) + '，查看设备详情');
 
 			var rawAccess = d.client.access || d.client.device || '';
 			var isWifi = rawAccess.indexOf('Wi-Fi') !== -1;
@@ -257,6 +289,7 @@ function create(ui, rowMap, onOpen) {
 		if (!keepDuringCollapse)
 			pruneRemoved();
 
+		var focus = document.activeElement;
 		var cursor = tbody.firstChild;
 		orderedNodes.forEach(function(node) {
 			if (cursor === node) {
@@ -271,12 +304,15 @@ function create(ui, rowMap, onOpen) {
 			cursor = next;
 		}
 
-		if (list.length > DEFAULT_VISIBLE_DEVICES) {
+		if (focus && document.activeElement !== focus && desiredNodes.indexOf(focus) !== -1)
+			focus.focus({ preventScroll: true });
+
+		if (!options.filtered && list.length > DEFAULT_VISIBLE_DEVICES) {
 			ui.toggleMoreBtn.style.display = '';
 			ui.toggleMoreBtn.setAttribute('aria-expanded', showAllDevices ? 'true' : 'false');
 			setText(
 				ui.toggleMoreBtn,
-				showAllDevices ? '收起列表' : ('展开全部' + (isOfflineTab ? '离线' : '在线') + '客户端（共 ' + list.length + ' 台）')
+				showAllDevices ? '收起列表' : ('查看全部 ' + list.length + ' 台')
 			);
 		} else {
 			ui.toggleMoreBtn.style.display = 'none';
@@ -284,7 +320,7 @@ function create(ui, rowMap, onOpen) {
 		}
 
 		if (ui.rowBottom)
-			ui.rowBottom.classList.toggle('is-aligned', !showAllDevices);
+			ui.rowBottom.classList.toggle('is-aligned', !showAllDevices && !options.filtered && visible.length >= 5);
 
 		if (keepDuringCollapse) {
 			removedEntries.forEach(function(item) { item.entry.tr.style.display = 'none'; });

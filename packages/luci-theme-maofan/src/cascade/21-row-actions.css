@@ -1,0 +1,68 @@
+/* LuCI and plugins assign their own colors and widths to row actions.
+ * Normalize only recognized action groups, never form inputs or drop-downs. */
+:is(#maincontent, #modal_overlay) :is(.cbi-section-actions, [data-mf-action-cell], [data-mf-btn-tile], .mf-cron-item-actions, .mf-cron-undo) [data-mf-action] {
+	--action-ink: var(--mf-muted);
+	--action-fill: transparent;
+	--action-hover: var(--mf-muted-bg);
+	--action-hover-ink: var(--mf-ink);
+	flex: 0 1 auto !important;
+	margin: 0;
+	width: auto;
+	min-width: 0;
+	min-height: var(--mf-row-action-height) !important;
+	height: auto;
+	padding: 4px 8px !important;
+	border: 0 !important;
+	border-radius: var(--mf-button-radius);
+	background: var(--action-fill) !important;
+	color: var(--action-ink) !important;
+	font-size: 12px;
+	font-weight: 550;
+	box-shadow: none !important;
+}
+
+:is(#maincontent, #modal_overlay) :is(.cbi-section-actions, .mf-cron-item-actions, [data-mf-action-cell]) [data-mf-action]:is([data-mf-action="edit"], [data-mf-action="add"], [data-mf-action="install"], .cbi-button-edit) {
+	--action-fill: var(--mf-info-bg);
+	--action-ink: var(--mf-info-fg);
+	--action-hover: var(--mf-accent);
+	--action-hover-ink: var(--mf-card);
+}
+
+:is(#maincontent, #modal_overlay) :is(.cbi-section-actions, [data-mf-btn-tile]) [data-mf-action].cbi-button-positive:not([data-mf-action="install"]) {
+	--action-ink: var(--mf-ok-fg);
+	--action-fill: var(--mf-ok-bg);
+}
+
+:is(#maincontent, #modal_overlay) :is(.cbi-section-actions, .mf-cron-item-actions, [data-mf-action-cell], [data-mf-btn-tile]) [data-mf-action]:is([data-mf-action="remove"], .cbi-button-remove, .is-danger, .cbi-button-negative:not([data-mf-action="stop"])) {
+	--action-ink: var(--mf-danger-fg);
+	--action-hover-ink: var(--mf-danger-fg);
+	--action-hover: var(--mf-danger-bg);
+}
+
+:is(#maincontent, #modal_overlay) :is(.cbi-section-actions, [data-mf-action-cell], [data-mf-btn-tile], .mf-cron-item-actions, .mf-cron-undo) [data-mf-action]:hover:not(:disabled) {
+	background: var(--action-hover) !important;
+	color: var(--action-hover-ink) !important;
+}
+
+@media (max-width: 365px) {
+	#maincontent :is(.cbi-section-actions, .mf-cron-item-actions) [data-mf-action] {
+		padding-inline: 6px !important;
+		gap: 4px;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-mf-action]:active:not(:disabled) {
+		scale: .955;
+		transition-duration: .09s;
+	}
+	.mf-action-icon {
+		transition: transform .26s var(--mf-spring);
+	}
+	[data-mf-action]:is([data-mf-action="reset"], [data-mf-action="reload"]):hover .mf-action-icon {
+		transform: rotate(-22deg);
+	}
+	[data-mf-action="edit"]:hover .mf-action-icon {
+		transform: translate(1px, -1px);
+	}
+}

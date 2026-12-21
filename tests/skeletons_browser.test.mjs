@@ -35,6 +35,13 @@ const PAGE_CASES = [
 	['admin-system-crontab', 'crontab', '.mf-skel-cron-row'],
 	['admin-network-diagnostics', 'diagnostics', '.mf-skel-diag-grid'],
 	['admin-network-firewall', 'table-list', '.mf-skel-tr'],
+	['admin-status-logs-syslog', 'logs', '.mf-skel-log-body'],
+	['admin-network-wireless', 'network-cards', '.mf-skel-radio-row'],
+	['admin-system-flash', 'backup', '.mf-skel-dropzone'],
+	['admin-system-filetransfer', 'file-transfer', '.mf-skel-transfer'],
+	['admin-services-passwall-settings', 'service', '.mf-skel-service-grid'],
+	['admin-network-turboacc', 'service', '.mf-skel-service-status'],
+	['admin-system-ttyd', 'embedded', '.mf-skel-embedded'],
 	['admin-system-system', 'form-settings', '.mf-skel-form-row'],
 	['admin-services-customapp', 'form-settings', '.mf-skel-form-row']
 ];
@@ -93,6 +100,7 @@ test('page-adapted view skeletons replace #view spinner cleanly across layouts, 
 <main id="maincontent" class="container">
 	<div id="view"><div class="spinning">正在加载视图…</div></div>
 </main>
+<footer><span>LuCI</span></footer>
 <script>${themeJs.replace(/<\/script>/gi, '<\\/script>')}</script>
 </body>
 </html>`);
@@ -136,6 +144,8 @@ test('page-adapted view skeletons replace #view spinner cleanly across layouts, 
 				hasMarker: !!markerEl,
 				barW: bar ? bar.getBoundingClientRect().width : 0,
 				barH: bar ? bar.getBoundingClientRect().height : 0,
+				height: el.querySelector('.mf-page-skel').clientHeight,
+				available: document.querySelector('footer').getBoundingClientRect().top - 48,
 				overflow: document.documentElement.scrollWidth > window.innerWidth
 			};
 		})()`);
@@ -147,6 +157,7 @@ test('page-adapted view skeletons replace #view spinner cleanly across layouts, 
 		assert.equal(desktop.hasMarker, true, `${page}: renders ${marker}`);
 		assert.ok(desktop.barW > 0 && desktop.barH > 0, `${page}: shimmer bars visible`);
 		assert.equal(desktop.overflow, false, `${page}: desktop fits viewport`);
+		assert.ok(desktop.height > 600 && Math.abs(desktop.height - desktop.available) < 2, `${page}: fills the desktop content area`);
 	}
 
 	// Verify mobile (375px and 320px) + dark mode overflow & geometry across representative layouts
@@ -165,12 +176,18 @@ test('page-adapted view skeletons replace #view spinner cleanly across layouts, 
 				return {
 					page: document.body.getAttribute('data-page'),
 					layout: el && el.getAttribute('data-mf-skel'),
+					columnWidth: el.querySelector('.mf-skel-cg-node, .mf-skel-log-line')?.offsetWidth,
+					height: el.querySelector('.mf-page-skel').clientHeight,
+					available: document.querySelector('footer').getBoundingClientRect().top - el.getBoundingClientRect().top - 16,
 					overflow: document.documentElement.scrollWidth > window.innerWidth
 				};
 			})()`);
 			assert.equal(mobile.page, page, `${page}/${width}: page set`);
 			assert.equal(mobile.layout, layout, `${page}/${width}: mobile dark layout`);
+			if (layout === 'connections-graph' || layout === 'logs')
+				assert.ok(mobile.columnWidth > 60, `${page}/${width}: graph nodes and log lines have usable width`);
 			assert.equal(mobile.overflow, false, `${page}/${width}: no horizontal overflow`);
+			assert.ok(mobile.height > 500 && Math.abs(mobile.height - mobile.available) < 2, `${page}/${width}: fills the mobile content area`);
 		}
 	}
 });

@@ -212,7 +212,24 @@ html[data-darkmode="true"] .mf-ov-ring-card.tone-cache {
 	}
 }
 
-@container (max-width: 479px) {
+@container (max-width: 530px) {
+	.mf-ov-rings {
+		gap: 10px;
+	}
+	.mf-ov-ring-card {
+		padding: 10px;
+		gap: 9px;
+	}
+	.mf-ov-ring-svg {
+		width: 46px;
+		height: 46px;
+	}
+	.mf-ov-ring-label {
+		overflow-wrap: anywhere;
+	}
+}
+
+@container (max-width: 370px) {
 	.mf-ov-rings {
 		gap: 10px;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -319,5 +336,125 @@ html[data-darkmode="true"] .mf-ov-ring-card.tone-cache {
 	.mf-ov-ring-card,
 	.mf-ov-ring-arc {
 		transition: none;
+	}
+}
+
+/* Pair the native system section with memory/storage only when both are present.
+ * The DOM stays in LuCI order so its refresh logic can replace each table. */
+body[data-page="admin-status-overview"] #maincontent .table[data-mf-table="kv"] :is(td, .td):last-child {
+	color: var(--mf-ink);
+	font-weight: 600;
+}
+
+body[data-page="admin-status-overview"] #maincontent .table[data-mf-table="kv"] :is(td, .td):first-child {
+	color: var(--mf-muted);
+	font-weight: 400;
+}
+
+@media (min-width: 801px) {
+	body[data-page="admin-status-overview"] #maincontent .table[data-mf-table="kv"] :is(td, .td) {
+		font-size: 13px;
+		padding: 8px 0;
+		overflow-wrap: anywhere;
+	}
+	body[data-page="admin-status-overview"] #maincontent .table[data-mf-table="kv"] :is(td, .td):last-child {
+		text-align: right;
+	}
+}
+
+@media (min-width: 1121px) {
+	body[data-page="admin-status-overview"] :is(#view, #view > div, .cbi-map):has(> .cbi-section + [data-mf-ov-rings="memory"] + :is([data-mf-ov-rings="storage"], [data-mf-ov-ports])) {
+		display: grid;
+		grid-template-columns: minmax(0, 1.14fr) minmax(392px, 1fr);
+		column-gap: var(--mf-panel-gap);
+	}
+
+	body[data-page="admin-status-overview"] :where(#view, #view > div, .cbi-map):has(> [data-mf-ov-rings]) > * {
+		grid-column: 1 / -1;
+		min-width: 0;
+	}
+
+	body[data-page="admin-status-overview"] .cbi-section:has(+ [data-mf-ov-rings="memory"] + :is([data-mf-ov-rings="storage"], [data-mf-ov-ports])) {
+		grid-column: 1;
+		grid-row: span 2;
+	}
+
+	body[data-page="admin-status-overview"] :is(#view, #view > div, .cbi-map) > .cbi-section:is([data-mf-ov-rings], [data-mf-ov-ports]) {
+		grid-column: 2;
+	}
+
+	body[data-page="admin-status-overview"] .mf-ov-rings {
+		height: calc(100% - 34px);
+		align-content: stretch;
+	}
+}
+
+/* Port status from ImmortalWrt's optional overview module. */
+.mf-ov-port-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 76px), 1fr)) !important;
+	gap: 10px !important;
+	margin: 0 !important;
+}
+
+.mf-ov-port-grid > div {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	max-width: none !important;
+	min-width: 0;
+	width: 100% !important;
+	margin: 0 !important;
+	border: 1px solid var(--mf-border);
+	border-radius: 11px;
+	background: var(--mf-card-subtle);
+	overflow: hidden;
+	box-sizing: border-box;
+}
+
+.mf-ov-port-grid > div > div {
+	width: auto !important;
+	min-width: 0;
+	border: none !important;
+	border-radius: 0 !important;
+	box-sizing: border-box;
+}
+
+.mf-ov-port-grid > div > div:first-child {
+	font-size: 12px;
+	line-height: 22px;
+	height: 22px !important;
+	font-weight: 600;
+}
+
+.mf-ov-port-grid > div > div:first-child:is([style*="greenyellow" i], [style*="173, 255, 47"]) {
+	background: var(--mf-ok-bg) !important;
+	color: var(--mf-ok-fg) !important;
+}
+
+.mf-ov-port-grid > div > div:last-child {
+	flex: 1;
+	color: var(--mf-ink);
+	font-size: 12px;
+}
+
+@container (min-width: 281px) and (max-width: 651px) {
+	#maincontent .mf-ov-rings[data-count="5"] {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.mf-ov-rings[data-count="5"] > .mf-ov-ring-card:last-child {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (min-width: 1121px) {
+	body[data-page="admin-status-overview"] .cbi-section:has(+ [data-mf-ov-rings="memory"]) > div:has(> .table[data-mf-table="kv"]) {
+		height: calc(100% - 36px);
+	}
+
+	body[data-page="admin-status-overview"] .cbi-section:has(+ [data-mf-ov-rings="memory"]) > div > .table[data-mf-table="kv"] {
+		height: 100%;
+		margin: 0;
 	}
 }

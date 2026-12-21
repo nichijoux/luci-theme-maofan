@@ -126,7 +126,7 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 					uploadedBytes += file.size || 0;
 					setProgress(label, uploadedBytes * 100 / totalSize);
 				}
-				setProgress('上传完成，正在安装 ' + files.length + ' 个软件包…', 100);
+				setProgress('正在安装 ' + files.length + ' 个软件包…', 100);
 				installing = true;
 				result = await fs.exec_direct(command, ['install'].concat(paths), 'json');
 				if (!result || !Number.isInteger(result.code)) {
@@ -199,17 +199,18 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 			var errorText = '';
 			var dragDepth = createDragDepth();
 
-			var titlePrefix = E('span', { 'class': 'mf-dz-title-prefix' }, text('将 .ipk 软件包拖到此处，或 '));
-			var titleLink = E('span', { 'class': 'mf-dz-link' }, text('点击选择文件'));
+			var titlePrefix = E('span', { 'class': 'mf-dz-title-prefix' }, text('拖入或 '));
+			var titleLink = E('span', { 'class': 'mf-dz-link' }, text('选择软件包'));
 			var titleEl = E('div', { 'class': 'mf-dz-title' }, [titlePrefix, titleLink]);
-			var subEl = E('div', { 'class': 'mf-dz-sub' }, text('支持单选或多选 .ipk 文件，可分批拖入追加'));
+			var subEl = E('div', { 'class': 'mf-dz-sub' }, text('.ipk 文件，可多选'));
 			var icoBox = E('div', { 'class': 'mf-dz-ico-box' }, [
 				makeSvg(THEME_ICON_PATHS.upload, 'mf-dz-svg')
 			]);
 			var emptyWrap = E('div', { 'class': 'mf-dz-empty' }, [icoBox, titleEl, subEl]);
 
 			var summaryTitle = E('div', { 'class': 'mf-dz-file-name' });
-			var summarySub = E('div', { 'class': 'mf-dz-file-size' }, text('点击或继续拖入可追加更多 .ipk 软件包'));
+			var summarySub = E('div', { 'class': 'mf-dz-file-size' });
+			var summarySize = '';
 			var addMoreBtn = E('button', {
 				'type': 'button',
 				'class': 'mf-dz-act-btn',
@@ -247,7 +248,7 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 				'class': 'mf-dropzone mf-upload-dropzone mf-pkg-dropzone',
 				'role': 'button',
 				'tabindex': '0',
-				'aria-label': '拖拽 .ipk 软件包到此处，或点击选择文件'
+				'aria-label': '选择 .ipk 软件包，可多选'
 			}, [emptyWrap, summaryWrap, errEl]);
 
 			var list = E('ul', { 'class': 'mf-package-upload-list', 'style': 'display:none' });
@@ -267,13 +268,13 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 			function setDragActive(on) {
 				zone.classList.toggle('is-dragover', on);
 				if (on) {
-					titlePrefix.textContent = '松开鼠标即可添加软件包';
+					titlePrefix.textContent = '松开以添加软件包';
 					titleLink.style.display = 'none';
-					summarySub.textContent = '松开鼠标即可追加到安装列表';
+					summarySub.textContent = '松开以追加';
 				} else {
-					titlePrefix.textContent = '将 .ipk 软件包拖到此处，或 ';
+					titlePrefix.textContent = '拖入或 ';
 					titleLink.style.display = '';
-					summarySub.textContent = '点击或继续拖入可追加更多 .ipk 软件包';
+					summarySub.textContent = summarySize;
 				}
 			}
 
@@ -284,7 +285,9 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 				emptyWrap.style.display = count > 0 ? 'none' : '';
 				summaryWrap.style.display = count > 0 ? 'flex' : 'none';
 				if (count > 0)
-					summaryTitle.textContent = '已选择 ' + count + ' 个软件包 · 共 ' + formatFileSize(totalBytes);
+					summaryTitle.textContent = count + ' 个软件包';
+				summarySize = count ? formatFileSize(totalBytes) : '';
+				summarySub.textContent = summarySize;
 
 				if (errorText) {
 					errEl.textContent = errorText;
@@ -345,7 +348,7 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 						pending.push(file);
 				});
 				if (invalid.length) {
-					errorText = '仅支持非空 .ipk 文件，已忽略：' + invalid.slice(0, 3).join('、')
+					errorText = '仅支持非空 .ipk 文件。已忽略 ' + invalid.slice(0, 3).join('、')
 						+ (invalid.length > 3 ? (' 等 ' + invalid.length + ' 个文件') : '');
 				} else {
 					errorText = '';
@@ -408,7 +411,7 @@ function mountThemePackageUpload(observeLuciContainers, createSvgEl) {
 			zone._mfSetDrag = setDragActive;
 
 			var modal = ui.showModal('上传软件包', [
-				E('p', { 'class': 'mf-upload-desc' }, text('请选择或拖入一个或多个来自可信来源的 .ipk 软件包。')),
+				E('p', { 'class': 'mf-upload-desc' }, text('仅安装来源可信的软件包。')),
 				input,
 				zone,
 				list,

@@ -407,33 +407,6 @@ html[data-darkmode="true"] .zonebadge[data-mf-zone="custom"] {
  * Network → Interfaces (admin-network-network)
  * Compact interface overview, tidy device table and soft status labels.
  * ============================================================================ */
-/* Left column: tightened iface box with centered icon and mono device text */
-body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacebox"] {
-	width: 1%;
-	white-space: nowrap;
-	padding-right: 6px;
-	vertical-align: middle;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .td[data-name="_ifacebox"] .ifacebox {
-	min-width: 112px;
-	max-width: 168px;
-	margin: 0;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox .ifacebox-head {
-	padding: 6px 8px;
-	font-size: 11.5px;
-	text-align: center;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body {
-	align-items: center;
-	justify-content: center;
-	line-height: 1.4;
-	text-align: center;
-}
-
 body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body,
 body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > div,
 body[data-page="admin-network-network"] #cbi-network-interface .ifacebox-body > span:not(.mf-luci-ico),
@@ -475,7 +448,7 @@ body[data-page="admin-network-network"] .ifacebadge.large > span strong {
 }
 
 .mf-interface-status-group {
-	flex: 1 1 9.25rem;
+	flex: 1 1 11.5rem;
 	min-width: 0;
 	padding: 6px 9px;
 	border: 1px solid var(--mf-border);
@@ -484,11 +457,11 @@ body[data-page="admin-network-network"] .ifacebadge.large > span strong {
 }
 
 .mf-interface-status-group[data-group="traffic"] {
-	flex-basis: 10.25rem;
+	flex-basis: 12rem;
 }
 
 .mf-interface-status-group[data-group="address"] {
-	flex-basis: 14rem;
+	flex-basis: 11.5rem;
 }
 
 .mf-interface-status-group[data-group="notes"] {
@@ -513,31 +486,6 @@ body[data-page="admin-network-network"] .ifacebadge.large > span strong {
 .mf-interface-status-row .nowrap {
 	white-space: normal;
 	overflow-wrap: anywhere;
-}
-
-/* Right column: compact vertical-safe action buttons (reboot / stop / edit / delete) */
-body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions {
-	white-space: nowrap;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions > div {
-	gap: 5px;
-	justify-content: flex-end;
-}
-
-body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions .cbi-button,
-body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions .btn {
-	min-height: 29px;
-	padding: 4px 10px;
-	font-size: 12px;
-	border-radius: 8px;
-}
-
-@media (min-width: 801px) and (max-width: 1050px) {
-	body[data-page="admin-network-network"] #cbi-network-interface .td.cbi-section-actions > div {
-		display: grid;
-		grid-template-columns: repeat(2, auto);
-	}
 }
 
 /* Device tab & auxiliary network tables: bold mono name, soft mono details */
@@ -959,4 +907,253 @@ body[data-page="admin-network-hosts"] :is(.td, td).cbi-section-actions :is(.cbi-
 	padding: 4px 10px;
 	font-size: 12px;
 	border-radius: 8px;
+}
+
+/* A native interface row presents the same information as the dashboard WAN card.
+ * Only opt in when LuCI exposes its standard pair of interface/status columns. */
+#maincontent #cbi-network-interface:has(.td[data-name="_ifacebox"] ~ .td[data-name="_ifacestat"]) {
+	container: mf-interfaces / inline-size;
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	padding: 0;
+	overflow: visible;
+}
+
+#maincontent #cbi-network-interface .table:has(.td[data-name="_ifacebox"] ~ .td[data-name="_ifacestat"]) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 304px), 1fr));
+	gap: var(--mf-panel-gap);
+	overflow: visible;
+	width: 100%;
+}
+
+/* Balance a group of four without leaving a single card below three. */
+@container mf-interfaces (min-width: 624px) and (max-width: 1263px) {
+	#maincontent #cbi-network-interface .table:has(.td[data-name="_ifacestat"]):has(.cbi-section-table-row:nth-child(4 of .cbi-section-table-row)):not(:has(.cbi-section-table-row:nth-child(5 of .cbi-section-table-row))) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+#maincontent #cbi-network-interface table:has(.td[data-name="_ifacebox"] ~ .td[data-name="_ifacestat"]) > tbody {
+	display: contents;
+}
+
+#maincontent #cbi-network-interface .table:has(.td[data-name="_ifacebox"] ~ .td[data-name="_ifacestat"]) .tr:is(.table-titles, .cbi-section-table-titles, .cbi-section-table-descr) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+#maincontent #cbi-network-interface .table .tr:has(> .td[data-name="_ifacebox"] ~ .td[data-name="_ifacestat"]) {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: start;
+	gap: 0;
+	margin: 0;
+	min-width: 0;
+	box-sizing: border-box;
+	border: 1px solid var(--mf-border);
+	border-radius: var(--mf-panel-radius);
+	background: var(--mf-card);
+	box-shadow: var(--mf-shadow);
+	padding: var(--mf-panel-padding);
+}
+
+#maincontent #cbi-network-interface .tr:has(> .td[data-name="_ifacestat"]) > .td:not([data-mf-empty="1"]) {
+	display: block;
+	flex: 0 0 auto;
+	margin: 0;
+	border: 0;
+	padding: 0;
+	width: auto;
+	min-width: 0;
+	background: none;
+	box-shadow: none;
+}
+
+#maincontent #cbi-network-interface .td[data-name="_ifacebox"]:has(.ifacebox)::before,
+#maincontent #cbi-network-interface .td[data-name="_ifacestat"]::before,
+#maincontent #cbi-network-interface .tr:has(.ifacebox-head)[data-title]::before {
+	display: none;
+}
+
+#maincontent #cbi-network-interface .td[data-name="_ifacebox"] .ifacebox {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	overflow: visible;
+	max-width: none;
+	margin: 0 0 10px;
+	border: 0;
+	width: 100%;
+	background: transparent;
+	box-shadow: none;
+}
+
+#maincontent #cbi-network-interface .ifacebox .ifacebox-head {
+	display: inline-flex;
+	align-items: center;
+	min-width: 0;
+	width: auto;
+	padding: 0;
+	border: 0;
+	color: var(--mf-ink);
+	background-color: transparent;
+	font-size: 15px;
+	font-weight: 650;
+	line-height: 1.5;
+}
+
+#maincontent #cbi-network-interface .ifacebox-head[data-mf-zone] {
+	padding: 3px 9px;
+	border-radius: 8px;
+}
+
+#maincontent #cbi-network-interface .ifacebox-head .mf-section-icon {
+	color: currentColor;
+}
+
+#maincontent #cbi-network-interface .ifacebox .ifacebox-body {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 4px;
+	white-space: normal;
+	width: auto;
+	padding: 3px 9px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--mf-card-subtle);
+	color: var(--mf-muted);
+	overflow-wrap: anywhere;
+}
+
+#maincontent #cbi-network-interface .ifacebox-body > br {
+	display: none;
+}
+
+#maincontent #cbi-network-interface .mf-interface-status,
+#maincontent #cbi-network-interface .mf-interface-status-group {
+	display: block;
+	padding: 0;
+	border: none;
+	background: transparent;
+	overflow-wrap: anywhere;
+}
+
+#maincontent #cbi-network-interface .mf-interface-status-label {
+	display: none;
+}
+
+#maincontent #cbi-network-interface .mf-interface-status-row {
+	padding: 7px 0;
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.6;
+	border-top: 1px solid var(--mf-border);
+}
+
+#maincontent #cbi-network-interface .mf-interface-status-group:first-child .mf-interface-status-row:first-of-type,
+#maincontent #cbi-network-interface .mf-interface-status-group:first-child .mf-interface-status-label + .mf-interface-status-row {
+	border-top: 0;
+}
+
+#maincontent #cbi-network-interface :is(.mf-interface-status-row, .mf-interface-status-row > span):has(> strong:first-child) {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	text-align: right;
+	font-weight: 600;
+}
+
+#maincontent #cbi-network-interface .mf-interface-status-row strong:first-child {
+	margin: 0 auto 0 0;
+	flex-shrink: 0;
+	font-weight: 400;
+	color: var(--mf-muted);
+}
+
+#maincontent #cbi-network-interface [data-direction="rx"] { color: var(--mf-down); }
+#maincontent #cbi-network-interface [data-direction="tx"] { color: var(--mf-up); }
+
+#maincontent #cbi-network-interface .tr:has(> .td[data-name="_ifacestat"]) > .td.cbi-section-actions {
+	padding-top: 12px;
+	border-top: 0 !important;
+	margin-top: auto;
+}
+
+#maincontent #cbi-network-interface .tr:has(> .td[data-name="_ifacestat"]) > .td.cbi-section-actions > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 3px;
+	margin: 0;
+}
+
+#maincontent #cbi-network-interface .cbi-section-create {
+	margin: var(--mf-panel-gap) 0 0;
+	padding: 0;
+	background: transparent;
+}
+
+/* Native wireless item lists, including disconnected radios and pending changes. */
+#cbi-wireless-wifi-device .mf-radio-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	column-gap: 20px;
+	row-gap: 5px;
+	font-variant-numeric: tabular-nums;
+}
+
+#cbi-wireless-wifi-device .mf-radio-fields > br {
+	display: none;
+}
+
+#cbi-wireless-wifi-device .mf-radio-fields > .nowrap {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 4px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	font-weight: 600;
+}
+
+#cbi-wireless-wifi-device .td[data-name="_stat"] big {
+	display: block;
+	margin-bottom: 4px;
+	font-size: 14px;
+}
+
+#cbi-wireless-wifi-device .td[data-name="_stat"] big strong {
+	color: var(--mf-ink);
+}
+
+#cbi-wireless-wifi-device .mf-radio-fields .nowrap:only-of-type,
+#cbi-wireless-wifi-device .mf-radio-fields > .nowrap:has(a, em) {
+	grid-column: 1 / -1;
+}
+
+#wifi_assoclist_table .tr:not(.table-titles) > .td:nth-child(5) { color: var(--mf-down); }
+#wifi_assoclist_table .tr:not(.table-titles) > .td:nth-child(6) { color: var(--mf-up); }
+
+@media (max-width: 1200px) {
+	#cbi-wireless-wifi-device .mf-radio-fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 800px) {
+	#cbi-wireless-wifi-device .mf-radio-fields > .nowrap {
+		justify-content: space-between;
+	}
+	#cbi-wireless-wifi-device .td[data-name="_stat"] big {
+		margin-bottom: 8px;
+	}
 }

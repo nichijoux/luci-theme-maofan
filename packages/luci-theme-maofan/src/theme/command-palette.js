@@ -29,7 +29,7 @@ function mountThemeCommandPalette(options) {
 		{ test: /syslog|dmesg|logs/i, kw: '日志 报错 排查 系统日志 内核日志 log syslog' },
 		{ test: /crontab/i, kw: '计划任务 定时 自动重启 cron schedule' },
 		{ test: /opkg|package/i, kw: '软件包 插件 安装 ipk 上传 opkg software' },
-		{ test: /admin|passwd|password/i, kw: '密码 管理权 ssh 权限 password root' },
+		{ test: /system\/admin(?:[/?#]|$)|passwd|password/i, kw: '密码 管理权 ssh 权限 password root' },
 		{ test: /flash|backup|upgrade/i, kw: '固件 升级 备份 恢复出厂 刷机 backup upgrade flash' },
 		{ test: /reboot/i, kw: '重启 复位 reboot restart' },
 		{ test: /diagnostics/i, kw: '诊断 ping traceroute nslookup 测速 网络排查 diagnostics' },
@@ -79,6 +79,11 @@ function mountThemeCommandPalette(options) {
 		var nav = document.getElementById('topmenu');
 		if (!nav)
 			return [];
+		function navigate(link) {
+			if (link.origin === window.location.origin && window.mfSkeleton && window.mfSkeleton.previewNavigation)
+				window.mfSkeleton.previewNavigation(link.pathname);
+			window.location.href = link.href;
+		}
 		var results = [];
 		var seen = {};
 		var topLis = Array.from(nav.children).filter(function(n) { return n.tagName === 'LI'; });
@@ -99,10 +104,9 @@ function mountThemeCommandPalette(options) {
 						id: 'nav:' + href,
 						group: '页面导航',
 						title: title,
-						subtitle: parentTitle ? (parentTitle + ' › ' + title) : href,
 						keywords: parentTitle + ' ' + title + ' ' + href + ' ' + aliasesFor(parentTitle + ' ' + title, href),
 						badge: parentTitle,
-						run: function() { window.location.href = a.href; }
+						run: function() { navigate(a); }
 					});
 				});
 			} else if (topLink) {
@@ -114,10 +118,9 @@ function mountThemeCommandPalette(options) {
 					id: 'nav:' + href,
 					group: '页面导航',
 					title: parentTitle,
-					subtitle: href,
 					keywords: parentTitle + ' ' + href + ' ' + aliasesFor(parentTitle, href),
 					badge: '页面',
-					run: function() { window.location.href = topLink.href; }
+					run: function() { navigate(topLink); }
 				});
 			}
 		});
@@ -127,16 +130,15 @@ function mountThemeCommandPalette(options) {
 	function collectThemeCommands() {
 		var list = [];
 		var modes = [
-			{ mode: 'light', title: '切换为浅色外观', kw: '浅色 亮色 日间 白天 light theme appearance 外观' },
-			{ mode: 'dark', title: '切换为深色外观', kw: '深色 暗黑 夜间 护眼 dark theme appearance 外观' },
-			{ mode: 'auto', title: '外观跟随系统自动切换', kw: '跟随系统 自动 外观 auto system theme' }
+			{ mode: 'light', title: '浅色模式', kw: '浅色 亮色 日间 白天 light theme appearance 外观' },
+			{ mode: 'dark', title: '深色模式', kw: '深色 暗黑 夜间 护眼 dark theme appearance 外观' },
+			{ mode: 'auto', title: '跟随系统', kw: '跟随系统 自动 外观 auto system theme' }
 		];
 		modes.forEach(function(item) {
 			list.push({
 				id: 'theme:mode:' + item.mode,
 				group: '快捷操作',
 				title: item.title,
-				subtitle: '立即生效 · 无需刷新页面',
 				keywords: item.title + ' ' + item.kw,
 				badge: '外观',
 				run: function() {
@@ -159,8 +161,7 @@ function mountThemeCommandPalette(options) {
 			list.push({
 				id: 'theme:sidebar',
 				group: '快捷操作',
-				title: collapsed ? '展开左侧导航栏' : '折叠左侧导航栏',
-				subtitle: '切换完整侧栏与 68px 图标栏',
+				title: collapsed ? '展开侧边栏' : '折叠侧边栏',
 				keywords: '折叠 展开 侧边栏 导航 sidebar collapse expand',
 				badge: '布局',
 				run: function() { collapseBtn.click(); }
@@ -172,8 +173,7 @@ function mountThemeCommandPalette(options) {
 			list.push({
 				id: 'theme:settings',
 				group: '快捷操作',
-				title: '打开主题与仪表盘设置',
-				subtitle: '配置上联接口、导航位置、壁纸与更新检查',
+				title: '主题与仪表盘设置',
 				keywords: '设置 偏好 外观 导航 品牌 壁纸 oui settings preferences',
 				badge: '设置',
 				run: function() { settingsBtn.click(); }
@@ -185,8 +185,7 @@ function mountThemeCommandPalette(options) {
 			list.push({
 				id: 'theme:guide',
 				group: '帮助与信息',
-				title: '启动页面使用引导',
-				subtitle: '交互式导览当前界面核心操作',
+				title: '使用引导',
 				keywords: '引导 帮助 教程 怎么用 help guide tour',
 				badge: '帮助',
 				run: function() { guideBtn.click(); }
@@ -198,8 +197,7 @@ function mountThemeCommandPalette(options) {
 			list.push({
 				id: 'theme:changelog',
 				group: '帮助与信息',
-				title: '查看版本与更新日志',
-				subtitle: '检查 GitHub 最新版本并浏览历史更新',
+				title: '版本与更新日志',
 				keywords: '版本 更新日志 检查更新 changelog release update',
 				badge: '版本',
 				run: function() { changelogBtn.click(); }
@@ -232,7 +230,8 @@ function mountThemeCommandPalette(options) {
 			var recentRank = recentOrder.indexOf(cmd.id);
 			return (recentRank !== -1 ? (500 - recentRank * 20) : 0) + basePriority;
 		}
-		var score = basePriority;
+		// Match quality outranks a dashboard action's default position.
+		var score = Math.min(15, basePriority / 10);
 		for (var i = 0; i < tokens.length; i++) {
 			var tk = tokens[i];
 			if (title === tk) score += 220;
@@ -252,7 +251,7 @@ function mountThemeCommandPalette(options) {
 		dialog = document.createElement('dialog');
 		dialog.id = 'mf-cmd-dialog';
 		dialog.className = 'mf-cmd-dialog';
-		dialog.setAttribute('aria-label', '快捷指令面板');
+		dialog.setAttribute('aria-label', '搜索');
 
 		var head = document.createElement('div');
 		head.className = 'mf-cmd-head';
@@ -266,21 +265,28 @@ function mountThemeCommandPalette(options) {
 		input = document.createElement('input');
 		input.type = 'search';
 		input.className = 'mf-cmd-input';
-		input.placeholder = '输入页面名、设备名或意图（如：无线、静态 IP、深色、重启）…';
+		input.setAttribute('role', 'combobox');
+		input.setAttribute('aria-controls', 'mf-cmd-results');
+		input.setAttribute('aria-autocomplete', 'list');
+		input.setAttribute('aria-expanded', 'true');
 		input.setAttribute('aria-label', '搜索指令、页面或设备');
 		input.setAttribute('autocomplete', 'off');
 		input.setAttribute('spellcheck', 'false');
 
-		var escKbd = document.createElement('kbd');
-		escKbd.className = 'mf-cmd-kbd';
-		escKbd.textContent = 'ESC';
+		var closeBtn = document.createElement('button');
+		closeBtn.type = 'button';
+		closeBtn.className = 'mf-cmd-close';
+		closeBtn.setAttribute('aria-label', '关闭搜索');
+		closeBtn.textContent = '取消';
+		closeBtn.addEventListener('click', close);
 
 		head.appendChild(ico);
 		head.appendChild(input);
-		head.appendChild(escKbd);
+		head.appendChild(closeBtn);
 
 		listEl = document.createElement('div');
 		listEl.className = 'mf-cmd-list';
+		listEl.id = 'mf-cmd-results';
 		listEl.setAttribute('role', 'listbox');
 		listEl.setAttribute('aria-label', '匹配指令');
 
@@ -288,6 +294,7 @@ function mountThemeCommandPalette(options) {
 		foot.className = 'mf-cmd-foot';
 		statusEl = document.createElement('span');
 		statusEl.className = 'mf-cmd-status';
+		statusEl.setAttribute('role', 'status');
 		var hints = document.createElement('span');
 		hints.className = 'mf-cmd-hints';
 		hints.innerHTML = '<kbd>↑↓</kbd> 选择 <kbd>↵</kbd> 执行 <kbd>Esc</kbd> 关闭';
@@ -303,24 +310,31 @@ function mountThemeCommandPalette(options) {
 		});
 
 		dialog.addEventListener('keydown', function(ev) {
+			if (ev.isComposing || ev.keyCode === 229)
+				return;
+			if (ev.key === 'Escape') {
+				ev.preventDefault();
+				ev.stopPropagation();
+				close();
+				return;
+			}
+			if (ev.target !== input)
+				return;
 			if (ev.key === 'ArrowDown') {
 				ev.preventDefault();
 				move(1);
 			} else if (ev.key === 'ArrowUp') {
 				ev.preventDefault();
 				move(-1);
-			} else if (ev.key === 'Home') {
+			} else if (ev.key === 'Home' && !input.value) {
 				ev.preventDefault();
 				setActive(0);
-			} else if (ev.key === 'End') {
+			} else if (ev.key === 'End' && !input.value) {
 				ev.preventDefault();
 				setActive(items.length - 1);
 			} else if (ev.key === 'Enter') {
 				ev.preventDefault();
 				executeActive();
-			} else if (ev.key === 'Escape') {
-				ev.preventDefault();
-				close();
 			}
 		});
 
@@ -330,7 +344,7 @@ function mountThemeCommandPalette(options) {
 		});
 
 		dialog.addEventListener('close', function() {
-			if (isOpen)
+			if (isOpen && !dialog.open)
 				finishClose();
 		});
 
@@ -339,7 +353,7 @@ function mountThemeCommandPalette(options) {
 		return dialog;
 	}
 
-	function setActive(index) {
+	function setActive(index, fromPointer) {
 		if (!items.length) {
 			activeIdx = -1;
 			return;
@@ -352,7 +366,7 @@ function mountThemeCommandPalette(options) {
 			buttons[i].setAttribute('aria-selected', String(on));
 			if (on) {
 				input.setAttribute('aria-activedescendant', buttons[i].id);
-				try { buttons[i].scrollIntoView({ block: 'nearest' }); } catch (e) {}
+				if (!fromPointer) buttons[i].scrollIntoView({ block: 'nearest' });
 			}
 		}
 	}
@@ -397,14 +411,29 @@ function mountThemeCommandPalette(options) {
 			return String(a.cmd.title || '').localeCompare(String(b.cmd.title || ''));
 		});
 
+		// Search keeps relevance order. On open, show a single block per group.
+		if (!tokens.length) {
+			var groups = new Map();
+			scored.forEach(function(entry) {
+				var cmd = entry.cmd;
+				var key = recentOrder.indexOf(cmd.id) !== -1 ? '最近使用' : cmd.group;
+				if (!groups.has(key)) groups.set(key, []);
+				var group = groups.get(key);
+				if (key !== '设备' || group.length < 4) group.push(entry);
+			});
+			scored = [];
+			groups.forEach(function(group) { scored = scored.concat(group); });
+		}
 		items = scored.slice(0, tokens.length ? 30 : 18).map(function(x) { return x.cmd; });
 		listEl.textContent = '';
+		listEl.scrollTop = 0;
+		input.removeAttribute('aria-activedescendant');
 
 		if (!items.length) {
 			var empty = document.createElement('div');
 			empty.className = 'mf-cmd-empty';
 			var msg = document.createElement('p');
-			msg.textContent = '未找到与「' + query.trim() + '」相关的页面或操作';
+			msg.textContent = '无匹配结果';
 			var resetBtn = document.createElement('button');
 			resetBtn.type = 'button';
 			resetBtn.className = 'mf-cmd-reset';
@@ -426,7 +455,7 @@ function mountThemeCommandPalette(options) {
 		var frag = document.createDocumentFragment();
 		items.forEach(function(cmd, idx) {
 			var grp = (!tokens.length && recentOrder.indexOf(cmd.id) !== -1) ? '最近使用' : (cmd.group || '操作');
-			if (grp !== lastGroup) {
+			if (!tokens.length && grp !== lastGroup) {
 				var gEl = document.createElement('div');
 				gEl.className = 'mf-cmd-group';
 				gEl.textContent = grp;
@@ -436,6 +465,7 @@ function mountThemeCommandPalette(options) {
 			var btn = document.createElement('button');
 			btn.type = 'button';
 			btn.id = 'mf-cmd-opt-' + idx;
+			btn.tabIndex = -1;
 			btn.className = 'mf-cmd-item' + (idx === 0 ? ' is-active' : '');
 			btn.setAttribute('role', 'option');
 			btn.setAttribute('aria-selected', String(idx === 0));
@@ -461,14 +491,17 @@ function mountThemeCommandPalette(options) {
 				btn.appendChild(badge);
 			}
 
-			btn.addEventListener('mouseenter', function() { setActive(idx); });
+			btn.addEventListener('mousemove', function() { if (activeIdx !== idx) setActive(idx, true); });
 			btn.addEventListener('click', function() { executeItem(cmd); });
 			frag.appendChild(btn);
 		});
 
 		listEl.appendChild(frag);
 		activeIdx = 0;
-		statusEl.textContent = tokens.length ? ('找到 ' + items.length + ' 项') : ('共 ' + all.length + ' 项可用指令');
+		input.setAttribute('aria-activedescendant', 'mf-cmd-opt-0');
+		statusEl.textContent = tokens.length
+			? (scored.length > items.length ? '显示前 ' + items.length + ' 项，共 ' + scored.length + ' 项' : scored.length + ' 项匹配')
+			: '搜索页面和操作';
 	}
 
 	function open(initialQuery) {
@@ -486,6 +519,8 @@ function mountThemeCommandPalette(options) {
 			if (window.mfScrollLock && typeof window.mfScrollLock.lock === 'function')
 				window.mfScrollLock.lock();
 		}
+		input.placeholder = providers.has('dashboard') ? '搜索页面、操作或设备' : '搜索页面和操作';
+		input.setAttribute('aria-label', input.placeholder);
 		input.value = typeof initialQuery === 'string' ? initialQuery : '';
 		renderList(input.value);
 		if (typeof dlg.showModal === 'function') {
@@ -515,13 +550,14 @@ function mountThemeCommandPalette(options) {
 			return;
 		if (typeof dialog.close === 'function' && dialog.open)
 			dialog.close();
-		else {
+		else
 			dialog.removeAttribute('open');
-			finishClose();
-		}
+		finishClose();
 	}
 
 	document.addEventListener('keydown', function(ev) {
+		if (ev.isComposing || ev.keyCode === 229 || ev.defaultPrevented)
+			return;
 		var key = String(ev.key || '').toLowerCase();
 		if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && key === 'k') {
 			ev.preventDefault();
@@ -530,14 +566,15 @@ function mountThemeCommandPalette(options) {
 		}
 		if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key === '/' && !isTypingTarget(ev.target)) {
 			// Let page-local search inputs handle '/' if they explicitly opt in
-			var localSearch = document.querySelector('[data-mf-slash-search="1"]');
-			if (localSearch && localSearch.getClientRects && localSearch.getClientRects().length) {
+			var overlay = document.querySelector('dialog[open], .mf-overlay-backdrop.is-open, .mf-drawer-backdrop.is-open, body.modal-overlay-active #modal_overlay');
+			var localSearch = Array.from((overlay || document).querySelectorAll('[data-mf-slash-search="1"]'))
+				.find(function(field) { return !field.disabled && field.getClientRects().length; });
+			if (localSearch) {
 				ev.preventDefault();
 				localSearch.focus();
 				return;
 			}
-			var openOverlay = document.querySelector('dialog[open], .mf-overlay-backdrop.is-open');
-			if (!openOverlay) {
+			if (!overlay) {
 				ev.preventDefault();
 				open('');
 			}
@@ -548,7 +585,9 @@ function mountThemeCommandPalette(options) {
 		if (!btn)
 			return;
 		var shortcut = isMac ? '⌘K' : 'Ctrl+K';
-		setTooltip(btn, '快捷指令与全局搜索 (' + shortcut + ')', pos || 'top');
+		var hint = btn.querySelector('kbd');
+		if (hint) hint.textContent = shortcut;
+		setTooltip(btn, '搜索页面和操作 (' + shortcut + ')', pos || 'top');
 		btn.addEventListener('click', function() { open(''); });
 	}
 

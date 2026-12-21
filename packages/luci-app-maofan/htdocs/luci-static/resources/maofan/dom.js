@@ -26,6 +26,20 @@ function setText(node, value) {
 		node.textContent = text;
 }
 
+function scrollToSection(node) {
+	if (node && typeof node.scrollIntoView === 'function') {
+		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		node.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+	}
+}
+
+function setPressed(button, active) {
+	button.classList.toggle('is-active', active);
+	var value = String(active);
+	if (button.getAttribute('aria-pressed') !== value)
+		button.setAttribute('aria-pressed', value);
+}
+
 function setTooltip(node, text, pos) {
 	if (!node)
 		return;
@@ -210,6 +224,8 @@ return baseclass.extend({
 	el: el,
 	add: add,
 	setText: setText,
+	setPressed: setPressed,
+	scrollToSection: scrollToSection,
 	setTooltip: setTooltip,
 	svgNode: svgNode,
 	dismissOnBackdrop: dismissOnBackdrop

@@ -48,25 +48,95 @@
 	flex: 0 0 auto;
 }
 
-/* Strictly equal-height middle row: Traffic Chart + Internet Info */
-.mf-row-mid {
+/* Preserve the rate → connections → clients reading order in a single column. */
+.mf-board {
 	display: grid;
-	grid-template-columns: minmax(0, 1.72fr) minmax(305px, 1fr);
-	gap: 16px;
-	align-items: stretch;
-	margin-bottom: 16px;
+	grid-template-columns: minmax(0, 1.7fr) minmax(344px, 1fr);
+	grid-template-areas:
+		"traffic metrics"
+		"traffic internet"
+		"clients hardware";
+	grid-template-rows: auto auto auto;
+	gap: var(--mf-panel-gap, 16px);
 }
 
-.mf-equal-card {
+.mf-board > .mf-traffic-card {
+	grid-area: traffic;
 	display: flex;
 	flex-direction: column;
-	height: 100%;
 }
 
-.mf-equal-card .mf-chart-wrap {
-	flex: 1;
+.mf-traffic-card .mf-chart-wrap {
+	flex: 1 1 auto;
+	min-height: 202px;
+}
+
+.mf-metrics { grid-area: metrics; }
+.mf-col-right-bottom { grid-area: hardware; }
+.mf-devices-card, .mf-skel-clients { grid-area: clients; scroll-margin-top: 20px; }
+.mf-internet-card { grid-area: internet; display: flex; flex-direction: column; }
+.mf-board:not(.is-aligned) > :is(.mf-col-right-bottom, .mf-devices-card) { align-self: start; }
+html[data-nav="top"] .mf-devices-card { scroll-margin-top: 84px; }
+
+/* Current values double as a legend. */
+.mf-flow-rates {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20px;
+	margin: 4px 0 14px;
+}
+
+.mf-flow-rate {
+	min-width: 0;
+}
+
+.mf-flow-rate .mf-kpi-head {
+	color: var(--mf-muted);
+	margin-bottom: 4px;
+}
+
+.mf-flow-rate .mf-kpi-num {
+	font-size: clamp(30px, 2.6vw, 40px);
+	letter-spacing: -.025em;
+	font-weight: 650;
+}
+
+.mf-metrics {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	padding: 14px 0;
+}
+
+.mf-kpi {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	min-width: 0;
+	padding: 0 clamp(12px, 1.15vw, 20px);
+}
+
+.mf-kpi + .mf-kpi {
+	border-left: 1px solid var(--mf-border);
+}
+
+.mf-kpi-head, .mf-kpi-foot {
 	display: flex;
 	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.mf-kpi-foot {
+	justify-content: space-between;
+	margin-top: 4px;
+	min-height: 24px;
+}
+
+.mf-kpi-foot .mf-bar-row {
+	flex: 1;
+	min-width: 60px;
+	gap: 4px;
 }
 
 .mf-internet-rows {
@@ -82,49 +152,37 @@
 	padding-bottom: 2px;
 }
 
-/* Bottom row: Online Devices + Router Hardware */
-.mf-row-bottom {
-	display: grid;
-	grid-template-columns: minmax(0, 1.72fr) minmax(305px, 1fr);
-	gap: 16px;
-	align-items: start;
-}
-
-.mf-row-bottom.is-aligned {
-	align-items: stretch;
-}
-
-.mf-row-bottom.is-aligned > .mf-devices-card {
+.mf-board.is-aligned > .mf-devices-card {
 	display: flex;
 	flex-direction: column;
 	height: 100%;
 }
 
-.mf-row-bottom.is-aligned > .mf-devices-card .mf-more-btn {
+.mf-board.is-aligned > .mf-devices-card .mf-more-btn {
 	margin-top: auto;
 }
 
-.mf-row-bottom.is-aligned > .mf-col-right-bottom {
+.mf-board.is-aligned > .mf-col-right-bottom {
 	height: 100%;
 }
 
-.mf-row-bottom.is-aligned .mf-hw-card {
+.mf-board.is-aligned .mf-hw-card {
 	display: flex;
 	flex-direction: column;
 	flex: 1 0 auto;
 }
 
-.mf-row-bottom.is-aligned .mf-hw-card .mf-network-features {
+.mf-board.is-aligned .mf-hw-card .mf-network-features {
 	margin-top: auto;
 }
 
-.mf-row-bottom.is-aligned .mf-wifi-card,
-.mf-row-bottom.is-aligned .mf-quick-card {
+.mf-board.is-aligned .mf-wifi-card,
+.mf-board.is-aligned .mf-quick-card {
 	display: flex;
 	flex-direction: column;
 }
 
-.mf-row-bottom.is-aligned .mf-wifi-list {
+.mf-board.is-aligned .mf-wifi-list {
 	flex: 1;
 	justify-content: space-between;
 }
@@ -141,8 +199,8 @@
 }
 
 .mf-seg-xs .mf-seg-btn {
-	padding: 3px 8px;
-	font-size: 11px;
+	padding: 4px 9px;
+	font-size: 12px;
 	border-radius: 6px;
 }
 
@@ -157,12 +215,13 @@
 	height: 112px;
 }
 
-@media (max-width: 1180px) {
-	.mf-row-mid,
-	.mf-row-bottom {
+@media (max-width: 1120px) {
+	.mf-board {
 		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: "traffic" "metrics" "clients" "internet" "hardware";
+		grid-template-rows: auto;
 	}
-	.mf-equal-card {
+	.mf-board.is-aligned > .mf-devices-card {
 		height: auto;
 	}
 }
@@ -182,12 +241,11 @@
 		margin-bottom: 0;
 		padding: 13px 14px;
 	}
-	.mf-row-mid,
-	.mf-row-bottom {
-		gap: 10px;
+	.mf-board {
+		gap: 12px;
 	}
-	.mf-row-mid {
-		margin-bottom: 10px;
+	.mf-traffic-card .mf-chart-wrap {
+		min-height: 164px;
 	}
 }
 

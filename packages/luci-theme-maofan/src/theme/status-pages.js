@@ -1,4 +1,54 @@
 function mountThemeStatusPages(observeLuciContainers) {
+	/* Search stays visible on small screens. Other conditions share one
+	 * disclosure across firewall, route and process tables. */
+	function initMobileFilters() {
+		if (!/^admin-status-(?:routes|processes|iptables|nftables)$/.test(document.body && document.body.getAttribute('data-page') || '')) return;
+		var seq = 0;
+		function enhance(bar) {
+			if (bar.querySelector('.mf-filter-toggle')) return;
+			var row = bar.querySelector('.mf-fw-controls-top');
+			var filters = bar.querySelector('.mf-fw-controls-filters');
+			if (!row || !filters) return;
+
+			var toggle = document.createElement('button');
+			toggle.type = 'button';
+			toggle.className = 'mf-filter-toggle';
+			filters.id = filters.id || 'mf-status-filters-' + (++seq);
+			toggle.setAttribute('aria-controls', filters.id);
+			toggle.setAttribute('aria-expanded', 'false');
+			var icon = createSvgIcon('M2 4h12M4 8h8M6 12h4');
+			var label = document.createElement('span');
+			toggle.appendChild(icon);
+			toggle.appendChild(label);
+			function update() {
+				var count = filters.querySelectorAll('.mf-fw-chip.is-active[data-value]:not([data-value=""]):not([data-value="pid"])').length;
+				setTextIfChanged(label, count ? '筛选 · ' + count : '筛选');
+				toggle.classList.toggle('is-applied', !!count);
+			}
+			function expand(open) {
+				toggle.setAttribute('aria-expanded', String(open));
+				if (!open && filters.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+			}
+			toggle.addEventListener('click', function() {
+				expand(toggle.getAttribute('aria-expanded') !== 'true');
+			});
+			filters.addEventListener('click', update);
+			filters.addEventListener('keydown', function(event) {
+				if (event.key === 'Escape' && toggle.offsetWidth) expand(false);
+			});
+			row.insertBefore(toggle, row.querySelector('.mf-fw-controls-actions'));
+			update();
+		}
+		observeLuciContainers(function(root) {
+			if (!root || !root.closest) return;
+			var controls = root.closest('.mf-fw-controls');
+			if (controls) enhance(controls);
+			else root.querySelectorAll('.mf-fw-controls').forEach(enhance);
+		});
+	}
+
+	initMobileFilters();
+
 	/* ============================================================================
 	 * Status → Firewall (iptables / nftables) Target Column -> Soft Action Pills
 	 * Page gated: zero work (no observer, no query) on every other page
@@ -169,10 +219,10 @@ function mountThemeStatusPages(observeLuciContainers) {
 	 * ============================================================================ */
 	function initLogViewerToolbar() {
 		var page = (document.body && document.body.getAttribute('data-page')) || '';
-		if (!/^admin-status-(?:syslog|dmesg)/.test(page))
+		if (!/^admin-status-(?:logs(?:-|$)|(?:syslog|dmesg)(?:-|$))/.test(page))
 			return;
 
-		var LOG_SELECTOR = '#syslog, #content_syslog textarea';
+		var LOG_SELECTOR = 'textarea#syslog, textarea#dmesg, #content_syslog textarea, #content_dmesg textarea';
 
 		/* Split a log blob into lines, dropping the trailing empty line of a final newline */
 		function toLines(text) {
@@ -180,6 +230,14 @@ function mountThemeStatusPages(observeLuciContainers) {
 			if (lines.length && lines[lines.length - 1] === '')
 				lines.pop();
 			return lines;
+		}
+
+		/* logread uses facility.level, dmesg may retain a numeric priority. */
+		function isWarning(line) {
+			var pri = /^\s*<(\d{1,3})>/.exec(line);
+			if (pri)
+				return (Number(pri[1]) & 7) <= 4;
+			return /(?:^|\s)(?:[\w-]+\.|\[)(?:warn(?:ing)?|err(?:or)?|crit(?:ical)?|alert|emerg(?:ency)?|panic)(?:\]|\s|:|$)/i.test(line);
 		}
 
 		function makeButton(label, title) {
@@ -218,8 +276,9 @@ function mountThemeStatusPages(observeLuciContainers) {
 			var filter = document.createElement('input');
 			filter.type = 'search';
 			filter.className = 'mf-log-filter';
-			filter.placeholder = '过滤日志关键字...';
-			filter.setAttribute('aria-label', '过滤日志关键字');
+			filter.placeholder = '搜索日志';
+			filter.setAttribute('aria-label', '搜索日志');
+			filter.setAttribute('data-mf-slash-search', '1');
 			filter.setAttribute('autocomplete', 'off');
 			filter.setAttribute('spellcheck', 'false');
 
@@ -230,12 +289,16 @@ function mountThemeStatusPages(observeLuciContainers) {
 			var actions = document.createElement('div');
 			actions.className = 'mf-log-toolbar-actions';
 
-			var wrapBtn = makeButton('自动换行', '切换日志自动换行');
-			var bottomBtn = makeButton('滚到底部', '跳转到日志末尾');
-			var copyBtn = makeButton('复制', '复制当前日志内容');
+			var levelBtn = makeButton('警告及以上', '仅显示标有警告或更高级别的日志');
+			levelBtn.setAttribute('aria-pressed', 'false');
+			var wrapBtn = makeButton('换行', '自动换行');
+			var bottomBtn = makeButton('到底部', '跳到日志末尾');
+			var copyBtn = makeButton('复制', '复制当前显示的日志');
+			copyBtn.setAttribute('aria-live', 'polite');
 
 			left.appendChild(filter);
 			left.appendChild(count);
+			actions.appendChild(levelBtn);
 			actions.appendChild(wrapBtn);
 			actions.appendChild(bottomBtn);
 			actions.appendChild(copyBtn);
@@ -247,11 +310,13 @@ function mountThemeStatusPages(observeLuciContainers) {
 			card.appendChild(toolbar);
 			card.appendChild(el);
 
+			if (!el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby'))
+				el.setAttribute('aria-label', /dmesg/.test(page) ? '内核日志' : '系统日志');
 			el.classList.add('mf-log-textarea');
 			el.dataset.mfLogEnhanced = '1';
 
 			var rawText = '';
-			var keyword = '';
+			var warningsOnly = false;
 			var lastApplied = null;
 			var isSoft = true;
 			var copyTimer = null;
@@ -261,43 +326,32 @@ function mountThemeStatusPages(observeLuciContainers) {
 			wrapBtn.classList.add('is-active');
 			wrapBtn.setAttribute('aria-pressed', 'true');
 
-			/* Render el.value from rawText, honouring the current filter keyword */
+			var lines = [];
 			function render() {
-				var text = String(rawText || '');
-				var lines = toLines(text);
-				var total = lines.length;
-
-				if (!keyword) {
-					el.value = text;
-					lastApplied = el.value;
-					count.textContent = total + ' 行';
-					return;
-				}
-
-				var needle = keyword.toLowerCase();
-				var matched = [];
-				for (var i = 0; i < lines.length; i++) {
-					if (lines[i].toLowerCase().indexOf(needle) !== -1)
-						matched.push(lines[i]);
-				}
-				el.value = matched.join('\n');
-				lastApplied = el.value;
-				count.textContent = matched.length + ' / ' + total + ' 行';
-			}
-
-			/* Pick up asynchronous LuCI log writes (poll / XHR) without fighting our own writes */
-			function sync(force) {
-				var value = el.value;
-				if (!force && value === lastApplied)
-					return;
-				rawText = value;
-				render();
-			}
-
-			filter.addEventListener('input', function() {
-				if (el.value !== lastApplied)
+				/* LuCI writes new snapshots to the native textarea asynchronously. */
+				if (el.value !== lastApplied) {
 					rawText = el.value;
-				keyword = String(filter.value || '').trim();
+					lines = toLines(rawText);
+				}
+				var needle = filter.value.trim().toLowerCase();
+				var filtering = !!needle || warningsOnly;
+				var matches = filtering ? lines.filter(function(line) {
+					return (!warningsOnly || isWarning(line)) && (!needle || line.toLowerCase().indexOf(needle) !== -1);
+				}) : lines;
+				var result = filtering ? matches.join('\n') : rawText;
+				if (el.value !== result)
+					el.value = result;
+				lastApplied = el.value;
+				el.placeholder = lines.length ? '无匹配日志' : '暂无日志';
+				copyBtn.disabled = bottomBtn.disabled = !result;
+				count.textContent = (filtering ? matches.length + ' / ' : '') + lines.length + ' 行';
+			}
+
+			filter.addEventListener('input', render);
+			levelBtn.addEventListener('click', function() {
+				warningsOnly = !warningsOnly;
+				levelBtn.classList.toggle('is-active', warningsOnly);
+				levelBtn.setAttribute('aria-pressed', String(warningsOnly));
 				render();
 			});
 
@@ -316,9 +370,13 @@ function mountThemeStatusPages(observeLuciContainers) {
 			copyBtn.addEventListener('click', function() {
 				var text = el.value || '';
 
-				function copied() {
-					copyBtn.textContent = '已复制';
-					copyBtn.classList.add('is-active');
+				function copyResult(ok) {
+					copyBtn.textContent = ok ? '已复制' : '失败';
+					copyBtn.classList.toggle('is-active', ok);
+					if (!ok) {
+						el.focus();
+						el.select();
+					}
 					if (copyTimer)
 						clearTimeout(copyTimer);
 					copyTimer = setTimeout(function() {
@@ -345,29 +403,25 @@ function mountThemeStatusPages(observeLuciContainers) {
 						ok = false;
 					}
 					document.body.removeChild(ta);
-					if (ok)
-						copied();
+					copyResult(ok);
 				}
 
 				if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-					navigator.clipboard.writeText(text).then(copied, legacyCopy);
+					navigator.clipboard.writeText(text).then(function() { copyResult(true); }, legacyCopy);
 					return;
 				}
 				legacyCopy();
 			});
 
-			sync(true);
-
-			/* LuCI fills the textarea after render: re-read once the DOM settles */
-			setTimeout(function() { sync(false); }, 200);
-			setTimeout(function() { sync(false); }, 800);
+			render();
 
 			var timer = setInterval(function() {
 				if (!document.body.contains(el) || el.dataset.mfLogEnhanced !== '1') {
 					clearInterval(timer);
 					return;
 				}
-				sync(false);
+				if (el.value !== lastApplied)
+					render();
 			}, 700);
 		}
 
@@ -501,6 +555,7 @@ function mountThemeStatusPages(observeLuciContainers) {
 		};
 
 		function decorateTable(table) {
+			if (table.hasAttribute('data-mf-paged')) return;
 			var cells = table.querySelectorAll('.td, td');
 			for (var i = 0; i < cells.length; i++) {
 				var cell = cells[i];
@@ -868,6 +923,15 @@ function mountThemeStatusPages(observeLuciContainers) {
 		function enhanceSection(section) {
 			if (!section || section.nodeType !== 1)
 				return;
+			// Some builds place a port grid below memory instead of a storage table.
+			// Match both the heading and native structure so plugin grids stay intact.
+			if (/网口信息|網口資訊|以太网端口|(?:ethernet|network) ports?|port status/i.test(sectionHeadingText(section))) {
+				var ports = section.querySelector('div[style*="grid-template-columns"]');
+				if (ports && ports.firstElementChild) {
+					setAttrIfChanged(section, 'data-mf-ov-ports', '1');
+					ports.classList.add('mf-ov-port-grid');
+				}
+			}
 			var allTables = section.querySelectorAll('.table, table.table');
 			var matchedTables = [];
 			var items = [];

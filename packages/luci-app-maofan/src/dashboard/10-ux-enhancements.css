@@ -2,41 +2,7 @@
  * UX Enhancements: Skeleton Continuity, Intent Filters, Undo States & Keyboard Focus
  * ============================================================================ */
 
-/* Top bar command trigger & armed reboot state */
-.mf-top-actions {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	flex: none;
-}
-
-.mf-cmd-pill {
-	padding: 5px 10px;
-	font-size: 12px;
-	border-radius: 8px;
-	color: var(--mf-muted);
-	gap: 6px;
-}
-
-.mf-cmd-pill:hover:not(:disabled) {
-	color: var(--mf-ink);
-	border-color: var(--mf-accent);
-}
-
-.mf-kbd-chip {
-	display: inline-flex;
-	align-items: center;
-	padding: 1px 5px;
-	border-radius: 5px;
-	border: 1px solid var(--mf-border);
-	background: var(--mf-card-subtle);
-	color: var(--mf-muted);
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	font-size: 10px;
-	font-weight: 600;
-	line-height: 1.3;
-}
-
+/* Reboot countdown */
 .mf-reboot-btn.is-armed {
 	background: var(--mf-danger);
 	color: #ffffff;
@@ -143,12 +109,6 @@
 	margin-bottom: 14px;
 }
 
-.mf-skel-top-right {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-}
-
 .mf-skel-bar {
 	display: block;
 	border-radius: 8px;
@@ -172,14 +132,9 @@
 	height: 30px;
 }
 
-.mf-skel-banner {
-	width: 100%;
-	height: 40px;
-	border-radius: 12px;
-	margin-bottom: 16px;
-}
-
 .mf-skel-card {
+	display: flex;
+	flex-direction: column;
 	gap: 12px;
 }
 
@@ -189,7 +144,7 @@
 }
 
 .mf-skel-lg {
-	width: 120px;
+	width: min(100%, 120px);
 	height: 28px;
 }
 
@@ -207,10 +162,6 @@
 .mf-skel-row {
 	width: 100%;
 	height: 20px;
-}
-
-.mf-skel-clients {
-	margin-top: 14px;
 }
 
 .mf-skel-clients-head {
@@ -262,10 +213,24 @@
 	flex: none;
 }
 
+/* LuCI initial view → graph request: keep the second loading stage full-height. */
+#maincontent.container:has(> #view > .mf-cg-page.is-initial-loading),
+#maincontent > #view:has(> .mf-cg-page.is-initial-loading),
+.mf-cg-page.is-initial-loading .mf-cg-page-stage {
+	display: flex;
+	flex-direction: column;
+	flex: 1 0 auto;
+}
+
+.mf-cg-page.is-initial-loading {
+	width: 100%;
+	flex: 1 0 auto;
+}
+
 .mf-cg-skel-stage {
 	display: grid;
 	grid-template-columns: minmax(140px, 210px) minmax(0, 1fr) minmax(140px, 220px);
-	align-items: center;
+	align-items: stretch;
 	gap: 18px;
 	padding: 20px;
 	min-height: 300px;
@@ -276,7 +241,9 @@
 .mf-cg-skel-col {
 	display: flex;
 	flex-direction: column;
+	justify-content: space-evenly;
 	gap: 12px;
+	min-width: 0;
 }
 
 .mf-cg-skel-node {
@@ -289,9 +256,14 @@
 	background: var(--mf-card-subtle);
 }
 
+.mf-cg-skel-node .mf-skel-bar {
+	max-width: 100%;
+}
+
 .mf-cg-skel-links {
 	display: flex;
 	flex-direction: column;
+	justify-content: space-evenly;
 	gap: 20px;
 	padding: 8px 4px;
 }
@@ -620,10 +592,9 @@
 }
 
 .mf-set-section-title {
-	font-size: 11.5px;
-	font-weight: 700;
-	color: var(--mf-muted);
-	letter-spacing: 0.02em;
+	font-size: 14px;
+	font-weight: 650;
+	color: var(--mf-ink);
 }
 
 .mf-set-foot {
@@ -648,12 +619,43 @@
 	font-weight: 600;
 }
 
-@media (max-width: 680px) {
-	.mf-cmd-pill-label,
-	.mf-kbd-chip {
-		display: none;
+/* Respond to direct manipulation only. Data refreshes keep their positions. */
+@media (prefers-reduced-motion: no-preference) {
+	.mf-dashboard :is(.mf-btn, .mf-seg-btn, .mf-cm-chip, .mf-icon-btn, .mf-copy-chip, .mf-more-btn,
+	.mf-kpi-link, .mf-cg-node, .mf-wifi-row, .mf-sort-btn, .mf-feat-tile, .mf-quick-item) {
+		transition: background-color .15s ease, color .15s ease, border-color .15s ease,
+			box-shadow .16s ease, opacity .14s ease, scale .24s var(--mf-spring);
 	}
-	.mf-cmd-pill {
-		padding: 5px 8px;
+	.mf-dashboard :is(.mf-btn, .mf-seg-btn, .mf-cm-chip, .mf-icon-btn, .mf-copy-chip, .mf-more-btn,
+	.mf-kpi-link, .mf-cg-node, .mf-wifi-row, .mf-sort-btn, .mf-feat-tile, .mf-quick-item):active:not(:disabled) {
+		scale: .96;
+		transition-duration: .075s;
+	}
+	.mf-seg-btn.is-active {
+		animation: mf-select-segment .24s var(--mf-spring);
+	}
+	.mf-dev-filter-bar, .mf-dr-edit-panel, .mf-dr-static-panel,
+	.is-filtering :is(.mf-cm-filters, .mf-cg-tools, .mf-cm-dev-section) {
+		animation: mf-reveal-controls .18s var(--mf-ease);
+	}
+}
+
+@keyframes mf-select-segment {
+	from { scale: .93; }
+	to { scale: 1; }
+}
+
+@keyframes mf-reveal-controls {
+	from { opacity: .2; transform: translateY(-4px); }
+	to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mf-dashboard :is(.mf-btn, .mf-seg-btn, .mf-bar-fill, .mf-upd-bar-fill, .mf-resource-arc),
+	.mf-dashboard .mf-sort-btn::after {
+		transition: none !important;
+	}
+	.mf-dashboard .mf-btn.is-spinning .mf-btn-ico {
+		animation: none;
 	}
 }

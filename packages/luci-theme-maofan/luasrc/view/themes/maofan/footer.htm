@@ -58,6 +58,24 @@
 			</div>
 			<div id="mf-changelog-update" class="mf-changelog-update" hidden aria-live="polite"></div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.5.0-r1</h3>
+				<ul>
+					<li>状态、网络、系统和服务页面统一采用主页的卡片、按钮和配色。手机端可横向滚动页签栏，编辑配置时保存栏吸底。</li>
+					<li>18 类骨架屏随页面和可用高度调整，桌面与手机都能铺满内容区。快速跳转时跳过占位动画。</li>
+					<li>实时连接可按地址、端口或协议筛选，刷新后保留页码。优化日志、网络接口、PassWall 和文件传输的移动端布局。</li>
+				</ul>
+				<h3>1.4.9-r2</h3>
+				<ul>
+					<li>骨架屏按页面和可用空间排版。主页两段加载沿用相同布局，慢速菜单跳转按目标页显示占位内容。</li>
+					<li>概览支持内存与网口信息并排展示，优化接口卡片、移动端标签栏、插件状态卡和文件传输布局。修复隐藏标签页留白和错误定位按钮误显示。</li>
+					<li>系统与内核日志支持二级菜单。实时连接支持本地筛选和分页，刷新时保留页码。路由表、进程和防火墙在小屏上可收起筛选条件。</li>
+				</ul>
+				<h3>1.4.9-r1</h3>
+				<ul>
+					<li>状态、网络、系统和服务页面沿用主页的卡片与配色。列表按钮按内容收窄，编辑时保存栏吸底，校验失败可直接定位错误。</li>
+					<li>客户端支持按速率和流量排序。连接关系图与明细共用筛选条件，手机上可同时查看连接两端。</li>
+					<li>长选项列表支持搜索，日志可按关键词和告警级别筛选。计划任务删除后可撤销，上传软件包时可逐个移除文件。</li>
+				</ul>
 				<h3>1.4.8-r1</h3>
 				<ul>
 					<li>仪表盘、状态概览、实时图表和配置页等采用 12 种骨架布局，适配深浅色、手机窄屏和减少动态效果的系统设置。</li>
@@ -228,8 +246,8 @@
 				<a href="https://github.com/nichijoux/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/tooltip.js?v=1.4.8-r1"></script>
-		<script src="<%=media%>/theme.js?v=1.4.8-r1"></script>
+		<script src="<%=media%>/tooltip.js?v=1.5.0-r1"></script>
+		<script src="<%=media%>/theme.js?v=1.5.0-r1"></script>
 		<script>L.require('menu-maofan')</script>
 		<% end %>
 	</body>

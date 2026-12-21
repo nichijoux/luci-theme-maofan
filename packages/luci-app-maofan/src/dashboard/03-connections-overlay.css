@@ -92,7 +92,7 @@ html[data-darkmode="true"] .mf-drawer {
 	box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
 	overflow: hidden;
 	transform: translateY(10px) scale(0.985);
-	transition: transform 0.2s ease;
+	transition: transform .21s var(--mf-ease);
 }
 
 .mf-overlay-backdrop.is-open .mf-modal {
@@ -235,7 +235,7 @@ html[data-darkmode="true"] .mf-drawer {
 }
 
 .mf-cm-chip-name {
-	font-weight: 500;
+	font-weight: 550;
 	max-width: 110px;
 	overflow: hidden;
 	text-overflow: ellipsis;

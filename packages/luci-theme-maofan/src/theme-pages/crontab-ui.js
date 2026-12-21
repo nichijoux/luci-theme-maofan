@@ -39,26 +39,26 @@ function mountThemeCrontabUI(observeLuciContainers) {
 	var detectBuilderState = engine.detectBuilderState;
 
 	var SCHEDULE_MODES = [
-		{ id: 'minutes', label: '每 N 分钟' },
-		{ id: 'hourly', label: '每小时' },
-		{ id: 'daily', label: '每天定时' },
-		{ id: 'weekly', label: '每周定时' },
-		{ id: 'monthly', label: '每月定时' },
-		{ id: 'custom', label: '自定义 5 段' }
+		{ id: 'minutes', label: '按分钟' },
+		{ id: 'hourly', label: '按小时' },
+		{ id: 'daily', label: '每天' },
+		{ id: 'weekly', label: '每周' },
+		{ id: 'monthly', label: '每月' },
+		{ id: 'custom', label: '自定义' }
 	];
 
 	var COMMAND_TEMPLATES = [
-		{ label: '定时安全重启', cmd: 'sleep 70 && touch /etc/banner && reboot', preset: '0 4 * * *' },
-		{ label: '释放系统缓存', cmd: 'sync && echo 3 > /proc/sys/vm/drop_caches', preset: '0 */6 * * *' },
-		{ label: '重启网络服务', cmd: '/etc/init.d/network restart', preset: '0 4 * * 1' },
+		{ label: '重启设备', cmd: 'sleep 70 && touch /etc/banner && reboot', preset: '0 4 * * *' },
+		{ label: '清理缓存', cmd: 'sync && echo 3 > /proc/sys/vm/drop_caches', preset: '0 */6 * * *' },
+		{ label: '重启网络', cmd: '/etc/init.d/network restart', preset: '0 4 * * 1' },
 		{ label: '重启防火墙', cmd: '/etc/init.d/firewall restart', preset: '30 3 * * *' },
-		{ label: '重载无线 Wi-Fi', cmd: 'wifi reload', preset: '0 5 * * *' }
+		{ label: '重载无线网络', cmd: 'wifi reload', preset: '0 5 * * *' }
 	];
 
 	var RAW_SNIPPETS = [
 		{ label: '+ 每 10 分钟', line: '*/10 * * * * /path/to/script.sh' },
 		{ label: '+ 每天 03:00', line: '0 3 * * * /path/to/script.sh' },
-		{ label: '+ 凌晨安全重启', line: '0 4 * * * sleep 70 && touch /etc/banner && reboot' }
+		{ label: '+ 定时重启', line: '0 4 * * * sleep 70 && touch /etc/banner && reboot' }
 	];
 
 	function mountOnRoot(root) {
@@ -108,14 +108,14 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		visualTabBtn.className = 'mf-fw-chip is-active';
 		visualTabBtn.setAttribute('data-mode', 'visual');
 		visualTabBtn.setAttribute('aria-pressed', 'true');
-		visualTabBtn.textContent = '可视化管理';
+		visualTabBtn.textContent = '任务';
 
 		var rawTabBtn = document.createElement('button');
 		rawTabBtn.type = 'button';
 		rawTabBtn.className = 'mf-fw-chip';
 		rawTabBtn.setAttribute('data-mode', 'raw');
 		rawTabBtn.setAttribute('aria-pressed', 'false');
-		rawTabBtn.textContent = '源码直编';
+		rawTabBtn.textContent = '源码';
 
 		modeSeg.appendChild(visualTabBtn);
 		modeSeg.appendChild(rawTabBtn);
@@ -128,13 +128,14 @@ function mountThemeCrontabUI(observeLuciContainers) {
 
 		var dirtyPill = document.createElement('span');
 		dirtyPill.className = 'mf-pill tone-warn mf-cron-dirty';
-		dirtyPill.textContent = '待保存 · 请点底部「保存」';
+		dirtyPill.textContent = '未保存';
 		dirtyPill.hidden = true;
 
 		var addBtn = document.createElement('button');
 		addBtn.type = 'button';
 		addBtn.className = 'mf-cron-primary-btn';
-		addBtn.textContent = '+ 新建任务';
+		addBtn.textContent = '新建任务';
+		addBtn.setAttribute('aria-expanded', 'false');
 		if (readonly)
 			addBtn.disabled = true;
 
@@ -158,11 +159,12 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		builderHead.className = 'mf-cron-card-head';
 		var builderTitle = document.createElement('span');
 		builderTitle.className = 'mf-cron-card-title';
-		builderTitle.textContent = '新建计划任务';
+		builderTitle.textContent = '新建任务';
 		var builderClose = document.createElement('button');
 		builderClose.type = 'button';
 		builderClose.className = 'mf-fw-reset-btn';
-		builderClose.textContent = '收起';
+		builderClose.textContent = '×';
+		builderClose.setAttribute('aria-label', '关闭任务编辑器');
 		builderHead.appendChild(builderTitle);
 		builderHead.appendChild(builderClose);
 
@@ -174,7 +176,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		schedSection.className = 'mf-cron-field-group';
 		var schedLabel = document.createElement('div');
 		schedLabel.className = 'mf-cron-field-label';
-		schedLabel.textContent = '1. 选择执行频率';
+		schedLabel.textContent = '执行频率';
 		var schedSeg = document.createElement('div');
 		schedSeg.className = 'mf-fw-seg mf-cron-sched-seg';
 		SCHEDULE_MODES.forEach(function(m) {
@@ -213,12 +215,12 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		cmdSection.className = 'mf-cron-field-group';
 		var cmdLabel = document.createElement('div');
 		cmdLabel.className = 'mf-cron-field-label';
-		cmdLabel.textContent = '2. 执行命令（可点击下方常用模板快速填入）';
+		cmdLabel.textContent = '执行命令';
 
 		var cmdInput = document.createElement('input');
 		cmdInput.type = 'text';
 		cmdInput.className = 'mf-cron-cmd-input';
-		cmdInput.placeholder = '例如：/sbin/reboot 或 /etc/init.d/network restart';
+		cmdInput.placeholder = '/path/to/script.sh';
 		cmdInput.setAttribute('aria-label', '计划任务执行命令');
 		cmdInput.setAttribute('autocomplete', 'off');
 		cmdInput.setAttribute('spellcheck', 'false');
@@ -234,6 +236,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			tb.addEventListener('click', function() {
 				state.cmd = tpl.cmd;
 				cmdInput.value = tpl.cmd;
+				cmdInput.removeAttribute('aria-invalid');
 				if (state.editingIndex < 0 && tpl.preset) {
 					applyPresetExpr(tpl.preset);
 				}
@@ -249,6 +252,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		/* Builder error & footer actions */
 		var builderError = document.createElement('div');
 		builderError.className = 'mf-cron-builder-error';
+		builderError.setAttribute('role', 'alert');
 		builderError.hidden = true;
 
 		var builderFooter = document.createElement('div');
@@ -260,7 +264,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		enableInput.type = 'checkbox';
 		enableInput.checked = true;
 		var enableText = document.createElement('span');
-		enableText.textContent = '添加后立即启用';
+		enableText.textContent = '启用任务';
 		enableLabel.appendChild(enableInput);
 		enableLabel.appendChild(enableText);
 
@@ -273,7 +277,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		var submitBtn = document.createElement('button');
 		submitBtn.type = 'button';
 		submitBtn.className = 'mf-cron-primary-btn';
-		submitBtn.textContent = '添加到任务列表';
+		submitBtn.textContent = '添加任务';
 		footerBtns.appendChild(cancelBtn);
 		footerBtns.appendChild(submitBtn);
 
@@ -293,20 +297,9 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		var listCard = document.createElement('div');
 		listCard.className = 'mf-status-card mf-cron-list-card';
 
-		var listHead = document.createElement('div');
-		listHead.className = 'mf-cron-card-head';
-		var listTitle = document.createElement('span');
-		listTitle.className = 'mf-cron-card-title';
-		listTitle.textContent = '计划任务列表';
-		var listMeta = document.createElement('span');
-		listMeta.className = 'mf-pill mf-fw-table-meta';
-		listHead.appendChild(listTitle);
-		listHead.appendChild(listMeta);
-
 		var listBody = document.createElement('div');
 		listBody.className = 'mf-cron-list-body';
 
-		listCard.appendChild(listHead);
 		listCard.appendChild(listBody);
 
 		/* Raw invalid-lines warning inside visual mode */
@@ -334,7 +327,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		var syntaxBtn = document.createElement('button');
 		syntaxBtn.type = 'button';
 		syntaxBtn.className = 'mf-fw-reset-btn';
-		syntaxBtn.textContent = '5 段语法速查';
+		syntaxBtn.textContent = '语法说明';
 		rawLeft.appendChild(rawStatus);
 		rawLeft.appendChild(syntaxBtn);
 
@@ -364,7 +357,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		var syntaxHelp = document.createElement('div');
 		syntaxHelp.className = 'mf-cron-syntax-help';
 		syntaxHelp.hidden = true;
-		syntaxHelp.textContent = '格式：分钟(0-59) 小时(0-23) 日期(1-31) 月份(1-12) 星期(0-6，0为周日) 命令  |  通配符：* 每单位  */n 每隔n  a-b 范围  a,b 枚举  # 开头表示禁用/注释';
+		syntaxHelp.textContent = '分 (0–59)　时 (0–23)　日 (1–31)　月 (1–12)　星期 (0–6，0 为周日)　命令\n* 任意值　*/n 间隔　a-b 范围　a,b 多选　# 注释或暂停';
 
 		var rawLintDetail = document.createElement('div');
 		rawLintDetail.className = 'mf-cron-lint-detail';
@@ -434,6 +427,8 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			sp.textContent = label;
 			var inp = document.createElement('input');
 			inp.type = 'number';
+			inp.required = true;
+			inp.inputMode = 'numeric';
 			inp.min = String(min);
 			inp.max = String(max);
 			inp.value = String(val);
@@ -560,22 +555,33 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			previewTimer = setTimeout(updateBuilderPreview, 150);
 		}
 
+		function invalidTimeInput() {
+			var inputs = schedControls.querySelectorAll('input[type="number"]');
+			for (var i = 0; i < inputs.length; i++) {
+				if (inputs[i].validity && !inputs[i].validity.valid)
+					return inputs[i];
+			}
+			return null;
+		}
+
 		function updateBuilderPreview() {
 			clearTimeout(previewTimer);
 			previewTimer = null;
 			var fields = currentBuilderFields();
 			var expr = fields.join(' ');
-			var valid = !!parseCronExpression(fields);
-			previewExpr.textContent = expr;
+			var valid = !invalidTimeInput() && !!parseCronExpression(fields);
+			previewExpr.textContent = valid ? expr : '—';
 			previewBox.classList.toggle('is-invalid', !valid);
 			if (valid) {
 				previewDesc.textContent = describeCron(fields);
 				var nexts = computeNextRuns(fields, 3);
 				previewNext.textContent = nexts.length
-					? ('预计最近执行：' + nexts.join('  ·  '))
+					? ('预计执行（浏览器时间） ' + nexts.map(function(time) {
+						return time.replace(/-/g, '\u2011').replace(' ', '\u00a0');
+					}).join('  ·  '))
 					: '未来一年内无匹配执行时间';
 			} else {
-				previewDesc.textContent = '表达式有误，请检查各字段取值范围';
+				previewDesc.textContent = '检查时间表达式';
 				previewNext.textContent = '';
 			}
 		}
@@ -586,13 +592,11 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			state.cmd = presetCmd || '';
 			cmdInput.value = state.cmd;
 			enableInput.checked = true;
-			builderTitle.textContent = '新建计划任务';
-			submitBtn.textContent = '添加到任务列表';
+			builderTitle.textContent = '新建任务';
+			submitBtn.textContent = '添加任务';
 			builderError.hidden = true;
 			applyPresetExpr(presetExpr || '0 3 * * *');
-			builderCard.hidden = false;
-			if (cmdInput.focus)
-				cmdInput.focus();
+			showBuilder();
 		}
 
 		function openBuilderForEdit(entryIdx) {
@@ -604,11 +608,25 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			state.cmd = entry.cmd;
 			cmdInput.value = entry.cmd;
 			enableInput.checked = entry.enabled;
-			builderTitle.textContent = '编辑计划任务';
+			builderTitle.textContent = '编辑任务';
 			submitBtn.textContent = '更新任务';
 			builderError.hidden = true;
 			applyPresetExpr(entry.expr);
+			showBuilder();
+		}
+
+		function showBuilder() {
 			builderCard.hidden = false;
+			cmdInput.removeAttribute('aria-invalid');
+			addBtn.hidden = true;
+			addBtn.setAttribute('aria-expanded', 'true');
+			builderTitle.tabIndex = -1;
+			builderTitle.setAttribute('role', 'heading');
+			builderTitle.setAttribute('aria-level', '3');
+			if (builderTitle.focus) {
+				builderTitle.focus({ preventScroll: true });
+				builderCard.scrollIntoView({ block: 'nearest' });
+			}
 		}
 
 		function closeBuilder() {
@@ -617,6 +635,8 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			state.builderOpen = false;
 			state.editingIndex = -1;
 			builderCard.hidden = true;
+			addBtn.hidden = visualPane.hidden;
+			addBtn.setAttribute('aria-expanded', 'false');
 			builderError.hidden = true;
 		}
 
@@ -646,13 +666,12 @@ function mountThemeCrontabUI(observeLuciContainers) {
 
 			var sumText = '共 ' + taskIndices.length + ' 项 · ' + enabledCount + ' 启用';
 			summaryPill.textContent = sumText;
-			listMeta.textContent = sumText;
 
 			if (state.errors.length) {
 				warnBanner.hidden = false;
-				warnBanner.textContent = '检测到 ' + state.errors.length + ' 行自定义或格式异常配置（第 '
+				warnBanner.textContent = '第 '
 					+ state.errors.map(function(e) { return e.line; }).join('、')
-					+ ' 行），已安全保留，可切换到「源码直编」查看。';
+					+ ' 行未识别，已保留原文。请在源码中检查。';
 			} else {
 				warnBanner.hidden = true;
 			}
@@ -661,7 +680,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 				var empty = document.createElement('div');
 				empty.className = 'mf-cron-empty';
 				var emptyText = document.createElement('p');
-				emptyText.textContent = '当前还没有配置计划任务，可点击上方「+ 新建任务」或从下方快捷引导开始：';
+				emptyText.textContent = '暂无任务，可从模板创建';
 				var guideRow = document.createElement('div');
 				guideRow.className = 'mf-cron-tpl-row';
 				COMMAND_TEMPLATES.slice(0, 3).forEach(function(tpl) {
@@ -682,7 +701,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 				return;
 			}
 
-			taskIndices.forEach(function(entryIdx) {
+			taskIndices.forEach(function(entryIdx, position) {
 				var item = state.entries[entryIdx];
 				var row = document.createElement('div');
 				row.className = 'mf-cron-item' + (item.enabled ? '' : ' is-disabled');
@@ -691,7 +710,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 				/* Enable/disable switch */
 				var toggleWrap = document.createElement('label');
 				toggleWrap.className = 'mf-cron-switch';
-				applyTip(toggleWrap, item.enabled ? '点击暂停该任务' : '点击启用该任务', 'top');
+				applyTip(toggleWrap, item.enabled ? '暂停任务' : '启用任务', 'top');
 				var toggleInput = document.createElement('input');
 				toggleInput.type = 'checkbox';
 				toggleInput.checked = item.enabled;
@@ -723,8 +742,8 @@ function mountThemeCrontabUI(observeLuciContainers) {
 				human.className = 'mf-cron-human';
 				human.textContent = describeCron(item.fields);
 
-				metaLine.appendChild(exprPill);
 				metaLine.appendChild(human);
+				metaLine.appendChild(exprPill);
 
 				if (!item.enabled) {
 					var paused = document.createElement('span');
@@ -761,6 +780,8 @@ function mountThemeCrontabUI(observeLuciContainers) {
 				if (readonly)
 					dupBtn.disabled = true;
 				dupBtn.addEventListener('click', function() {
+					if (state.editingIndex > entryIdx)
+						state.editingIndex++;
 					state.entries.splice(entryIdx + 1, 0, {
 						kind: 'task',
 						enabled: item.enabled,
@@ -785,6 +806,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 					else if (state.editingIndex > entryIdx)
 						state.editingIndex--;
 					commitEntriesToTextarea();
+					offerUndo(item, entryIdx, position);
 				});
 
 				acts.appendChild(editBtn);
@@ -796,6 +818,33 @@ function mountThemeCrontabUI(observeLuciContainers) {
 				row.appendChild(acts);
 				listBody.appendChild(row);
 			});
+		}
+
+		/* The next list mutation replaces this row, so its original index stays valid. */
+		function offerUndo(item, index, position) {
+			var notice = document.createElement('div');
+			notice.className = 'mf-cron-undo';
+			var status = document.createElement('span');
+			status.setAttribute('role', 'status');
+			status.textContent = '已删除 ' + item.cmd;
+			var undo = document.createElement('button');
+			undo.type = 'button';
+			undo.className = 'mf-cron-item-btn';
+			undo.textContent = '撤销';
+			undo.addEventListener('click', function() {
+				if (state.editingIndex >= index)
+					state.editingIndex++;
+				state.entries.splice(index, 0, item);
+				commitEntriesToTextarea();
+				var trigger = listBody.querySelector('[data-cron-index="' + index + '"] .mf-cron-item-btn');
+				if (trigger && trigger.focus)
+					trigger.focus();
+			});
+			notice.appendChild(status);
+			notice.appendChild(undo);
+			listBody.insertBefore(notice, listBody.children[position] || null);
+			if (undo.focus)
+				undo.focus({ preventScroll: true });
 		}
 
 		function renderRawLint() {
@@ -826,7 +875,7 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			var isVisual = mode === 'visual';
 			visualPane.hidden = !isVisual;
 			rawPane.hidden = isVisual;
-			addBtn.hidden = !isVisual;
+			addBtn.hidden = !isVisual || state.builderOpen;
 			visualTabBtn.classList.toggle('is-active', isVisual);
 			visualTabBtn.setAttribute('aria-pressed', isVisual ? 'true' : 'false');
 			rawTabBtn.classList.toggle('is-active', !isVisual);
@@ -836,13 +885,24 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		visualTabBtn.addEventListener('click', function() { setMode('visual'); });
 		rawTabBtn.addEventListener('click', function() { setMode('raw'); });
 		addBtn.addEventListener('click', function() {
-			if (state.builderOpen && state.editingIndex === -1)
-				closeBuilder();
-			else
-				openBuilderForNew('0 3 * * *', '');
+			openBuilderForNew('0 3 * * *', '');
 		});
-		builderClose.addEventListener('click', closeBuilder);
-		cancelBtn.addEventListener('click', closeBuilder);
+
+		function cancelBuilder() {
+			var index = state.editingIndex;
+			closeBuilder();
+			var trigger = listBody.querySelector('[data-cron-index="' + index + '"] .mf-cron-item-btn') || addBtn;
+			if (trigger.focus)
+				trigger.focus();
+		}
+		builderClose.addEventListener('click', cancelBuilder);
+		cancelBtn.addEventListener('click', cancelBuilder);
+		builderCard.addEventListener('keydown', function(ev) {
+			if (ev.key === 'Escape' && !ev.isComposing && !ev.defaultPrevented) {
+				ev.preventDefault();
+				cancelBuilder();
+			}
+		});
 
 		schedSeg.addEventListener('click', function(ev) {
 			var btn = ev.target && ev.target.closest ? ev.target.closest('button.mf-fw-chip') : null;
@@ -860,20 +920,27 @@ function mountThemeCrontabUI(observeLuciContainers) {
 		});
 
 		cmdInput.addEventListener('input', function() {
+			cmdInput.removeAttribute('aria-invalid');
 			state.cmd = cmdInput.value;
 			builderError.hidden = true;
 		});
 
 		submitBtn.addEventListener('click', function() {
 			var fields = currentBuilderFields();
-			if (!parseCronExpression(fields)) {
-				builderError.textContent = '定时表达式格式无效，请检查各字段取值范围。';
+			var invalid = invalidTimeInput();
+			if (invalid || !parseCronExpression(fields)) {
+				if (invalid)
+					invalid.focus();
+				builderError.textContent = '请检查执行时间和取值范围';
 				builderError.hidden = false;
 				return;
 			}
 			var cmd = String(cmdInput.value || '').trim();
 			if (!cmd) {
-				builderError.textContent = '请输入需要执行的命令，或点击下方常用模板快速填入。';
+				builderError.textContent = '请输入执行命令';
+				cmdInput.setAttribute('aria-invalid', 'true');
+				if (cmdInput.focus)
+					cmdInput.focus();
 				builderError.hidden = false;
 				return;
 			}
@@ -898,9 +965,16 @@ function mountThemeCrontabUI(observeLuciContainers) {
 			state.syntaxHelpOpen = !state.syntaxHelpOpen;
 			syntaxHelp.hidden = !state.syntaxHelpOpen;
 			syntaxBtn.classList.toggle('is-active', state.syntaxHelpOpen);
+			syntaxBtn.setAttribute('aria-expanded', String(state.syntaxHelpOpen));
 		});
 
-		textarea.addEventListener('input', syncFromTextarea);
+		function handleRawChange() {
+			if (state.editingIndex >= 0)
+				closeBuilder();
+			syncFromTextarea();
+		}
+
+		textarea.addEventListener('input', handleRawChange);
 
 		/* The native handler catches write failures, so its resolved promise
 		 * is not proof of a save. Track the actual crontab write instead. */

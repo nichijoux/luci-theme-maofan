@@ -1,6 +1,7 @@
-/* Maofan OpenWrt Dashboard Styles v0.3.0 */
-
-.mf-dashboard {
+/* Low-specificity fallbacks let the LuCI theme supply shared tokens when installed. */
+:where(:root) {
+	--mf-spring: cubic-bezier(.2, .95, .32, 1.18);
+	--mf-ease: cubic-bezier(.2, .78, .22, 1);
 	--mf-card: #ffffff;
 	--mf-card-subtle: #f6f8fa;
 	--mf-ink: #1f2328;
@@ -8,8 +9,8 @@
 	--mf-border: #e6eaf0;
 	--mf-shadow: 0 2px 10px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
 	--mf-accent: #18a3ba;
-	--mf-down: #e67e22;
-	--mf-up: #18a3ba;
+	--mf-down: #b6500c;
+	--mf-up: #08798c;
 	--mf-warn: #d48806;
 	--mf-danger: #e5484d;
 	--mf-ok-bg: #e7f8ee;
@@ -24,14 +25,24 @@
 	--mf-info-fg: #117a8c;
 	--mf-primary: #2c2f34;
 	--mf-primary-fg: #ffffff;
+}
+
+.mf-dashboard {
+	--mf-line-down: #e07627;
+	--mf-line-up: #108da4;
 	color: var(--mf-ink);
-	font: 14px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+	font: 14px/1.5 var(--mf-font, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif);
 	max-width: 1520px;
 	margin: 0 auto;
 	font-variant-numeric: tabular-nums;
 }
 
 html[data-darkmode="true"] .mf-dashboard {
+	--mf-line-down: #ffad62;
+	--mf-line-up: #49d0e6;
+}
+
+:where(html[data-darkmode="true"]) {
 	--mf-card: #1d2025;
 	--mf-card-subtle: #252931;
 	--mf-ink: #eef1f5;
@@ -76,9 +87,9 @@ html[data-darkmode="true"] .mf-dashboard {
 .mf-top {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
-	margin-bottom: 14px;
+	flex-wrap: wrap;
+	gap: 8px 18px;
+	margin-bottom: 18px;
 }
 
 .mf-top-left {
@@ -341,7 +352,8 @@ html[data-darkmode="true"] .mf-dashboard {
 }
 
 .mf-model {
-	font-size: 20px;
+	overflow-wrap: anywhere;
+	font-size: 21px;
 	font-weight: 700;
 	letter-spacing: -0.3px;
 	color: var(--mf-ink);
@@ -356,12 +368,13 @@ html[data-darkmode="true"] .mf-dashboard {
 	background: var(--mf-card);
 	color: var(--mf-ink);
 	border: 1px solid var(--mf-border);
-	border-radius: 10px;
-	padding: 7px 13px;
+	border-radius: var(--mf-button-radius, 8px);
+	min-height: var(--mf-button-height, 30px);
+	padding: 4px var(--mf-button-padding, 10px);
 	cursor: pointer;
 	font: inherit;
-	font-size: 13px;
-	font-weight: 500;
+	font-size: 12.5px;
+	font-weight: 550;
 	transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
@@ -387,11 +400,13 @@ html[data-darkmode="true"] .mf-dashboard {
 }
 
 .mf-primary:hover:not(:disabled) {
-	background: #1f2226;
+	background: var(--mf-primary-hover, #1f2226);
 	filter: brightness(1.06);
 }
 
 .mf-reboot-btn {
+	margin-left: auto;
+	min-height: var(--mf-button-height, 30px);
 	padding: 5px 11px;
 	font-size: 12px;
 	border-radius: 8px;
@@ -404,6 +419,7 @@ html[data-darkmode="true"] .mf-dashboard {
 }
 
 .mf-btn-xs {
+	min-height: 24px;
 	padding: 4px 9px;
 	font-size: 11px;
 	line-height: 1;
@@ -426,18 +442,34 @@ html[data-darkmode="true"] .mf-dashboard {
 	to { transform: rotate(360deg); }
 }
 
-/* Status banner */
+/* Only a degraded uplink needs a full warning background. */
 .mf-status {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: 10px 14px;
-	padding: 10px 16px;
-	background: var(--mf-ok-bg);
-	color: var(--mf-ok-fg);
-	border-radius: 12px;
-	margin-bottom: 16px;
+	gap: 6px 12px;
+	color: var(--mf-muted);
 	font-size: 13px;
+	border-radius: 10px;
+}
+
+.mf-status-item:first-child {
+	padding: 5px 11px;
+	border-radius: 999px;
+	color: var(--mf-ok-fg);
+	background: var(--mf-ok-bg);
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+
+.mf-status:is(.is-down, .is-warn) {
+	padding: 4px 10px;
+}
+
+.mf-status:is(.is-down, .is-warn) > :first-child {
+	padding-inline: 0;
+	background: transparent;
+	color: inherit;
 }
 
 .mf-status.is-down {
@@ -470,8 +502,9 @@ html[data-darkmode="true"] .mf-dashboard {
 }
 
 .mf-pulse-dot {
-	width: 9px;
-	height: 9px;
+	flex: none;
+	width: 7px;
+	height: 7px;
 	border-radius: 50%;
 	background: #25b865;
 	box-shadow: 0 0 0 3px rgba(37, 184, 101, 0.22);
@@ -528,8 +561,8 @@ html[data-darkmode="true"] .mf-dashboard {
 .mf-card {
 	background: var(--mf-card);
 	border: 1px solid var(--mf-border);
-	border-radius: 16px;
-	padding: 18px 20px;
+	border-radius: var(--mf-panel-radius, 16px);
+	padding: var(--mf-panel-padding, 18px 20px);
 	box-shadow: var(--mf-shadow);
 	min-width: 0;
 }
@@ -572,6 +605,10 @@ html[data-darkmode="true"] .mf-dashboard {
 	opacity: 1;
 }
 
+.mf-title-sub:empty, .mf-kpi-note-multi:empty {
+	display: none;
+}
+
 .mf-title-sub {
 	font-size: 12px;
 	color: var(--mf-muted);
@@ -590,29 +627,6 @@ html[data-darkmode="true"] .mf-dashboard {
 
 .mf-up {
 	color: var(--mf-up);
-}
-
-/* Top 4 KPI cards */
-.mf-metrics {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 14px;
-	margin-bottom: 16px;
-}
-
-.mf-kpi {
-	display: flex;
-	flex-direction: column;
-	justify-content: space-between;
-	padding: 16px 18px;
-	min-height: 124px;
-}
-
-.mf-kpi-head {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	margin-bottom: 10px;
 }
 
 .mf-kpi-ico {
@@ -639,13 +653,14 @@ html[data-darkmode="true"] .mf-dashboard {
 	display: flex;
 	align-items: baseline;
 	gap: 6px;
-	margin: 2px 0 8px;
-	min-height: 34px;
+	margin: 2px 0;
+	flex-wrap: wrap;
+	min-height: 30px;
 }
 
 .mf-kpi-num {
-	font-size: 28px;
-	font-weight: 700;
+	font-size: 23px;
+	font-weight: 650;
 	line-height: 1.15;
 	letter-spacing: -0.6px;
 	color: var(--mf-ink);
@@ -666,7 +681,7 @@ html[data-darkmode="true"] .mf-dashboard {
 }
 
 .mf-kpi-max {
-	font-size: 15px;
+	font-size: 12px;
 	font-weight: 500;
 	color: var(--mf-muted);
 }
@@ -783,43 +798,7 @@ html[data-darkmode="true"] .mf-dashboard {
 	text-align: right;
 }
 
-/* Traffic chart tools & segmented control */
-.mf-traffic-tools {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	flex-wrap: wrap;
-}
-
-.mf-legend-pair {
-	display: inline-flex;
-	align-items: center;
-	gap: 12px;
-	font-size: 12px;
-	color: var(--mf-muted);
-}
-
-.mf-legend-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-}
-
-.mf-line-mark {
-	display: inline-block;
-	width: 12px;
-	height: 2.5px;
-	border-radius: 2px;
-}
-
-.mf-line-mark.down {
-	background: var(--mf-down);
-}
-
-.mf-line-mark.up {
-	background: var(--mf-up);
-}
-
+/* Segmented controls */
 .mf-seg {
 	display: inline-flex;
 	padding: 3px;
@@ -857,15 +836,18 @@ html[data-darkmode="true"] .mf-dashboard {
 
 .mf-chart-svg {
 	width: 100%;
+	height: 100%;
+	position: absolute;
+	inset: 0;
 	display: block;
-	min-height: 200px;
+	touch-action: pan-y;
+	overflow: visible;
 }
 
 .mf-chart-tip {
 	position: absolute;
 	top: 10px;
 	pointer-events: none;
-	transform: translateX(10px);
 	background: var(--mf-card);
 	border: 1px solid var(--mf-border);
 	border-radius: 10px;
@@ -876,8 +858,9 @@ html[data-darkmode="true"] .mf-dashboard {
 	z-index: 10;
 }
 
-.mf-chart-tip.is-right {
-	transform: translateX(-10px);
+.mf-chart-wrap .mf-chart-tip {
+	width: min(154px, 100%);
+	font-variant-numeric: tabular-nums;
 }
 
 .mf-tip-time {

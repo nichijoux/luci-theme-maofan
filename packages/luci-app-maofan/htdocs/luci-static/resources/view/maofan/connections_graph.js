@@ -16,7 +16,7 @@ function readQuery() {
 		return out;
 	try {
 		var params = new URLSearchParams(window.location.search);
-		['ip', 'proto', 'state', 'q', 'graph', 'scope', 'target'].forEach(function(key) {
+		['ip', 'proto', 'state', 'q', 'graph', 'scope', 'metric', 'target'].forEach(function(key) {
 			var v = params.get(key);
 			if (v != null && v !== '')
 				out[key] = v;

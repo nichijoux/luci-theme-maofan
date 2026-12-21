@@ -205,9 +205,9 @@ function mountThemeMobileTables(observeLuciContainers) {
 	function groupInterfaceStatus(container) {
 		var groups = getBrGroups(container);
 		var labels = {
-			connection: ['Protocol', 'Uptime', 'MAC'],
-			traffic: ['RX', 'TX'],
-			address: ['IPv4', 'IPv6', 'IPv6-PD']
+			connection: ['Protocol', 'Uptime', 'MAC', '协议', '运行时间', '已连接时间', 'MAC 地址', 'MAC地址'],
+			traffic: ['RX', 'TX', '接收', '发送'],
+			address: ['IPv4', 'IPv6', 'IPv6-PD', 'IPv4 地址', 'IPv6 地址']
 		};
 		var headings = { connection: '连接', traffic: '流量', address: '地址' };
 		var sections = { connection: [], traffic: [], address: [], notes: [] };
@@ -225,8 +225,12 @@ function mountThemeMobileTables(observeLuciContainers) {
 			var label = first && first.tagName === 'STRONG' ? first : null;
 			if (first && first.tagName === 'SPAN' && !first.querySelector(':scope > br'))
 				label = first.querySelector(':scope > strong');
-			var type = label && labelTypes.get(normalizeText(label.textContent).replace(/\s*[:：]$/, ''));
-			sections[type || 'notes'].push(nodes);
+			var name = label && normalizeText(label.textContent).replace(/\s*[:：]$/, '');
+			var type = labelTypes.get(name);
+			var direction = '';
+			if (type === 'traffic')
+				direction = (name === 'RX' || name === '接收' || (typeof window._ === 'function' && name === window._('RX'))) ? 'rx' : 'tx';
+			sections[type || 'notes'].push({ nodes: nodes, direction: direction });
 		});
 		if (!types.some(function(type) { return sections[type].length; }))
 			return;
@@ -245,10 +249,12 @@ function mountThemeMobileTables(observeLuciContainers) {
 				heading.textContent = headings[type];
 				section.appendChild(heading);
 			}
-			sections[type].forEach(function(nodes) {
+			sections[type].forEach(function(part) {
 				var row = document.createElement('span');
 				row.className = 'mf-interface-status-row';
-				nodes.forEach(function(node) { row.appendChild(node); });
+				if (part.direction)
+					row.setAttribute('data-direction', part.direction);
+				part.nodes.forEach(function(node) { row.appendChild(node); });
 				section.appendChild(row);
 			});
 			layout.appendChild(section);
@@ -257,10 +263,33 @@ function mountThemeMobileTables(observeLuciContainers) {
 		container.appendChild(layout);
 	}
 
+	/* LuCI itemlist() emits one .nowrap per value and alternates pipes and BRs.
+	 * Keep the nodes (including pending-change links) so polling still owns them. */
+	function formatRadioFields(cell) {
+		var parts = cell.querySelectorAll('div > span.nowrap');
+		var grouped = false;
+		for (var i = 0; i < parts.length; i++) {
+			var parent = parts[i].parentElement;
+			if (parent === cell || parts[i].closest('.cbi-tooltip, .ifacebadge'))
+				continue;
+			grouped = true;
+			if (parent.classList.contains('mf-radio-fields'))
+				continue;
+			parent.classList.add('mf-radio-fields');
+			Array.from(parent.childNodes).forEach(function(child) {
+				if (child.nodeType === 3 && normalizeText(child.textContent) === '|')
+					parent.removeChild(child);
+			});
+		}
+		return grouped;
+	}
+
 	function enhanceCellBrFlow(cell, isCombinedAssocRate) {
-		if (!cell || cell.classList.contains('cbi-section-actions'))
+		if (!cell || cell.classList.contains('cbi-section-actions') || cell.getAttribute('data-name') === '_ifacestat')
 			return;
 		if (cell.querySelector(FLOW_BLOCK_DESCENDANT_SELECTOR))
+			return;
+		if (cell.getAttribute('data-name') === '_stat' && cell.closest('#cbi-wireless-wifi-device'))
 			return;
 
 		if (cell.querySelector(':scope > br')) {
@@ -305,12 +334,15 @@ function mountThemeMobileTables(observeLuciContainers) {
 			targets.unshift(container);
 		for (var i = 0; i < targets.length; i++) {
 			var el = targets[i];
-			if (el.closest && el.closest('.cbi-tooltip'))
+			if (el.closest && el.closest('.cbi-tooltip, .mf-radio-fields'))
 				continue;
 			if (el.querySelector(FLOW_BLOCK_DESCENDANT_SELECTOR))
 				continue;
+			if (el.getAttribute('data-name') === '_stat' && el.closest('#cbi-wireless-wifi-device') && formatRadioFields(el))
+				continue;
 			if (el.closest('[data-name="_ifacestat"]')) {
-				groupInterfaceStatus(el);
+				if (!el.closest('.mf-interface-status') && !el.querySelector('.mf-interface-status'))
+					groupInterfaceStatus(el);
 				continue;
 			}
 			if (!el.querySelector(':scope > br'))
@@ -323,7 +355,7 @@ function mountThemeMobileTables(observeLuciContainers) {
 	function annotateLuciTable(tbl) {
 		if (!tbl || tbl.nodeType !== 1)
 			return;
-		if (tbl.classList.contains('mf-table') || (tbl.closest && tbl.closest('.mf-dashboard')))
+		if (tbl.getAttribute('data-mf-paged') || tbl.classList.contains('mf-table') || (tbl.closest && tbl.closest('.mf-dashboard')))
 			return;
 		if (tbl.classList.contains('mf-rt-stats')) {
 			setAttrIfChanged(tbl, 'data-mf-table', 'rt-stats');

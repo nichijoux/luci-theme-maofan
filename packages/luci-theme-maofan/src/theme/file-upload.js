@@ -32,7 +32,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 		zone.className = 'mf-dropzone';
 		zone.setAttribute('role', 'button');
 		zone.setAttribute('tabindex', '0');
-		zone.setAttribute('aria-label', '拖拽文件到此处，或点击选择文件');
+		zone.setAttribute('aria-label', '选择文件');
 
 		// Empty / prompt view
 		var emptyWrap = document.createElement('div');
@@ -48,10 +48,10 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 		titleEl.className = 'mf-dz-title';
 		var titlePrefix = document.createElement('span');
 		titlePrefix.className = 'mf-dz-title-prefix';
-		titlePrefix.textContent = '将文件拖到此处，或 ';
+		titlePrefix.textContent = '拖入或 ';
 		var titleLink = document.createElement('span');
 		titleLink.className = 'mf-dz-link';
-		titleLink.textContent = '点击选择文件';
+		titleLink.textContent = '选择文件';
 		titleEl.appendChild(titlePrefix);
 		titleEl.appendChild(titleLink);
 
@@ -168,12 +168,8 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 			zone.setAttribute('tabindex', input.disabled ? '-1' : '0');
 
 			var accept = (input.getAttribute('accept') || '').trim();
-			var subParts = [];
-			if (accept)
-				subParts.push('支持格式：' + accept);
-			else
-				subParts.push(input.multiple ? '支持多文件拖拽或点击浏览' : '支持直接拖拽文件或点击浏览');
-			subEl.textContent = subParts.join(' · ');
+			subEl.textContent = [accept, input.multiple ? '可多选' : ''].filter(Boolean).join(' · ');
+			subEl.hidden = !subEl.textContent;
 
 			var files = input.files;
 			if (files && files.length > 0) {
@@ -191,7 +187,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 					: (files[0].name + ' 等 ' + files.length + ' 个文件');
 				fileNameEl.textContent = displayName;
 				setTooltip(fileNameEl, names.join('\n'), 'top');
-				fileSizeEl.textContent = (files.length > 1 ? ('共 ' + files.length + ' 个文件 · ') : '') + formatFileSize(totalBytes) + ' · 支持再次拖入替换';
+				fileSizeEl.textContent = formatFileSize(totalBytes);
 				showError('');
 			} else {
 				zone.classList.remove('has-file');
@@ -214,7 +210,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 				}
 			}
 			if (!valid.length) {
-				showError('文件格式不匹配，仅支持：' + accept);
+				showError('文件格式不匹配，仅支持 ' + accept);
 				return;
 			}
 			showError('');
@@ -226,7 +222,7 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 				input.dispatchEvent(new Event('change', { bubbles: true }));
 				syncState();
 			} catch (e) {
-				showError('当前浏览器不支持直接拖放赋值，请点击选择文件');
+				showError('无法拖入文件，请点「选择文件」');
 			}
 		}
 
@@ -234,10 +230,10 @@ function mountThemeFileUploads(observeLuciContainers, createSvgEl) {
 		function setDragActive(active) {
 			zone.classList.toggle('is-dragover', active);
 			if (active) {
-				titlePrefix.textContent = '松开鼠标即可添加文件';
+				titlePrefix.textContent = '松开以添加文件';
 				titleLink.style.display = 'none';
 			} else {
-				titlePrefix.textContent = '将文件拖到此处，或 ';
+				titlePrefix.textContent = '拖入或 ';
 				titleLink.style.display = '';
 			}
 		}

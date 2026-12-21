@@ -2,8 +2,8 @@
 /* ============================================================================
  * v1.1.0 Settings Modal
  * ============================================================================ */
-.mf-set-modal {
-	max-width: 480px;
+.mf-modal.mf-set-modal {
+	width: min(506px, 100%);
 }
 
 .mf-set-body {
@@ -13,13 +13,19 @@
 }
 
 .mf-set-field {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
+	display: grid;
+	grid-template-columns: minmax(78px, 27%) minmax(0, 1fr);
+	align-items: center;
+	gap: 7px 12px;
+}
+
+.mf-set-field > :is(.mf-set-hint, .mf-set-sub-input) {
+	grid-column: 2;
+	overflow-wrap: anywhere;
 }
 
 .mf-set-label {
-	font-size: 12.5px;
+	font-size: 13px;
 	font-weight: 600;
 	color: var(--mf-ink);
 }
@@ -56,7 +62,10 @@
 }
 
 .mf-set-check-row {
-	display: inline-flex;
+	display: flex;
+	flex-direction: row-reverse;
+	justify-content: space-between;
+	min-height: 36px;
 	align-items: center;
 	gap: 8px;
 	font-size: 13px;
@@ -74,6 +83,9 @@
 }
 
 .mf-set-msg {
+	margin: 0 16px 10px;
+	flex: none;
+	overflow-wrap: anywhere;
 	padding: 8px 11px;
 	border-radius: 9px;
 	font-size: 12px;
@@ -143,6 +155,7 @@
 
 .mf-set-update-actions {
 	display: inline-flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
 }
@@ -158,10 +171,33 @@
 	cursor: pointer;
 }
 
-@media (max-width: 520px) {
-	.mf-reboot-btn {
-		padding: 5px 10px;
-		font-size: 11.5px;
+@media (max-width: 600px) {
+	.mf-set-modal .mf-set-body {
+		gap: 12px;
+	}
+	.mf-set-modal :is(.mf-set-input, .mf-select-trigger) {
+		min-height: 40px;
+	}
+	.mf-set-modal .mf-set-input {
+		font-size: 16px;
+	}
+	.mf-set-modal .mf-set-check-row {
+		min-height: 44px;
+	}
+	.mf-set-field {
+		grid-template-columns: 72px minmax(0, 1fr);
+		column-gap: 8px;
+	}
+	.mf-set-modal .mf-set-foot {
+		flex-wrap: wrap;
+		gap: 8px;
+		padding-bottom: max(12px, env(safe-area-inset-bottom));
+	}
+	.mf-set-modal .mf-set-update-bar {
+		padding: 5px 8px;
+	}
+	.mf-set-modal .mf-set-update-link {
+		line-height: 32px;
 	}
 }
 

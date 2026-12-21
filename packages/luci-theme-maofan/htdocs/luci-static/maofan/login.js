@@ -36,9 +36,42 @@
 			var show = pwd.type === 'password';
 			pwd.type = show ? 'text' : 'password';
 			pwdToggle.classList.toggle('is-shown', show);
+			pwdToggle.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
 			setTip(pwdToggle, show ? '隐藏密码' : '显示密码', 'top');
 			pwd.focus();
 		});
+	}
+
+	var caps = document.getElementById('mf-caps');
+	if (caps && pwd) {
+		var checkCaps = function(event) {
+			caps.hidden = !event.getModifierState || !event.getModifierState('CapsLock');
+		};
+		pwd.addEventListener('keydown', checkCaps);
+		pwd.addEventListener('keyup', checkCaps);
+		pwd.addEventListener('blur', function() { caps.hidden = true; });
+	}
+
+	if (pwd && pwd.form) {
+		var form = pwd.form;
+		var submit = form.querySelector('[type="submit"]');
+		var pendingTimer;
+		function resetPending() {
+			clearTimeout(pendingTimer);
+			form.removeAttribute('aria-busy');
+			submit.disabled = false;
+		}
+		form.addEventListener('submit', function(ev) {
+			if (ev.defaultPrevented || submit.disabled) {
+				ev.preventDefault();
+				return;
+			}
+			form.setAttribute('aria-busy', 'true');
+			submit.disabled = true;
+			// A cancelled navigation does not fire pageshow.
+			pendingTimer = setTimeout(resetPending, 12000);
+		});
+		window.addEventListener('pageshow', resetPending);
 	}
 
 	// Three-layer wallpaper controller (local -> Bing/custom -> 4 ambient gradients)
@@ -148,10 +181,13 @@
 		});
 	}
 
-	if (user && !user.value)
-		user.focus();
-	else if (pwd)
-		pwd.focus();
+	// Leave the form visible until touch users choose a field.
+	if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) {
+		if (user && !user.value)
+			user.focus();
+		else if (pwd)
+			pwd.focus();
+	}
 
 	if (body.getAttribute('data-https-probe') === '1' && document.location.protocol !== 'https:') {
 		httpsPorts.forEach(function(port) {

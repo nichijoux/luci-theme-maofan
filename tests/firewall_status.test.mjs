@@ -386,7 +386,7 @@ function buildFirewallFixture(bridge = false) {
 			`"use strict";\n${helpersSrc}\n${firewallStatusSrc}\nreturn mountThemeFirewallStatus;`
 		)(document, UnexpectedObserver, cb => cb(), cb => cb());
 	const mountStatus = new Function('document', 'MutationObserver', 'requestAnimationFrame',
-		`${statusPagesSrc}\nreturn mountThemeStatusPages;`
+		`${helpersSrc}\n${statusPagesSrc}\nreturn mountThemeStatusPages;`
 	)(document, undefined, cb => cb());
 
 	let onBatch;

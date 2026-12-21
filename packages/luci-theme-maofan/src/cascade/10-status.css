@@ -81,6 +81,19 @@
 	display: none !important;
 }
 
+#maincontent .cbi-section:has(> .mf-fw-controls) {
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	padding: 0;
+}
+
+#maincontent .mf-fw-seg[hidden],
+#maincontent .mf-fw-seg:empty,
+body[data-page="admin-status-processes"] #maincontent .mf-fw-controls:not(:has(~ [data-mf-status-hidden="1"])) .mf-fw-controls-actions {
+	display: none !important;
+}
+
 #maincontent .mf-fw-controls {
 	clear: both;
 	display: flex;
@@ -636,6 +649,19 @@
 
 	#maincontent .mf-fw-seg > button.mf-fw-chip {
 		flex: 1 0 auto;
+		min-height: var(--mf-row-action-height);
+	}
+
+	#maincontent :is(button.mf-fw-traffic-chip, button.mf-fw-action-btn, button.mf-fw-reset-btn) {
+		min-height: var(--mf-button-height);
+		height: auto;
+	}
+
+	#maincontent button.mf-fw-search-clear {
+		width: 30px;
+		height: 30px;
+		right: 5px;
+		font-size: 18px;
 	}
 
 	#maincontent .mf-fw-chip-extra {
@@ -851,13 +877,15 @@ body[data-page="admin-status-processes"] .table .tr:not(.placeholder):not(.table
 }
 
 /* TERM (terminate) → soft amber warning */
-body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:nth-last-child(2) :is(button, .btn, .cbi-button) {
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:nth-last-child(2) :is(button, .btn, .cbi-button):only-child,
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:last-child :is(button, .btn, .cbi-button):nth-last-child(2):not(:first-child) {
 	background: var(--mf-warn-bg);
 	color: var(--mf-warn-fg);
 	border-color: rgba(212, 136, 6, 0.28) !important;
 }
 
-body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:nth-last-child(2) :is(button, .btn, .cbi-button):hover {
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:nth-last-child(2) :is(button, .btn, .cbi-button):only-child:hover,
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:last-child :is(button, .btn, .cbi-button):nth-last-child(2):not(:first-child):hover {
 	background: var(--mf-down);
 	color: #ffffff;
 	border-color: transparent !important;
@@ -865,13 +893,13 @@ body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles
 }
 
 /* KILL (force stop) → soft danger red */
-body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:last-child :is(button, .btn, .cbi-button) {
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:last-child :is(button, .btn, .cbi-button):last-child {
 	background: var(--mf-danger-bg);
 	color: var(--mf-danger-fg);
 	border-color: rgba(217, 48, 54, 0.26) !important;
 }
 
-body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:last-child :is(button, .btn, .cbi-button):hover {
+body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles) > .td:last-child :is(button, .btn, .cbi-button):last-child:hover {
 	background: var(--mf-danger);
 	color: #ffffff;
 	border-color: transparent !important;
@@ -893,10 +921,21 @@ body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles
 		white-space: normal;
 	}
 
-	body[data-page="admin-status-processes"] .table .tr:not(.placeholder) > :is(td, .td) :is(button, .btn, .cbi-button) {
-		min-height: 29px;
-		padding: 4px 10px;
-		font-size: 12px;
+	body[data-page="admin-status-processes"] #maincontent .table[data-mf-table="cards"] .tr > :is(.td, td):nth-child(3) {
+		grid-column: 1 / -1;
+		overflow-wrap: anywhere;
+	}
+
+	body[data-page="admin-status-processes"] #maincontent .table[data-mf-table="cards"] .tr > :is(.td, td):nth-child(5):not(.cbi-section-actions) {
+		grid-column: span 6;
+		flex-direction: column;
+		align-items: start;
+	}
+
+	body[data-page="admin-status-processes"] #maincontent .table .tr:not(.placeholder) > :is(td, .td) :is(button, .btn, .cbi-button) {
+		min-height: var(--mf-row-action-height);
+		padding: 4px 7px;
+		font-size: 13px;
 		border-radius: 8px;
 	}
 }
@@ -915,7 +954,7 @@ body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles
 }
 
 /* LuCI already wraps #syslog in a .cbi-section: merge the frames, never nest cards */
-:is(body[data-page^="admin-status-syslog"], body[data-page^="admin-status-dmesg"]) .cbi-section:has(> .mf-log-card) {
+:is(body[data-page^="admin-status-syslog"], body[data-page^="admin-status-dmesg"], body[data-page^="admin-status-logs"]) .cbi-section:has(> .mf-log-card) {
 	padding: 0;
 	border: 0;
 	background: transparent;
@@ -923,7 +962,7 @@ body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles
 	margin-bottom: 0;
 }
 
-:is(body[data-page^="admin-status-syslog"], body[data-page^="admin-status-dmesg"]) .cbi-section:has(> .mf-log-card) > :not(.mf-log-card) {
+:is(body[data-page^="admin-status-syslog"], body[data-page^="admin-status-dmesg"], body[data-page^="admin-status-logs"]) .cbi-section:has(> .mf-log-card) > :not(.mf-log-card) {
 	margin: 12px 14px;
 }
 
@@ -947,10 +986,11 @@ body[data-page="admin-status-processes"] .tr:not(.placeholder):not(.table-titles
 }
 
 input.mf-log-filter {
-	width: 240px;
+	box-sizing: border-box;
+	width: clamp(170px, 21vw, 360px);
 	max-width: 100%;
-	height: 32px;
-	min-height: 32px;
+	height: 36px;
+	min-height: 36px;
 	padding: 0 11px;
 	border-radius: 8px;
 	font-size: 12.5px;
@@ -962,8 +1002,8 @@ input.mf-log-filter {
 }
 
 .mf-log-btn {
-	height: 30px;
-	min-height: 30px;
+	height: var(--mf-button-height);
+	min-height: var(--mf-button-height);
 	padding: 0 11px;
 	border-radius: 8px;
 	border: 1px solid var(--mf-border);
@@ -983,7 +1023,12 @@ input.mf-log-filter {
 	transition: background 0.15s ease, color 0.15s ease, border-color 0.16s ease;
 }
 
-.mf-log-btn:hover {
+.mf-log-btn:disabled {
+	opacity: .55;
+	cursor: default;
+}
+
+.mf-log-btn:enabled:hover {
 	background: var(--mf-card-subtle);
 	border-color: var(--border-color-high) !important;
 	box-shadow: none;
@@ -1010,8 +1055,9 @@ input.mf-log-filter {
 	min-height: 58vh;
 	max-height: 74vh;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 12px;
+	font-size: 13px;
 	line-height: 1.65;
+	tab-size: 4;
 	resize: vertical;
 	box-shadow: none;
 }
@@ -1040,13 +1086,70 @@ input.mf-log-filter {
 	word-break: normal;
 }
 
-@media (max-width: 640px) {
-	.mf-log-toolbar-left {
+@media (max-width: 800px) {
+	.mf-log-toolbar {
+		padding: 10px;
+	}
+
+	.mf-log-toolbar-left,
+	.mf-log-toolbar-actions {
 		flex: 1 1 100%;
+		flex-wrap: nowrap;
+		gap: 6px;
 	}
 
 	input.mf-log-filter {
-		flex: 1 1 160px;
-		width: auto;
+		flex: 1;
+		min-width: 0;
+		height: 42px;
+		font-size: 15px;
 	}
+
+	.mf-log-btn {
+		flex: 1 0 auto;
+		padding: 0 5px;
+		font-size: 12.5px;
+	}
+
+	#syslog.mf-log-textarea,
+	.mf-log-card textarea.mf-log-textarea {
+		padding: 12px;
+		font-size: 12.5px;
+		height: calc(100dvh - 250px);
+		min-height: 300px;
+		max-height: none;
+	}
+}
+
+/* Some 21.02 builds set textarea.rows to the number of log entries.
+ * Bound the first paint as well as the enhanced log card. */
+body[data-page^="admin-status-"] :is(#content_syslog, #content_dmesg) > textarea {
+	max-height: 66vh;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+#maincontent:has(> #view > :is(#content_syslog, #content_dmesg) .mf-log-card),
+#maincontent > #view:has(> :is(#content_syslog, #content_dmesg) .mf-log-card),
+#view > :is(#content_syslog, #content_dmesg):has(.mf-log-card),
+#view > :is(#content_syslog, #content_dmesg) > .mf-log-card {
+	display: flex;
+	flex-direction: column;
+	flex: 1 0 auto;
+	min-width: 0;
+}
+
+#view > :is(#content_syslog, #content_dmesg) > .mf-log-card {
+	margin: 0;
+	border-radius: var(--mf-panel-radius);
+}
+
+#view > :is(#content_syslog, #content_dmesg) .mf-log-textarea {
+	flex: 1 0 210px;
+	height: 0;
+	min-height: 180px;
+	max-height: none;
+	resize: none;
+	overflow: auto;
+	overscroll-behavior: contain;
 }

@@ -141,8 +141,8 @@ function check(value, message) { if (!value) throw Error(message); }
 		check(!tableWrap.hidden && root.querySelector('.mf-cg').hidden, 'keyboard edge activation drills into list');
 		check(requests.at(-1).target && requests.at(-1).ip, 'edge drilldown has exact source and target');
 		check(!root.querySelector('.mf-cm-target-filter').hidden, 'drilldown shows removable target');
-		check(document.activeElement === button('清除下钻'), 'keyboard drilldown keeps focus inside the visible modal');
-		button('清除下钻').click(); await tick();
+		check(document.activeElement === button('清除筛选'), 'keyboard drilldown keeps focus inside the visible modal');
+		button('清除筛选').click(); await tick();
 		check(requests.at(-1).target === '', 'target filter clears');
 		button('关系图').click();
 		button('暂停刷新').click();
@@ -181,9 +181,18 @@ function check(value, message) { if (!value) throw Error(message); }
 		}
 		check(dialog.scrollWidth <= dialog.clientWidth + 1, 'graph modal never overflows horizontally');
 		if (${JSON.stringify(mode)}.includes('mobile')) {
-			check(scroller.scrollWidth > scroller.clientWidth, 'narrow graph scrolls horizontally');
+			check(scroller.scrollWidth <= scroller.clientWidth + 1, 'narrow overview shows devices and targets together');
+			const frame = scroller.getBoundingClientRect();
+			for (const item of root.querySelectorAll('.mf-cg-node')) {
+				const rect = item.getBoundingClientRect();
+				check(rect.left >= frame.left && rect.right <= frame.right, 'mobile nodes fit in overview');
+			}
+			button('详细视图').click();
+			check(scroller.scrollWidth > scroller.clientWidth, 'detailed graph scrolls horizontally');
 			scroller.scrollLeft = 400;
 			check(scroller.scrollLeft > 0, 'mobile targets can be reached by scrolling');
+			button('适应宽度').click();
+			check(scroller.scrollLeft === 0, 'fitting graph restores the overview');
 		}
 		graphData.devices = []; graphData.targets = []; graphData.edges = [];
 		button('刷新').click(); await tick();

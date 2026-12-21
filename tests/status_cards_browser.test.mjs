@@ -186,3 +186,39 @@ test('status cards browser regression: grouped filters, mobile icon, motion, key
 			}
 		}
 	});
+
+test('realtime rows retain their page across native refresh, search and reset', { skip: !browser }, async t => {
+	const cdp = await connect(t);
+	await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+	const html = `<!doctype html><style>${css}</style><body data-page="admin-status-realtime-connections">
+		<main class="container" id="maincontent"><div id="view"><div class="cbi-section-node">
+		<table class="table" id="connections"></table></div>
+		<div class="cbi-section" data-tab-title="Hidden"></div></div></main></body>`;
+	await cdp.evaluate(`document.open(); document.write(${JSON.stringify(html)}); document.close();
+		${helpers}
+		${source('src/theme/live-connections.js')}
+		const table = document.querySelector('#connections');
+		let scan;
+		function refresh(n) {
+			table.innerHTML = '<thead><tr class="tr table-titles"><th>网络</th><th>协议</th><th>源地址</th><th>目标地址</th><th>传输</th></tr></thead>' +
+				'<tbody>' + Array.from({length:n}, (_, i) => '<tr class="tr"><td>IPv4</td><td>' +
+				(i % 2 ? 'TCP' : 'UDP') + '</td><td>192.0.2.' + i + '</td><td>example.org</td><td>0</td></tr>').join('') + '</tbody>';
+			scan(table);
+		}
+		function filter(q) {
+			const input = document.querySelector('.mf-live-toolbar input');
+			input.value = q; input.dispatchEvent(new Event('input'));
+		}
+		function state() {
+			return [document.querySelectorAll('.mf-live-toolbar').length, document.querySelector('.mf-page-index').textContent,
+				[...table.tBodies[0].rows].filter(row => row.offsetHeight > 0).length,
+				document.querySelector('[data-tab-title]').offsetHeight, document.documentElement.scrollWidth > innerWidth];
+		}
+		mountThemeLiveConnections(fn => { scan = fn; });
+		refresh(24);
+		document.querySelectorAll('.mf-page-arrow')[1].click();`);
+	assert.deepEqual(await cdp.evaluate('refresh(17); state()'), [1, '2 / 3', 8, 0, false]);
+	assert.deepEqual(await cdp.evaluate('filter("tcp"); state()'), [1, '1 / 1', 8, 0, false]);
+	assert.deepEqual(await cdp.evaluate('filter("no-match"); state()'), [1, '1 / 1', 0, 0, false]);
+	assert.deepEqual(await cdp.evaluate('filter(""); state()'), [1, '1 / 3', 8, 0, false]);
+});
