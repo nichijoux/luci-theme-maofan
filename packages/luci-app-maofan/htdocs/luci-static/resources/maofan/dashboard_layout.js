@@ -485,8 +485,12 @@ function create(root, api, events) {
 		el('span', '', '暂未检测到 nlbwmon 或内核 conntrack 流量计数，单设备流量暂不可用。')
 	]);
 	nlbwNoticeEl.style.display = 'none';
+	var telemetrySummary = el('summary', 'mf-telemetry-summary');
+	var telemetryBody = el('div', 'mf-telemetry-body');
+	var telemetry = add(el('details', 'mf-telemetry mf-note'), [telemetrySummary, telemetryBody]);
+	telemetry.style.display = 'none';
 	var offloadWarning = offloadNotice.create();
-	add(devicesCard, [devHead, devFilterBar, offloadWarning.el, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl]);
+	add(devicesCard, [devHead, devFilterBar, offloadWarning.el, tableWrap, emptyClientsEl, toggleMoreBtn, nlbwNoticeEl, telemetry]);
 
 	var hardware = routerStatus.create(cardHeader('router', '路由器状态', ''), api, events.onFeatures);
 
@@ -592,6 +596,9 @@ function create(root, api, events) {
 		emptyClientsResetBtn: emptyClientsResetBtn,
 		toggleMoreBtn: toggleMoreBtn,
 		nlbwNoticeEl: nlbwNoticeEl,
+		telemetry: telemetry,
+		telemetrySummary: telemetrySummary,
+		telemetryBody: telemetryBody,
 		offloadNotice: offloadWarning,
 		rowBottom: board,
 		hardware: hardware,

@@ -67,6 +67,7 @@ end
 local names, dhcp_leases = client_ips.discover(call)
 local daily_raw = common.read_daily()
 local known_map = type(daily_raw.known_clients) == "table" and daily_raw.known_clients or {}
+client_ips.prune(known_map, now)
 
 local neigh_clients = clients.neighbors(lan.l3_device or lan.device, false, wan_info.dump_list, cfg)
 for mac, entry in pairs(neigh_clients) do entry.name = (names[mac] and names[mac].name) or mac end
@@ -79,22 +80,7 @@ for _, lease in ipairs(dhcp_leases) do
 	end
 end
 
-local static_hosts = {}
-if cfg then
-	cfg:foreach("dhcp", "host", function(s)
-		local macs = {}
-		if type(s.mac) == "table" then
-			macs = s.mac
-		elseif type(s.mac) == "string" then
-			macs = common.split_ws(s.mac)
-		end
-		local sip = (type(s.ip) == "string" and #common.trim(s.ip) > 0) and common.trim(s.ip) or nil
-		local sname = (type(s.name) == "string" and #common.trim(s.name) > 0) and common.trim(s.name) or nil
-		for _, m in ipairs(macs) do
-			static_hosts[tostring(m):lower()] = { ip = sip, name = sname }
-		end
-	end)
-end
+local static_hosts = client_ips.static_hosts(cfg)
 
 local function detect_wifi_gen(sta)
 	local rx = type(sta.rx) == "table" and sta.rx or {}
@@ -221,7 +207,9 @@ local features = require("network_features").collect(cfg)
 local router_ips = wan_mod.collect_router_ips(wan_info.dump_list)
 for ip in pairs(wan_mod.collect_router_ips({ lan })) do router_ips[ip] = true end
 local owners = client_ips.build(neigh_clients, names, known_map, dhcp_leases, static_hosts, router_ips)
-local conn_by_mac = client_ips.counts(owners) or {}
+local cache = common.read_history(wan_info, now, nil, include_history)
+local count_ttl = cache and (tonumber(cache.ct_count_gap) or 0) + (tonumber(cache.interval) or 3) + 2 or 20
+local conn_by_mac = client_ips.counts(owners, nil, nil, nil, math.max(20, math.min(count_ttl, 92))) or {}
 
 -- Build verified online clients list
 local online_map = {}
@@ -440,7 +428,6 @@ local function match_wan_nat(raw_n, w, shost)
 	return entry
 end
 
-local cache = common.read_history(wan_info, now, nil, include_history)
 local cached_rates = nil
 if cache and type(cache.devices) == "table" then
 	cached_rates = common.obj()
@@ -586,6 +573,10 @@ local response = common.obj({
 	accounting = common.obj({
 		available = accounting_available,
 		source = accounting_source,
+		ss_state = cache and cache.ss_state or "unknown",
+		ct_count_gap = cache and cache.ct_count_gap,
+		ct_byte_gap = cache and cache.ct_byte_gap,
+		ct_scan_ms = cache and cache.ct_scan_ms,
 		period = nlbw_period,
 		totals = totals,
 		today = today_totals,
@@ -598,7 +589,8 @@ local response = common.obj({
 	ports = ports,
 	usb_ports = usb_ports,
 	nat = nat,
-	nat_running = common.fs_access("/tmp/maofan-nat.lock"),
+	jobs = require("jobs").all(),
+	nat_running = common.lock_busy("/tmp/maofan-nat.lock"),
 	update_running = common.lock_busy("/tmp/maofan-update.lock"),
 	update = common.obj({
 		enabled = settings.update_check,

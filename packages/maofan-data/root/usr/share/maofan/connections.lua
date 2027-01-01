@@ -54,10 +54,11 @@ local local_names = hostnames.local_names(cfg, leases)
 local neighbors = clients.neighbors(lan.l3_device or lan.device, false, dump_list, cfg)
 local daily = common.read_daily()
 local known = type(daily.known_clients) == "table" and daily.known_clients or {}
+client_ips.prune(known, os.time())
 -- Build ownership once, then decorate the winning address. A newer lease
 -- or neighbor must never inherit an older owner's label or icon.
 local sources, ip_map = {}, {}
-local owners = client_ips.build(neighbors, hints, known, leases, nil, router_ips, sources)
+local owners = client_ips.build(neighbors, hints, known, leases, client_ips.static_hosts(cfg), router_ips, sources)
 for ip, mac in pairs(owners) do
 	local cust, source, hint = custom_by_mac[mac], sources[ip], hints[mac]
 	local name = (cust and cust.name) or local_names[mac]

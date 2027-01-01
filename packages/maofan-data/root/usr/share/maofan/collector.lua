@@ -3,7 +3,9 @@ local _dir = (arg and arg[0] and arg[0]:match("^(.*)[/\\]")) or "/usr/share/maof
 package.path = _dir .. "/?.lua;/usr/share/maofan/?.lua;" .. package.path
 
 local common = require "common"
+local jobs = require "jobs"
 local ct_acct = require "conntrack_accounting"
+local ct_policy = require "ct_policy"
 local wan_mod = require "wan"
 local clients = require "clients"
 local iputil = require "iputil"
@@ -99,8 +101,9 @@ local gateway_latency_ms = nil
 local gateway_latency_ip = nil
 
 -- Built-in conntrack per-device traffic fallback
-local CT_POLL_INTERVAL = 6
-local CT_DEVICE_INTERVAL = 12
+local ct_config = ct_policy.config(cfg)
+local byte_gap, count_gap = ct_config.poll, ct_config.count
+local scan_seconds = 0
 local accounting_source = "none"
 local device_interval = DEVICE_INTERVAL
 local nlbw_available = false
@@ -111,29 +114,39 @@ local ct_totals = {}
 -- Only deltas for the current nlbwmon interval, never cumulative second totals.
 local supplement = {}
 local fallback_macs = {}
-local ss_bin = false
-local ct_last_poll_mono = -CT_POLL_INTERVAL
+local ss_bin, ss_state, ss_checked = nil, "unknown", -300
+local ct_last_poll_mono, last_socket_poll = -60, -60
 local lan_ip_to_mac = {}
+local owner_signature, scanned_signature
+local active_macs, conn_counts = {}, {}
 local lan_self_ip = nil
 local router_ip_set = {}
 
-local function resolve_ss_bin()
-	if ss_bin ~= false then return ss_bin end
+local function resolve_ss_bin(mono)
+	if mono >= ss_checked and mono - ss_checked < 300 then return ss_bin end
+	ss_checked = mono
 	for _, p in ipairs({ "/usr/sbin/ss", "/sbin/ss", "/usr/bin/ss", "/bin/ss" }) do
 		if common.fs_access(p, "x") then
 			ss_bin = p
 			return ss_bin
 		end
 	end
-	ss_bin = nil
+	ss_bin, ss_state = nil, "missing"
 	return nil
 end
 
-local function sample_tproxy_sockets()
-	local bin = resolve_ss_bin()
-	if not bin or not next(lan_ip_to_mac) then return nil end
-	local raw = common.run_cmd(bin .. " -tin state established 2>/dev/null", 131072)
-	if not raw or #raw == 0 then return nil end
+local function sample_tproxy_sockets(mono)
+	local bin = resolve_ss_bin(mono)
+	if not bin then return nil end
+	if not next(lan_ip_to_mac) then ss_state = "idle"; return nil end
+	local raw = common.run_cmd(bin .. " -tin state established 2>/dev/null", 131073)
+	if not raw or #raw == 0 then ss_state = "failed"; return nil end
+	if #raw > 131072 then
+		ss_state = "truncated"
+		raw = raw:match("^(.*)\n") or ""
+	elseif raw:find("bytes_", 1, true) then ss_state = "available"
+	elseif raw:find(":%d+") then ss_state = "no_counters"
+	else ss_state = "idle" end
 	return ct_acct.parse_ss_tproxy(raw, lan_ip_to_mac, router_ip_set)
 end
 
@@ -202,7 +215,8 @@ local wan_hourly = common.traffic_pairs(24, daily.wan_hourly_day == wan_hourly_d
 local known_clients = type(daily.known_clients) == "table" and daily.known_clients or {}
 daily = nil
 
-local daily_dirty = false
+local daily_dirty = client_ips.prune(known_clients, os.time())
+local ram_dirty = false
 local last_daily_day = date_key(os.time())
 local last_daily_flush = os.time()
 
@@ -253,7 +267,7 @@ end
 
 local function write_daily(now, flush)
 	local encoded = common.json_encode(build_daily_payload(now))
-	common.writefile_atomic(DAILY_RAM_PATH, DAILY_RAM_TMP, encoded)
+	ram_dirty = not common.writefile_atomic(DAILY_RAM_PATH, DAILY_RAM_TMP, encoded)
 	if not flush then return end
 	if not daily_dirty and common.fs_access(DAILY_FLASH_PATH) then
 		last_daily_flush = now
@@ -302,19 +316,17 @@ local function poll_known_clients(now_ts, wan_info)
 		end
 	end
 
-	local changed = false
+	local changed = client_ips.prune(known_clients, now_ts)
 	for mac, info in pairs(seen_now) do
 		local prev = known_clients[mac] or {}
 		local hint_ip = (names[mac] and type(names[mac].ipaddrs) == "table") and names[mac].ipaddrs[1] or nil
 		local ip = normalize_ip(info.ip or hint_ip or prev.ip)
-		local addresses = client_ips.addresses(neigh_map[mac], names[mac], prev)
-		local ipv6 = client_ips.primary_v6(info.ipv6 or prev.ipv6, addresses)
 		local upstream_name = hostnames.lookup(hostname_cache, mac, ip, now_ts)
 		local hint_name = hostnames.name(names[mac] and names[mac].name)
 		local hname = local_names[mac] or upstream_name or hint_name or hostnames.history(prev, ip, hostname_signature, now_ts)
 		local name_source = local_names[mac] and "local" or upstream_name and "upstream" or hint_name and "hint" or prev.name_source
 		local name_resolved = upstream_name and hostname_cache[mac].updated or prev.name_resolved
-		if wifi_band[mac] or ip or hname then
+		if wifi_band[mac] or ip or info.ipv6 or hname then
 			local access
 			if wifi_band[mac] then
 				access = "Wi-Fi · " .. wifi_band[mac]
@@ -329,18 +341,21 @@ local function poll_known_clients(now_ts, wan_info)
 				name_resolved = name_source == "upstream" and name_resolved or nil,
 				name_signature = name_source == "upstream" and hostname_signature or nil,
 				ip = ip,
-				ipv6 = ipv6,
 				device = (neigh_map[mac] and neigh_map[mac].device) or prev.device,
-				addresses = common.arr(addresses),
 				access = access,
 				last_seen = now_ts
 			})
+			client_ips.remember(known_clients[mac], prev, now_ts, neigh_map[mac], names[mac])
 			changed = true
 		end
 	end
 
-	lan_ip_to_mac = client_ips.build(neigh_map, names, known_clients, leases, nil, router_ip_set)
-	if lan_self_ip then lan_ip_to_mac[lan_self_ip] = nil end
+	active_macs = seen_now
+	local static_hosts = client_ips.static_hosts(common.uci_cursor())
+	local owners = client_ips.build(neigh_map, names, known_clients, leases, static_hosts, router_ip_set)
+	if lan_self_ip then owners[lan_self_ip] = nil end
+	owner_signature = client_ips.signature(owners, lan_ip_to_mac, owner_signature)
+	lan_ip_to_mac = owners
 
 	return changed
 end
@@ -356,45 +371,64 @@ local function ensure_conntrack_counters()
 	if common.read_str(path) == "0" then common.writefile(path, "1\n") end
 end
 
-local function poll_conntrack_accounting(mono)
-	if not common.fs_access("/proc/net/nf_conntrack") then return false end
+local function need_byte_counters()
+	if not nlbw_available then return true end
+	-- An offline device in the 30-day ledger must not force full accounting.
+	for mac in pairs(active_macs) do
+		if not has_traffic(prev_totals and prev_totals[mac]) then return true end
+	end
+	for mac in pairs(conn_counts) do
+		if not has_traffic(prev_totals and prev_totals[mac]) then return true end
+	end
+	return false
+end
+
+local function uptime()
+	return tonumber((common.readfile("/proc/uptime") or ""):match("^%s*(%S+)") or "")
+end
+
+local function poll_conntrack_accounting(mono, sockets_only, bytes)
+	if not sockets_only and not common.fs_access("/proc/net/nf_conntrack") then
+		resolve_ss_bin(mono)
+		if not nlbw_available then return false end
+		sockets_only = true
+	end
 	if not nlbw_available then
 		ensure_conntrack_counters()
 	end
 	local has_any_bytes = false
-	local ss_flows = sample_tproxy_sockets() or {}
+	local ss_flows = sample_tproxy_sockets(mono) or {}
 	local target = nlbw_available and supplement or ct_totals
-	local function sample(flow)
+	local scratch = {}
+	local function sample(flow, socket)
 		has_any_bytes = true
-		local key = flow.mac .. "|" .. flow.key
-		local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, key, flow.rx, flow.tx, mono)
-		local total = target[flow.mac] or { rx = 0, tx = 0 }
+		local source = flow or socket
+		local key = source.mac .. "|" .. source.key
+		local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, key, flow and flow.rx, flow and flow.tx, mono, socket)
+		local total = target[source.mac] or { rx = 0, tx = 0 }
 		total.rx, total.tx, total.seen = total.rx + drx, total.tx + dtx, mono
-		target[flow.mac] = total
+		target[source.mac] = total
 	end
 	local function account(mac, line, original, reply)
 		if nlbw_available and has_traffic(prev_totals and prev_totals[mac]) then return end
 		if not original.bytes and not (reply and reply.bytes) then ensure_conntrack_counters(); return end
-		local flow = ct_acct.parse_conntrack_line(line, lan_ip_to_mac, router_ip_set, original, reply)
+		local flow = ct_acct.parse_conntrack_line(line, lan_ip_to_mac, router_ip_set, original, reply, scratch)
 		if not flow then return end
 		local socket = ss_flows[flow.tcp_key]
-		if socket then
-			flow.rx, flow.tx = math.max(flow.rx, socket.rx), math.max(flow.tx, socket.tx)
-			ss_flows[flow.tcp_key] = nil
-		end
-		sample(flow)
+		if socket then ss_flows[flow.tcp_key] = nil end
+		sample(flow, socket)
 	end
-	-- When nlbwmon already covers every LAN client only count endpoints.
-	-- The collector must still refresh the counts and sample transparent sockets.
-	local need_bytes = not nlbw_available
-	if not need_bytes then
-		for _, mac in pairs(lan_ip_to_mac) do
-			if not has_traffic(prev_totals and prev_totals[mac]) then need_bytes = true; break end
-		end
+	if not sockets_only then
+		if bytes == nil then bytes = need_byte_counters() end
+		local start = uptime()
+		local counts = client_ips.counts(lan_ip_to_mac, bytes and account, true, owner_signature)
+		local finish = uptime()
+		if not counts then return false end
+		conn_counts = counts
+		if start and finish then scan_seconds = math.max(0, finish - start) end
 	end
-	if not client_ips.counts(lan_ip_to_mac, need_bytes and account, true) then return false end
 	-- Unmatched transparent sockets still supplement nlbwmon as before.
-	for _, socket in pairs(ss_flows) do sample(socket) end
+	for _, socket in pairs(ss_flows) do sample(nil, socket) end
 	-- Do not reuse an old baseline spanning intervals already counted by nlbwmon.
 	ct_acct.prune_conntrack_flows(ct_flow_baselines, mono, nlbw_available)
 	local acct_now = common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or ""
@@ -489,6 +523,7 @@ local function maybe_trigger_nat(now, mono, wan_info)
 
 	if not need then return end
 	last_nat_attempt_mono = mono or 0
+	if jobs.blocked("nat", now, reconnected) then return end
 	os.execute("/usr/libexec/rpcd/maofan call nat_start </dev/null >/dev/null 2>&1")
 end
 
@@ -561,6 +596,10 @@ local function write_history(now, mono, wan_info)
 		wan_latest = wan_latest,
 		wan_samples = wan_samples,
 		accounting_source = accounting_source,
+		ct_count_gap = count_gap,
+		ct_byte_gap = byte_gap,
+		ct_scan_ms = common.round(scan_seconds * 1000),
+		ss_state = ss_state,
 		device_interval = device_interval,
 		device_updated = device_updated
 	})
@@ -582,11 +621,26 @@ local function update_rates(now, dt, day, totals, extras)
 		if rx > 0 or tx > 0 then
 			local acc = bucket[mac] or common.arr({ 0, 0 })
 			acc[1], acc[2] = acc[1] + rx, acc[2] + tx
-			bucket[mac], daily_dirty = acc, true
+			bucket[mac], daily_dirty, ram_dirty = acc, true, true
 		end
 	end
 	for mac in pairs(totals) do update(mac) end
 	for mac in pairs(extras) do if not totals[mac] then update(mac) end end
+end
+
+local function poll_connections(mono, due)
+	local bytes = need_byte_counters()
+	local gap = bytes and byte_gap or count_gap
+	if (due and bytes) or owner_signature ~= scanned_signature or mono - ct_last_poll_mono >= gap then
+		ct_last_poll_mono, last_socket_poll, scanned_signature = mono, mono, owner_signature
+		if poll_conntrack_accounting(mono, false, bytes) and not nlbw_available then accounting_source = "conntrack" end
+		local count = common.read_num("/proc/sys/net/netfilter/nf_conntrack_count") or 0
+		byte_gap, count_gap = ct_policy.gaps(ct_config, count, scan_seconds)
+	elseif not bytes and (due or mono - last_socket_poll >= ct_config.poll) and resolve_ss_bin(mono) then
+		last_socket_poll = mono
+		poll_conntrack_accounting(mono, true)
+	end
+	device_interval = accounting_source == "conntrack" and math.max(byte_gap, ct_config.device) or DEVICE_INTERVAL
 end
 
 local function poll_devices(now, mono, wan_info)
@@ -612,15 +666,7 @@ local function poll_devices(now, mono, wan_info)
 
 	-- Sample before publishing a rate. On large tables a 15 s scan cannot
 	-- supply a 12 s device interval without inserting false zeroes.
-	if due or mono - ct_last_poll_mono >= CT_POLL_INTERVAL then
-		local count = common.read_num("/proc/sys/net/netfilter/nf_conntrack_count") or 0
-		local gap = count > 5000 and 15 or CT_POLL_INTERVAL
-		if due or mono - ct_last_poll_mono >= gap then
-			ct_last_poll_mono = mono
-			if poll_conntrack_accounting(mono) and not nlbw_available then accounting_source = "conntrack" end
-		end
-		device_interval = accounting_source == "conntrack" and math.max(gap, CT_DEVICE_INTERVAL) or DEVICE_INTERVAL
-	end
+	poll_connections(mono, due)
 	if not due then return end
 	last_device_poll_mono = mono
 	if accounting_source == "conntrack" then totals = clone_ct_totals(mono) end
@@ -648,13 +694,14 @@ local function poll_devices(now, mono, wan_info)
 		end
 	end
 	local flush = day ~= last_daily_day or now - last_daily_flush >= DAILY_FLUSH_INTERVAL
-	if roster_changed or daily_dirty or flush then write_daily(now, flush) end
+	if roster_changed then daily_dirty = true end
+	if roster_changed or ram_dirty or flush then write_daily(now, flush) end
 	last_daily_day = day
 end
 
 while true do
 	local now = os.time()
-	local mono = tonumber((common.readfile("/proc/uptime") or ""):match("^%s*(%S+)") or "")
+	local mono = uptime()
 
 	-- 1. Aggregated multi-WAN / bypass LAN counters & rate history
 	local wan_info = init_wan_info or wan_mod.discover_wans(cfg, ubus_call)
@@ -700,7 +747,7 @@ while true do
 				wd[1] = wd[1] + res.total_drx
 				wd[2] = wd[2] + res.total_dtx
 				wan_days[cur_day] = common.arr(wd)
-				daily_dirty = true
+				daily_dirty, ram_dirty = true, true
 			end
 		end
 	else
@@ -737,10 +784,21 @@ while true do
 		else
 			wp_attempts = math.min(wp_attempts + 1, #WALLPAPER_RETRY_STEPS)
 			next_wp_check = mono + WALLPAPER_RETRY_STEPS[wp_attempts]
-			os.execute("/usr/libexec/maofan-run --locked wallpapers </dev/null >/dev/null 2>&1 &")
+			if not jobs.blocked("wallpapers", now) then
+				os.execute("/usr/libexec/maofan-run --locked wallpapers </dev/null >/dev/null 2>&1 &")
+			end
 		end
 	end
 
 	write_history(now, mono, wan_info)
-	common.sleep(interval)
+	-- A long WAN interval must not force the same interval on short flows.
+	local remaining = interval
+	local step = math.min(ct_config.poll, ct_config.count)
+	while mono and remaining > step do
+		common.sleep(step)
+		remaining = remaining - step
+		mono = uptime()
+		if mono then poll_connections(mono, false) end
+	end
+	common.sleep(remaining)
 end

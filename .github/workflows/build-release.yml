@@ -64,6 +64,7 @@ jobs:
       - name: Run unit tests, browser checks & lint
         run: |
           sh -n install.sh
+          python3 tests/runner.py
           python3 scripts/check-js.py
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -n "$BROWSER" ]; then

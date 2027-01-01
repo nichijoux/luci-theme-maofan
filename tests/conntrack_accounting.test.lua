@@ -76,6 +76,20 @@ assert(down == 0 and up == 0, "one counter reset invalidates the entire reused t
 accounting.prune_conntrack_flows(baselines, 200)
 assert(next(baselines) == nil, "stale per-flow baselines are pruned")
 
+-- Cumulative maxima used to credit 350 bytes after this one-tick ss outage.
+local function merged(time, rx, tx, srx, stx, expected_rx, expected_tx)
+	local socket = srx and { rx = srx, tx = stx }
+	local x, y = accounting.sample_conntrack_flow(baselines, "client|tcp", rx, tx, time, socket)
+	assert(x == expected_rx and y == expected_tx, time .. ": " .. x .. "/" .. y)
+end
+merged(1, 100, 10, 400, 20, 0, 0)
+merged(2, 150, 20, nil, nil, 50, 10)
+merged(3, 200, 30, 500, 30, 50, 10)
+merged(4, 250, 50, 570, 40, 70, 20)
+merged(4, 250, 50, nil, nil, 0, 0)
+merged(5, nil, nil, 580, 50, 10, 10)
+merged(6, 1500, 900, 590, 60, 10, 10)
+
 local src, dst, reply_src, reply_dst_ip = accounting.conntrack_endpoints(v6line)
 assert(src == "2001:db8::10" and dst == "2001:db8::99" and
 	reply_src == "2001:db8::99" and reply_dst_ip == "2001:db8::10")

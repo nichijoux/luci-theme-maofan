@@ -81,7 +81,7 @@ end
 
 -- Only one side may own a flow. A proxy may expose its client exclusively
 -- in the reply tuple. Reuse the parsed tuples from the collector when present.
-function M.parse_conntrack_line(line, clients, router, o, r)
+function M.parse_conntrack_line(line, clients, router, o, r, flow)
 	if type(line) ~= "string" or not clients then return nil end
 	local scanning = type(o) == "table"
 	if not scanning then o, r = M.tuples(line) end
@@ -103,16 +103,21 @@ function M.parse_conntrack_line(line, clients, router, o, r)
 	if proto == "tcp" then
 		local t = (src or dst) and o or r
 		if t.sport and t.dport then
-			local left, right = t.src .. ":" .. t.sport, t.dst .. ":" .. t.dport
-			if dst or (rd and not src) then left, right = right, left end
-			tcp_key = "tcp|" .. left .. "|" .. right
+			if dst or (rd and not src) then
+				tcp_key = "tcp|" .. t.dst .. ":" .. t.dport .. "|" .. t.src .. ":" .. t.sport
+			else
+				tcp_key = "tcp|" .. t.src .. ":" .. t.sport .. "|" .. t.dst .. ":" .. t.dport
+			end
 		end
 	end
 	-- The collector and ss share a client-first TCP identity. Standalone
 	-- callers still receive the complete tuple, including translations.
 	local key = (scanning and tcp_key) or proto .. "|" .. o.src .. ":" .. (o.sport or "") .. "|" .. o.dst .. ":" .. (o.dport or "") .. "|" ..
 		r.src .. ":" .. (r.sport or "") .. "|" .. r.dst .. ":" .. (r.dport or "")
-	return { mac = mac, rx = sender and r.bytes or o.bytes, tx = sender and o.bytes or r.bytes, key = key, tcp_key = tcp_key }
+	flow = flow or {}
+	flow.mac, flow.key, flow.tcp_key = mac, key, tcp_key
+	flow.rx, flow.tx = sender and r.bytes or o.bytes, sender and o.bytes or r.bytes
+	return flow
 end
 
 -- Parse `ss -tin state established` output for TPROXY / eBPF transparent TCP
@@ -182,16 +187,31 @@ function M.parse_ss_tproxy(raw_out, clients_by_ip, router_ips)
 	return out
 end
 
-function M.sample_conntrack_flow(baselines, key, rx, tx, mono)
+local function delta(rx, tx, last_rx, last_tx)
+	-- A reset in either direction can signal reuse of the entire tuple.
+	if not rx or not last_rx or rx < last_rx or tx < last_tx then return 0, 0 end
+	return rx - last_rx, tx - last_tx
+end
+
+-- Socket and conntrack counters can have different origins. Keep separate
+-- baselines so a returning socket cannot import bytes from a missed interval.
+function M.sample_conntrack_flow(baselines, key, rx, tx, mono, socket)
 	local prior = baselines[key]
 	if not prior then
-		baselines[key] = { rx, tx, mono }
+		prior = { rx, tx, mono }
+		baselines[key] = prior
+		if socket then prior[4], prior[5] = socket.rx, socket.tx end
 		return 0, 0
+	elseif prior[3] == mono then return 0, 0 end
+	local drx, dtx = delta(rx, tx, prior[1], prior[2])
+	if socket then
+		local srx, stx = delta(socket.rx, socket.tx, prior[4], prior[5])
+		drx, dtx = math.max(drx, srx), math.max(dtx, stx)
+		prior[4], prior[5] = socket.rx, socket.tx
+	elseif prior[4] then
+		prior[4], prior[5] = nil, nil
 	end
-	local drx, dtx = rx - prior[1], tx - prior[2]
 	prior[1], prior[2], prior[3] = rx, tx, mono
-	-- A reset in either direction can signal reuse of the entire tuple.
-	if drx < 0 or dtx < 0 then return 0, 0 end
 	return drx, dtx
 end
 

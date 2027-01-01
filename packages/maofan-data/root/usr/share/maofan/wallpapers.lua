@@ -24,9 +24,11 @@ local function fetch_text(url)
 		cmd = "/bin/wget -q -T 4 -O - '" .. url .. "' 2>/dev/null"
 	end
 	if not cmd then
-		return nil
+		os.exit(127)
 	end
-	return common.run_cmd(cmd, 262144)
+	local rc, body = common.run_cmd_status(cmd, 262144)
+	if rc == 28 or rc == 126 or rc == 127 then os.exit(rc) end
+	if rc == 0 then return body end
 end
 
 local raw = fetch_text(BING_API)

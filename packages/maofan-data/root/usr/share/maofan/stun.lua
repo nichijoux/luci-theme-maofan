@@ -17,7 +17,7 @@ local raw_port = c and c:get("maofan", "main", "stun_port") or "3478"
 local port = tonumber(raw_port)
 if not tostring(raw_port):match("^%d+$") or not port or port < 1 or port > 65535 or port ~= math.floor(port) then
 	io.write(common.json_encode({ ok = false, error = "STUN 端口必须为 1–65535 的整数" }), "\n")
-	os.exit(1)
+	os.exit(65)
 end
 local bus = common.ubus_connect()
 
@@ -378,6 +378,7 @@ local function probe_via_nixio(target_host, target_port, wan_ip, wan_dev, wan_st
 
 	local first = stun_request(s_a, resolved_ip, target_port, 0, 0, resolved_ip, target_port)
 	if not first then
+		out.code = "timeout"
 		out.error = "STUN 服务器无响应或返回不兼容"
 		return finish()
 	end
@@ -442,6 +443,7 @@ local function probe_via_nixio(target_host, target_port, wan_ip, wan_dev, wan_st
 end
 
 local function probe_single_wan(w, candidates, has_bin, prev_entry)
+	local failure = 65
 	local wan_status = type(w) == "table" and w.status or {}
 	local res = common.obj({
 		server = host,
@@ -456,6 +458,7 @@ local function probe_single_wan(w, candidates, has_bin, prev_entry)
 	if not (type(w) == "table" and w.up and res.wan_ip) then
 		res.error = "上联接口没有可用 IPv4"
 	elseif not has_bin and not (nixio and nixio.socket) then
+		failure = 127
 		res.error = "缺少 maofan-stun 工具与 nixio socket 支持，请检查安装"
 	else
 		local partial = nil
@@ -491,6 +494,7 @@ local function probe_single_wan(w, candidates, has_bin, prev_entry)
 				end
 				if r.error then
 					last_err = r.error
+					failure = (r.code == "timeout" or r.code == "deadline") and 28 or 65
 				end
 			end
 		end
@@ -512,9 +516,9 @@ local function probe_single_wan(w, candidates, has_bin, prev_entry)
 
 	if (res.error or not res.public_ip) and type(prev_entry) == "table" and not prev_entry.error and prev_entry.public_ip and
 		prev_entry.wan_ip == res.wan_ip and prev_entry.device == res.device and prev_entry.server == res.server then
-		return prev_entry, true
+		return prev_entry, true, failure
 	end
-	return res, false
+	return res, false, (res.error or not res.public_ip) and failure or nil
 end
 
 local wan_info = wan_mod.discover_wans(c, ubus_call)
@@ -545,12 +549,14 @@ end
 
 local wans_result = common.obj()
 local all_preserved = true
+local failure_code
 for _, w in ipairs(targets) do
 	local prev_entry = type(prev_nat) == "table" and type(prev_nat.wans) == "table" and prev_nat.wans[w.name] or nil
 	if not prev_entry and type(prev_nat) == "table" and not prev_nat.wans and prev_nat.wan_ip == w.ip and prev_nat.device == w.device then
 		prev_entry = prev_nat
 	end
-	local entry, preserved = probe_single_wan(w, candidates, has_bin, prev_entry)
+	local entry, preserved, failure = probe_single_wan(w, candidates, has_bin, prev_entry)
+	if w.up and w.ip and failure then failure_code = failure_code or failure end
 	wans_result[w.name] = entry
 	if not preserved then
 		all_preserved = false
@@ -590,9 +596,11 @@ if main_entry.method then result.method = main_entry.method end
 if main_entry.error then result.error = main_entry.error end
 
 local encoded = common.json_encode(result)
-if not all_preserved then
-	common.writefile_atomic("/tmp/maofan-nat.json", "/tmp/maofan-nat.json.new", encoded)
+if not all_preserved and not common.writefile_atomic("/tmp/maofan-nat.json", "/tmp/maofan-nat.json.new", encoded) then
+	failure_code = 74
 end
 
 if bus and bus.close then pcall(bus.close, bus) end
 io.write(encoded, "\n")
+if failure_code then os.exit(failure_code) end
+if not main_entry.public_ip then os.exit(65) end

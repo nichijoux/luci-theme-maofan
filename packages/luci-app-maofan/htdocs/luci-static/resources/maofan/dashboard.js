@@ -25,6 +25,41 @@ var copyText = dom.copyText;
 
 var VERSION = '1.6.0-r1';
 
+var jobReasons = {
+	ok: '成功', launch: '进程启动失败', dependency: '缺少依赖', detection: '检测失败',
+	network_timeout: '网络超时', timeout: '任务超时', write: '写入失败', failed: '执行失败'
+};
+var jobLabels = { nat: 'NAT 检测', accounting: 'nlbw 统计', wallpapers: 'Bing 壁纸', update: '在线更新' };
+var socketLabels = {
+	available: '已启用', idle: '等待连接', missing: '未安装可选工具 ss',
+	failed: 'ss 执行失败', no_counters: 'ss 未提供字节数', truncated: 'ss 输出不完整', unknown: '状态未知'
+};
+
+function updateTelemetry(ui, s) {
+	var acc = s.accounting || {}, jobs = s.jobs || {};
+	ui.telemetry.style.display = acc.ss_state || s.jobs ? '' : 'none';
+	if (!acc.ss_state && !s.jobs) return;
+	var source = acc.source === 'nlbwmon' ? 'nlbwmon' : acc.source === 'conntrack' ? 'Conntrack' : '流量统计不可用';
+	var limited = ['missing', 'failed', 'no_counters', 'truncated'].includes(acc.ss_state);
+	var summary = [source, limited ? '透明代理统计受限' : '采集与后台任务'];
+	var lines = ['透明代理 TCP 补充统计 · ' + (socketLabels[acc.ss_state] || '状态未知')];
+	if (limited) lines.push('TProxy 或 Mix 模式下，部分设备的流量可能偏低。');
+	if (Number.isFinite(acc.ct_scan_ms))
+		lines.push('最近一次连接表扫描用时 ' + acc.ct_scan_ms + ' 毫秒');
+	var failed = 0;
+	Object.keys(jobLabels).forEach(function(name) {
+		var job = jobs[name];
+		if (!job || !Number.isFinite(job.time)) return;
+		var optional = name === 'accounting' && job.reason === 'dependency' && acc.source === 'conntrack';
+		if (job.code && !optional) failed++;
+		var reason = optional ? '缺少可选依赖，已改用 Conntrack' : jobReasons[job.reason] || '执行失败';
+		lines.push(jobLabels[name] + ' · ' + reason + '（退出码 ' + job.code + '） · ' + new Date(job.time * 1000).toLocaleString());
+	});
+	if (failed) summary.push(failed + ' 项任务失败');
+	setText(ui.telemetrySummary, summary.join(' · '));
+	setText(ui.telemetryBody, lines.join('\n'));
+}
+
 function mount(root, api) {
 	var control = controls.create();
 	var deviceBase = null;
@@ -310,7 +345,7 @@ function mount(root, api) {
 			if (stopped) return;
 			if (result && result.started === false) throw Error(result.reason || '检测任务未启动');
 			errorText = '';
-			dom.toast({ message: '正在检测 NAT 类型…', tone: 'info', duration: 2400 });
+			dom.toast({ message: result && result.queued ? 'NAT 检测已排队' : '正在检测 NAT 类型…', tone: 'info', duration: 2400 });
 			schedule(300);
 		} catch (e) {
 			if (stopped) return;
@@ -700,8 +735,13 @@ function mount(root, api) {
 			unknown: { text: '无法完整判定', cls: 'muted' }
 		};
 		var natInfo;
+		var natJob = s.jobs && s.jobs.nat;
+		var natFailed = !s.nat_running && natJob && natJob.code && (!activeNat || natJob.time >= activeNat.time) &&
+			(!isMultiWan || !activeNat || activeNat.error || ['launch', 'dependency', 'timeout'].includes(natJob.reason));
 		if (s.nat_running)
 			natInfo = { text: '检测中…', cls: 'info' };
+		else if (natFailed)
+			natInfo = { text: jobReasons[natJob.reason] || '检测失败', cls: 'warn' };
 		else if (activeNat && (!Number.isFinite(activeNat.time) || activeNat.time > s.time || s.time - activeNat.time > 86400))
 			natInfo = { text: '检测已过期', cls: 'muted' };
 		else if (activeNat && activeNat.type === 'unknown' && activeNat.error && activeNat.error.indexOf('maofan-stun') >= 0)
@@ -713,8 +753,9 @@ function mount(root, api) {
 		ui.natBadge.className = 'mf-badge ' + natInfo.cls + (longNatBadge ? ' is-compact' : '');
 		setText(ui.natBadge, natInfo.text);
 		var natNote = isMultiWan ? (activeWan.label || activeWan.name) : uplink.natNote;
-		if (activeNat && activeNat.time) {
-			var ageMin = Math.max(0, Math.floor((s.time - activeNat.time) / 60));
+		var natTime = natFailed ? natJob.time : activeNat && activeNat.time;
+		if (natTime) {
+			var ageMin = Math.max(0, Math.floor((s.time - natTime) / 60));
 			var ageText = ageMin < 1 ? '刚刚' : (ageMin < 60 ? (ageMin + ' 分钟前') : (Math.floor(ageMin / 60) + ' 小时前'));
 			natNote = isMultiWan ? (natNote + ' · ' + ageText) : ageText;
 		}
@@ -986,6 +1027,7 @@ function mount(root, api) {
 		}
 		ui.emptyClientsEl.style.display = activeList.length ? 'none' : '';
 		ui.nlbwNoticeEl.style.display = acctAvail ? 'none' : '';
+		updateTelemetry(ui, s);
 		panelRenderer.updateRadios(s.radios, clientBandFilter);
 	}
 

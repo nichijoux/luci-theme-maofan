@@ -428,6 +428,29 @@ html[data-darkmode="true"] .mf-access-ico[data-mf-access] {
 }
 
 
+.mf-telemetry {
+	margin-top: 12px;
+	border-top: 1px solid var(--mf-border);
+	line-height: 1.65;
+	overflow-wrap: anywhere;
+}
+
+.mf-telemetry-summary {
+	padding: 10px 0 2px;
+	cursor: pointer;
+	font-weight: 500;
+}
+
+.mf-telemetry-summary:hover,
+.mf-telemetry[open] .mf-telemetry-summary {
+	color: var(--mf-down);
+}
+
+.mf-telemetry-body {
+	padding-top: 6px;
+	white-space: pre-line;
+}
+
 .mf-more-btn {
 	display: flex;
 	align-items: center;

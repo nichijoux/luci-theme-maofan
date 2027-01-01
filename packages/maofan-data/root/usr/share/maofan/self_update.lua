@@ -660,7 +660,7 @@ function M.run()
 		end
 	end
 
-	local function fail(msg, detail)
+	local function fail(msg, detail, code)
 		if detail and #common.trim(detail) > 0 then
 			append_log(common.trim(detail))
 		end
@@ -669,7 +669,7 @@ function M.run()
 		st.error = msg
 		write_status(st)
 		cleanup()
-		return 1
+		return code or 1
 	end
 
 	local function set_stage(state, progress, step)
@@ -683,7 +683,7 @@ function M.run()
 	-- Preflight: HTTP client, opkg, and disk space
 	local client = find_http_client()
 	if not client then
-		return fail("路由器缺少下载工具（curl / uclient-fetch / wget），无法自动下载更新")
+		return fail("路由器缺少下载工具（curl / uclient-fetch / wget），无法自动下载更新", nil, 127)
 	end
 	local has_opkg = common.fs_access("/bin/opkg", "x") or common.fs_access("/usr/bin/opkg", "x")
 	if not has_opkg then
@@ -691,7 +691,7 @@ function M.run()
 		has_opkg = (rc_o == 0)
 	end
 	if not has_opkg then
-		return fail("未找到 opkg 包管理器，无法自动安装更新")
+		return fail("未找到 opkg 包管理器，无法自动安装更新", nil, 127)
 	end
 
 	local tmp_kb = free_kb("/tmp")
@@ -743,7 +743,7 @@ function M.run()
 		local sum_path = work_dir .. "/SHA256SUMS"
 		local ok_sum, rc_sum, out_sum = download_file(client, plan.checksums_asset.url, sum_path, 30, false)
 		if not ok_sum then
-			return fail(format_download_error(out_sum, rc_sum, "下载 SHA256SUMS"), out_sum)
+			return fail(format_download_error(out_sum, rc_sum, "下载 SHA256SUMS"), out_sum, rc_sum == 28 and 28)
 		end
 		local parsed_sums, sum_err = M.parse_sha256sums(common.readfile(sum_path) or "")
 		if not parsed_sums then
@@ -762,7 +762,7 @@ function M.run()
 		local dest = work_dir .. "/" .. item.name
 		local ok_dl, rc_dl, out_dl = download_file(client, item.url, dest, 60, false)
 		if not ok_dl then
-			return fail(format_download_error(out_dl, rc_dl, "下载 " .. item.name), out_dl)
+			return fail(format_download_error(out_dl, rc_dl, "下载 " .. item.name), out_dl, rc_dl == 28 and 28)
 		end
 		append_log("[MaoFan] 已下载 " .. item.name)
 		downloaded[#downloaded + 1] = { item = item, path = dest }
@@ -771,7 +771,7 @@ function M.run()
 	-- Verify checksums and IPK control headers
 	set_stage("verifying", 70, "正在校验安装包完整性…")
 	local sha_bin = find_sha256sum()
-	if update_url == DEFAULT_UPDATE_URL and not sha_bin then return fail("未找到 sha256sum，无法校验安装包") end
+	if update_url == DEFAULT_UPDATE_URL and not sha_bin then return fail("未找到 sha256sum，无法校验安装包", nil, 127) end
 	local verified_count = 0
 	for _, entry in ipairs(downloaded) do
 		local item = entry.item

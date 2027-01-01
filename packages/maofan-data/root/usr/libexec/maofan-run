@@ -2,6 +2,7 @@
 # Fixed commands, isolated process groups, bounded runtime and descendant cleanup.
 locked=0
 if [ "$1" = "--locked" ]; then locked=1; shift; fi
+job=$1
 case "$1" in
  accounting) limit=3; set -- /usr/sbin/nlbw -c json ;;
  nat) limit=60; set -- /usr/bin/lua /usr/share/maofan/stun.lua; lock=/tmp/maofan-nat.lock ;;
@@ -30,11 +31,35 @@ cleanup_lock() {
  if [ "$locked" -eq 1 ]; then rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null; fi
 }
 trap cleanup_lock EXIT
+# Only store fixed diagnostics. Never put server output, credentials or
+# accounting JSON into the log. The first line is the last completed run.
+finish() {
+ case "$1" in
+  0) reason=ok ;;
+  124) reason=timeout ;;
+  126) reason=launch ;;
+  127) reason=dependency ;;
+  28) reason=network_timeout ;;
+  65) reason=detection ;;
+  74) reason=write ;;
+  *) reason=failed ;;
+ esac
+ log="/tmp/maofan-$job.log"
+ umask 077
+ tmp=$(mktemp "$log.XXXXXX") || exit "$1"
+ {
+  printf '%s %s %s\n' "$(date +%s)" "$1" "$reason"
+  if [ -f "$log" ]; then head -c 512 "$log" | head -n 7; fi
+ } > "$tmp" && mv -f "$tmp" "$log" || rm -f "$tmp"
+ exit "$1"
+}
+[ -x "$1" ] || finish 127
+if [ "$job" != accounting ]; then [ -r "$2" ] || finish 127; fi
 if command -v setsid >/dev/null 2>&1; then
  setsid "$@" &
 else
- # nixio is already required by the data package; exec retains the session PID.
- /usr/bin/lua -e 'local n=require "nixio"; assert(n.setsid()); n.exec(arg[0], unpack(arg)); os.exit(127)' -- "$@" &
+ [ -x /usr/bin/lua ] && [ -r /usr/share/maofan/setsid.lua ] || finish 127
+ /usr/bin/lua /usr/share/maofan/setsid.lua "$@" &
 fi
 child=$!
 kill_group() { kill "-$1" "-$child" 2>/dev/null; }
@@ -50,6 +75,7 @@ kill_group() { kill "-$1" "-$child" 2>/dev/null; }
  sleep 2 & sleeper=$!
  wait "$sleeper"
  kill_group KILL
+ exit 124
 ) >/dev/null 2>&1 &
 guard=$!
 interrupted=0
@@ -58,10 +84,12 @@ wait "$child"; status=$?
 if [ "$interrupted" -eq 1 ]; then
  sleep 2
  kill_group KILL
+ wait "$child" 2>/dev/null
  status=1
 fi
 # The guardian finishes an active TERM/KILL grace period before returning.
 kill -USR1 "$guard" 2>/dev/null
 wait "$guard" 2>/dev/null
+[ "$?" -ne 124 ] || status=124
 kill_group KILL
-exit "$status"
+finish "$status"

@@ -206,6 +206,33 @@ function snapshot(time = 1000) {
 	};
 }
 
+test('dashboard distinguishes queued probes, failed launches and missing ss, then recovers', async () => {
+	const rt = runtime(), root = new Element('div');
+	root.isConnected = true;
+	rt.document.body.appendChild(root);
+	const data = snapshot();
+	Object.assign(data.accounting, { source: 'conntrack', ss_state: 'missing', ct_scan_ms: 118 });
+	data.jobs = { nat: { time: 999, reason: 'launch', code: 126 } };
+	data.nat = { type: 'full-cone', public_ip: '203.0.113.7', time: 980 };
+	const stop = rt.load('dashboard').mount(root, { snapshot: async () => data });
+	await settle();
+	const summary = byClass(root, 'mf-telemetry-summary'), body = byClass(root, 'mf-telemetry-body');
+	assert.match(summary.textContent, /透明代理统计受限.*1 项任务失败/);
+	assert.match(body.textContent, /未安装可选工具 ss/);
+	assert.match(body.textContent, /进程启动失败（退出码 126）/);
+	assert.ok(nodes(root).some(n => n.textContent === '进程启动失败'));
+	data.nat_running = true;
+	await rt.tick(); await settle();
+	assert.ok(nodes(root).some(n => n.textContent === '检测中…'));
+	data.nat_running = false;
+	data.jobs.nat = { time: 1000, reason: 'ok', code: 0 };
+	data.accounting.ss_state = 'available';
+	await rt.tick(); await settle();
+	assert.doesNotMatch(summary.textContent, /受限|失败/);
+	assert.match(body.textContent, /已启用/);
+	stop();
+});
+
 test('dashboard shows runtime acceleration providers and recovers after repeated gateway misses', async () => {
 	const rt = runtime(), root = new Element('div');
 	root.isConnected = true;

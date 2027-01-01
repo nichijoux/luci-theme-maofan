@@ -14,9 +14,10 @@ local native_exit = os.exit
 os.time = function() return now end
 common.fs_access = function(path) return path == "/bin/uclient-fetch" end
 common.fs_mkdir = function(dir, mode) assert(dir == "/etc/maofan" and mode == 755) end
-common.run_cmd = function(cmd)
+local fetch_status = 0
+common.run_cmd_status = function(cmd)
 	assert(cmd:find("/bin/uclient-fetch", 1, true) and cmd:find("https://cn.bing.com/", 1, true))
-	return "bing"
+	return fetch_status, "bing"
 end
 common.readfile = function(path) return files[path] end
 common.json_parse = function(text)
@@ -63,6 +64,10 @@ data = { images = { { url = "//evil.example/image" } } }
 disabled[ram] = false
 refresh(1)
 assert(writes[ram] == 5, "failed refresh leaves last good metadata intact")
+fetch_status = 28
+refresh(28)
+common.fs_access = function() return false end
+refresh(127)
 
 -- Run the server-side login template's initialization through its JSON export.
 local f = assert(io.open("packages/luci-theme-maofan/luasrc/view/themes/maofan/sysauth.htm", "r"))

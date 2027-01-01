@@ -197,6 +197,69 @@ ok, err = pcall(dofile, root .. "collector.lua")
 assert(not ok and err == stop, tostring(err))
 common.readfile, common.run_cmd = real_read, real_cmd
 
+-- Full nlbwmon coverage should only need one count scan per 30 seconds.
+-- A static-only device must neither force byte parsing nor break cache hits.
+local original_get, original_foreach = cfg.get, cfg.foreach
+function cfg:get(pkg, section, key)
+	if key == "ct_count_interval" then return "30" end
+	return original_get(self, pkg, section, key)
+end
+function cfg:foreach(pkg, section, cb)
+	if pkg == "dhcp" and section == "host" then cb({ mac = "aa:bb:cc:11:22:04", ip = "192.168.1.100" }) end
+	return original_foreach(self, pkg, section, cb)
+end
+local sockets = 0
+common.run_cmd = function(cmd)
+	if cmd:find("ss -tin", 1, true) then sockets = sockets + 1 end
+	local output = real_cmd(cmd)
+	if cmd:find("accounting", 1, true) then
+		usage.data[2][2] = 1000
+		usage.data[3] = { c, 100, 200 }
+	end
+	return output
+end
+files, elapsed, scans = {}, 0, 0
+common.sleep = function(interval)
+	dofile(root .. "snapshot.lua")
+	assert(scans == 1 + math.floor(elapsed / 30), "collector and snapshot share static leases and count TTL")
+	if elapsed == 30 then
+		assert(sockets == 6 and response.accounting.today[a].rx == 390, "socket sampling remains independent")
+		assert(response.accounting.ss_state == "available")
+		error(stop)
+	end
+	elapsed = elapsed + interval
+end
+ok, err = pcall(dofile, root .. "collector.lua")
+assert(not ok and err == stop, tostring(err))
+cfg.get, cfg.foreach, common.run_cmd = original_get, original_foreach, real_cmd
+
+-- A slow WAN chart must not impose a 30-second gap on fallback counters.
+local real_access = common.fs_access
+common.fs_access = function(path) return path == "/proc/net/nf_conntrack" end
+common.run_cmd = function(cmd)
+	if cmd:find("accounting", 1, true) then return "" end
+	assert(not cmd:find("ss -tin", 1, true))
+	return real_cmd(cmd)
+end
+function cfg:get(pkg, section, key)
+	if key == "interval" then return "30" end
+	return original_get(self, pkg, section, key)
+end
+files, elapsed, scans = {}, 0, 0
+common.sleep = function(interval)
+	assert(interval == 6 and scans == 1 + elapsed / 6)
+	if elapsed == 30 then
+		dofile(root .. "snapshot.lua")
+		assert(response.accounting.ss_state == "missing" and response.accounting.source == "conntrack")
+		assert(response.accounting.today[a].rx == 30000)
+		error(stop)
+	end
+	elapsed = elapsed + interval
+end
+ok, err = pcall(dofile, root .. "collector.lua")
+assert(not ok and err == stop, tostring(err))
+cfg.get, common.run_cmd, common.fs_access = original_get, real_cmd, real_access
+
 -- With nlbwmon present, enable kernel counters only if a real connection
 -- lacks both byte fields and a usable nlbwmon total. Never write persistently.
 local count, missing = 0, false

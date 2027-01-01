@@ -334,7 +334,14 @@ function SERIES_MT:append(time, rx, tx)
 	local i = self.last + 1
 	local index = math.ceil(i / BLOCK)
 	local chunk = self.blocks[index]
-	local row = M.json_encode(M.arr({ time, rx, tx }))
+	-- The common integral case needs no table or recursive encoder per point.
+	local row
+	if time == math.floor(time) and rx == math.floor(rx) and tx == math.floor(tx)
+		and math.abs(time) <= 9007199254740992 and math.abs(rx) <= 9007199254740992 and math.abs(tx) <= 9007199254740992 then
+		row = string.format("[%.0f,%.0f,%.0f]", time, rx, tx)
+	else
+		row = M.json_encode(M.arr({ time, rx, tx }))
+	end
 	self.times[i], self.last = time, i
 	self.blocks[index] = chunk and (chunk .. "," .. row) or row
 end

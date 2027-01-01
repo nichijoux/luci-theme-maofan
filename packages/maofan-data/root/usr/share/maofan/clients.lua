@@ -109,6 +109,7 @@ end
 
 function M.accounting(refresh)
 	local function collect()
+		if require("jobs").blocked("accounting", os.time()) then return { available = false } end
 		local usage = common.json_parse(common.run_cmd("/usr/libexec/maofan-run accounting 2>/dev/null"))
 		if type(usage) ~= "table" or type(usage.columns) ~= "table" or type(usage.data) ~= "table" then return { available = false } end
 		local cols, totals = {}, common.obj()

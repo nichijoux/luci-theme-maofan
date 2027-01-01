@@ -106,7 +106,7 @@ cp -r packages/* package/maofan/
 在 `make menuconfig` 中勾选：
 - `LuCI -> 4. Themes -> luci-theme-maofan`
 - `LuCI -> 3. Applications -> luci-app-maofan`（自动选中 `maofan-data`）
-- 可选：`Network -> maofan-stun`、`Network -> nlbwmon`
+- 可选依赖包括 `maofan-stun`、`nlbwmon` 和用于透明代理 TCP 补充统计的 `ss`。
 
 ---
 
@@ -125,6 +125,10 @@ config main 'main'
 	option collector '1'                                        # 启用后台内存采集器
 	option auto_nat '1'                                         # 启动/断线重连/换 IP/每 12 小时自动测 NAT
 	option interval '3'                                         # 采样间隔（秒）
+	option ct_poll_interval '6'                                 # Conntrack 字节及透明代理采样基准间隔，1–15 秒
+	option ct_count_interval '15'                               # nlbwmon 覆盖在线设备时仅扫描连接数，3–60 秒
+	option ct_device_interval '12'                              # Conntrack 设备速率更新基准间隔，8–30 秒
+	option ct_adaptive '1'                                      # 根据连接数和上次扫描耗时自动调整间隔，0 关闭
 	option history_minutes '15'                                 # 实时曲线缓存时长（分钟）
 	option wallpaper_mode 'bing'                                # 登录页壁纸：bing / local / gradient / custom
 	option wallpaper_url ''                                     # wallpaper_mode='custom' 时的图片 API 地址
@@ -145,6 +149,11 @@ config main 'main'
 - 自定义 `update_url` 仍应提供 JSON 格式的发布信息。旧版默认 API 地址会自动迁移。
 
 ### 自动识别与统计说明
+
+- 调整采集间隔后执行 `/etc/init.d/maofan-collector restart`。连接数超过 2,000 或 5,000 时，自适应策略将扫描间隔分别调至至少 9 或 15 秒，并参考上一轮扫描耗时的 20 倍。字节采样的目标间隔上限为 15 秒，仅统计连接数时上限为 60 秒。实际时间受采集循环和系统负载影响，两个采样点之间结束的短连接仍可能漏计。
+- 设备记录保留 30 天。历史 IPv6 地址按各自最后观测时间保留 24 小时，每台设备优先保留当前地址，再用最近的历史地址补足 8 个。当前地址超过 8 个时全部保留。旧记录用原设备时间初始化地址时间。
+- 在设备列表下方展开统计详情，可查看流量来源、透明代理统计能力和后台任务的最近结果。`ss` 缺失或未返回字节数时，TProxy 或 Mix 模式的部分 TCP 流量可能偏低。对能匹配到同一连接的 Conntrack 和 Socket 计数分别计算增量，再按方向取较大值。
+- NAT、Bing 壁纸、在线更新和 nlbw 统计分别在 `/tmp/maofan-任务名.log` 保留最近 8 条记录，任务名依次是 `nat`、`wallpapers`、`update` 和 `accounting`。每行依次为完成时间戳、退出码和结果类别。缺少依赖或启动失败时，自动重试从 30 分钟逐步延长至最多 6 小时，手动重测 NAT 不受限制。
 
 - 自动模式会纳入防火墙 WAN 区之外持有默认路由的 USB 或蜂窝上联。有可用上联时，未插入的备用设备会暂时隐藏。手动选择可使用 `usb-wan` 等带连字符的接口名。
 - 仪表盘和连接关系图会合并 LAN、Guest、IoT 区域和其他局域网桥上的邻居。某个 MAC 在 `nlbwmon` 中缺失或流量为零时，采集器用可获取的连接计数补齐。若同时缺少内核字节计数，采集器会尝试在本次启动期间开启 `nf_conntrack_acct`。本期流量旁的 `*` 表示该设备显示的是近 7 天的统计，硬件卸载绕过内核的流量仍可能漏记。
