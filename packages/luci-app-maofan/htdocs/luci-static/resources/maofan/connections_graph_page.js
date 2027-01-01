@@ -9,7 +9,7 @@
 var el = dom.el;
 var add = dom.add;
 var setText = dom.setText;
-var CSS_REV = '1.5.0-r2';
+var CSS_REV = '1.6.0-r1';
 
 function pickEnum(value, allowed, fallback) {
 	return allowed.indexOf(value) >= 0 ? value : fallback;
@@ -18,17 +18,10 @@ function pickEnum(value, allowed, fallback) {
 function mount(root, api, initial) {
 	initial = initial || {};
 	var stopped = false;
-	var first = true;
-	var paused = false;
-	var loading = false;
-	var pending = false;
-	var revision = 0;
 	var lastData = null;
 	var resetGraph = true;
 	var detailOpen = !!initial.target;
 	var detailOrigin = null;
-	var timer = null;
-	var searchTimer = null;
 	var state = {
 		ip: initial.ip ? String(initial.ip) : '',
 		proto: pickEnum(initial.proto, ['all', 'tcp', 'udp'], 'all'),
@@ -40,16 +33,8 @@ function mount(root, api, initial) {
 		target: initial.target ? String(initial.target) : ''
 	};
 
-	var css = document.getElementById('maofan-dashboard-css');
-	if (!css) {
-		css = document.createElement('link');
-		css.id = 'maofan-dashboard-css';
-		document.head.appendChild(css);
-	}
-	css._maofanUsers = (css._maofanUsers || 0) + 1;
-	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + CSS_REV;
-	root.classList.add('mf-dashboard', 'mf-cg-page');
+	var unmount = dom.mountDashboard(root, CSS_REV, cleanup);
+	root.classList.add('mf-cg-page');
 
 	var helpers = {
 		icon: icons.icon,
@@ -66,13 +51,8 @@ function mount(root, api, initial) {
 	var backLink = el('a', 'mf-btn mf-btn-sm mf-cg-back', '返回主页');
 	backLink.href = (api && api.homeUrl) || '/cgi-bin/luci/admin/dashboard';
 
-	var pauseBtn = el('button', 'mf-btn mf-btn-sm mf-cm-pause');
-	pauseBtn.type = 'button';
-	var refreshBtn = el('button', 'mf-btn mf-btn-sm mf-cm-refresh');
-	refreshBtn.setAttribute('aria-label', '刷新');
-	refreshBtn.type = 'button';
-	add(refreshBtn, [helpers.icon('refresh', 'mf-btn-ico'), el('span', '', '刷新')]);
-
+	var monitor = connectionUi.createMonitor(api, state, helpers, renderData, showLoadError, updateFooter);
+	var pauseBtn = monitor.pause, refreshBtn = monitor.refresh;
 	var head = add(el('div', 'mf-cg-page-head'), [
 		add(el('div', 'mf-cg-page-title'), [
 			helpers.icon('link', 'mf-card-ico'),
@@ -85,11 +65,7 @@ function mount(root, api, initial) {
 
 	var controls = connectionUi.createControls(root, state, helpers, {
 		page: true,
-		query: function() {
-			revision++;
-			clearTimeout(searchTimer);
-			searchTimer = setTimeout(changeFilter, 220);
-		},
+		query: function() { monitor.query(changeFilter); },
 		change: function(clearDetail) {
 			if (clearDetail) detailOpen = false;
 			changeFilter();
@@ -170,15 +146,8 @@ function mount(root, api, initial) {
 		detailOrigin = null;
 	};
 	var detailHead = add(el('div', 'mf-cg-detail-head'), [detailTitle, detailClose]);
-	var table = el('table', 'mf-table mf-cm-table');
-	var theadRow = el('tr');
-	['协议', '来源终端', '目标地址', '状态', '超时', '流量'].forEach(function(t, idx) {
-		theadRow.appendChild(el('th', idx >= 4 ? 'is-right' : '', t));
-	});
-	table.appendChild(add(el('thead'), [theadRow]));
-	var tbody = el('tbody');
-	table.appendChild(tbody);
-	var detailTableWrap = add(el('div', 'mf-cm-table-wrap mf-cg-detail-table'), [table]);
+	var list = connectionUi.createTable(), tbody = list.body;
+	var detailTableWrap = add(el('div', 'mf-cm-table-wrap mf-cg-detail-table'), [list.table]);
 	var detailCard = add(el('section', 'mf-card mf-cg-page-detail'), [detailHead, detailTableWrap]);
 	detailCard.hidden = !detailOpen;
 
@@ -186,28 +155,6 @@ function mount(root, api, initial) {
 
 	root.replaceChildren(head, controlsCard, stageCard, detailCard, footerNote);
 	setInitialLoading(true);
-
-	function updatePauseBtn() {
-		pauseBtn.replaceChildren(
-			helpers.icon(paused ? 'play' : 'pause', 'mf-btn-ico'),
-			el('span', '', paused ? '继续刷新' : '暂停刷新')
-		);
-		pauseBtn.setAttribute('aria-label', paused ? '继续刷新' : '暂停刷新');
-		pauseBtn.classList.toggle('is-paused', paused);
-	}
-	updatePauseBtn();
-
-	pauseBtn.onclick = function() {
-		paused = !paused;
-		updatePauseBtn();
-		if (lastData) updateFooter(lastData);
-		if (paused) clearTimeout(timer);
-		else fetchData();
-	};
-
-	refreshBtn.onclick = function() {
-		fetchData();
-	};
 
 	function renderGraph(data) {
 		if (data.graph) graph.draw(data.graph, state.metric, resetGraph);
@@ -234,16 +181,14 @@ function mount(root, api, initial) {
 	}
 
 	function changeFilter() {
-		clearTimeout(searchTimer);
 		controls.sync();
-		revision++;
 		resetGraph = true;
 		syncBanner();
-		fetchData();
+		monitor.change();
 	}
 
-	function updateFooter(data) {
-		setText(footerNote, connectionUi.footer(state, data, paused));
+	function updateFooter() {
+		if (lastData) setText(footerNote, connectionUi.footer(state, lastData, monitor.isPaused()));
 	}
 
 	function renderEntries(entries) {
@@ -287,67 +232,17 @@ function mount(root, api, initial) {
 		syncBanner();
 		renderGraph(data);
 		if (detailOpen) renderEntries(data.entries || []);
-		updateFooter(data);
+		updateFooter();
 	}
-
-	async function fetchData() {
-		if (stopped) return;
-		if (loading) { pending = true; return; }
-		loading = true;
-		pending = false;
-		var requestRevision = revision;
-		refreshBtn.classList.add('is-spinning');
-		clearTimeout(timer);
-		try {
-			var res = await api.connections({
-				ip: state.ip,
-				proto: state.proto === 'all' ? '' : state.proto,
-				state: state.status === 'all' ? '' : state.status,
-				q: state.q,
-				limit: 200,
-				graph: state.aggregate,
-				scope: state.scope,
-				target: state.target
-			});
-			if (!stopped && requestRevision === revision) {
-				if (res && res.summary)
-					renderData(res);
-				else
-					showLoadError('连接数据暂不可用');
-			}
-		} catch (e) {
-			if (!stopped && requestRevision === revision)
-				showLoadError('读取连接失败：' + (e && e.message || e));
-		} finally {
-			loading = false;
-			first = false;
-			refreshBtn.classList.remove('is-spinning');
-			if (!stopped && pending) fetchData();
-			else if (!stopped && !paused) timer = setTimeout(fetchData, document.hidden ? 5000 : 3000);
-		}
-	}
-
-	function onVisibilityChange() {
-		if (!stopped && !document.hidden && !paused) fetchData();
-	}
-	document.addEventListener('visibilitychange', onVisibilityChange);
-
-	var observer = new MutationObserver(function() {
-		if (!root.isConnected && !first) cleanup();
-	});
-	observer.observe(document.body, { childList: true, subtree: true });
 
 	function cleanup() {
 		if (stopped) return;
 		stopped = true;
-		clearTimeout(timer);
-		clearTimeout(searchTimer);
-		observer.disconnect();
-		document.removeEventListener('visibilitychange', onVisibilityChange);
-		if (--css._maofanUsers === 0) css.remove();
+		monitor.stop();
+		unmount();
 	}
 
-	fetchData();
+	monitor.start();
 	return cleanup;
 }
 

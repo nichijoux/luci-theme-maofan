@@ -35,7 +35,7 @@ function ipStatus(wan, nat, now) {
 		return { kind: 'muted', text: name + ' IPv4 未连接' };
 	if (!nat || !nat.public_ip)
 		return { kind: 'muted', text: '尚未检测公网 IPv4' };
-	if (nat.wan_ip !== wan.ip || nat.device !== wan.device || now - nat.time > 86400)
+	if (nat.wan_ip !== wan.ip || nat.device !== wan.device || !Number.isFinite(nat.time) || nat.time > now || now - nat.time > 86400)
 		return { kind: 'muted', text: '检测结果已过期，请重新检测' };
 	if (wan.ip === nat.public_ip && public4(wan.ip))
 		return { kind: 'ok', text: '拥有公网 IPv4' };
@@ -72,65 +72,60 @@ function uplink(wan) {
 
 function delta(now, before, seconds, maxWindow) {
 	var limit = maxWindow == null ? 35 : maxWindow;
-	if (!Number.isFinite(now) || !Number.isFinite(before) || seconds <= 0 || seconds > limit || now < before)
+	if (!Number.isFinite(now) || !Number.isFinite(before) || !Number.isFinite(seconds) || seconds <= 0 || seconds > limit || now < before)
 		return null;
 	return (now - before) / seconds;
 }
 
 function cpu(now, before) {
-	if (!now || !before || now.length !== before.length)
+	if (!Array.isArray(now) || !Array.isArray(before) || now.length < 4 || now.length !== before.length)
 		return null;
 	var d = now.map(function(v, i) { return v - before[i]; });
-	if (d.some(function(v) { return v < 0; }))
+	if (d.some(function(v) { return !Number.isFinite(v) || v < 0; }))
 		return null;
 	var total = d.slice(0, 8).reduce(function(a, b) { return a + b; }, 0);
 	return total > 0 ? 100 * (1 - (d[3] + (d[4] || 0)) / total) : null;
 }
 
 function normalizeSample(pt) {
-	if (Array.isArray(pt) && pt.length >= 3) {
-		var t = Number(pt[0]);
-		var rx = pt[1] == null ? null : Number(pt[1]);
-		var tx = pt[2] == null ? null : Number(pt[2]);
-		if (!Number.isFinite(t))
-			return null;
-		return {
-			time: t,
-			rx: Number.isFinite(rx) ? rx : null,
-			tx: Number.isFinite(tx) ? tx : null
-		};
-	}
-	if (pt && typeof pt === 'object' && Number.isFinite(Number(pt.time))) {
-		return {
-			time: Number(pt.time),
-			rx: pt.rx == null || !Number.isFinite(Number(pt.rx)) ? null : Number(pt.rx),
-			tx: pt.tx == null || !Number.isFinite(Number(pt.tx)) ? null : Number(pt.tx)
-		};
-	}
-	return null;
+	if (!pt || typeof pt !== 'object') return null;
+	var tuple = Array.isArray(pt);
+	var time = tuple ? pt[0] : pt.time;
+	if (time == null || !Number.isFinite(+time) || (tuple && pt.length < 3)) return null;
+	var rx = tuple ? pt[1] : pt.rx, tx = tuple ? pt[2] : pt.tx;
+	return {
+		time: +time,
+		rx: rx != null && Number.isFinite(+rx) ? +rx : null,
+		tx: tx != null && Number.isFinite(+tx) ? +tx : null
+	};
 }
 
 function mergeHistory(existing, incoming, now, maxAge) {
-	var age = maxAge == null ? 900 : maxAge;
-	var cutoff = now - age;
-	var byTime = Object.create(null);
+	var cutoff = now - (maxAge == null ? 900 : maxAge);
+	var byTime = new Map();
+	function merge(item) {
+		var sample = normalizeSample(item);
+		if (sample && sample.time >= cutoff && sample.time <= now + 10)
+			byTime.set(sample.time, sample);
+	}
+	(existing || []).forEach(merge);
+	(incoming || []).forEach(merge);
+	return Array.from(byTime.values()).sort(function(a, b) { return a.time - b.time; });
+}
 
-	(existing || []).forEach(function(item) {
-		var s = normalizeSample(item);
-		if (s && s.time >= cutoff && s.time <= now + 10)
-			byTime[s.time] = s;
-	});
-
-	(incoming || []).forEach(function(item) {
-		var s = normalizeSample(item);
-		if (s && s.time >= cutoff && s.time <= now + 10)
-			byTime[s.time] = s;
-	});
-
-	return Object.keys(byTime)
-		.map(Number)
-		.sort(function(a, b) { return a - b; })
-		.map(function(k) { return byTime[k]; });
+// Live updates normally append to an already sorted window. Keep the full
+// merge for late samples, clock adjustments and overlapping history.
+function appendSample(samples, point, now, age) {
+	var last = samples[samples.length - 1];
+	var sample = normalizeSample(point);
+	if (!sample || sample.time < now - age || sample.time > now + 10 || (last && sample.time < last.time))
+		return mergeHistory(samples, [point], now, age);
+	var first = 0;
+	while (first < samples.length && samples[first].time < now - age) first++;
+	var result = samples.slice(first);
+	if (last && last.time === sample.time) result[result.length - 1] = sample;
+	else result.push(sample);
+	return result;
 }
 
 function rateParts(v) {
@@ -247,6 +242,7 @@ return baseclass.extend({
 	delta: delta,
 	cpu: cpu,
 	mergeHistory: mergeHistory,
+	appendSample: appendSample,
 	rateParts: rateParts,
 	rate: rate,
 	bytes: bytes,

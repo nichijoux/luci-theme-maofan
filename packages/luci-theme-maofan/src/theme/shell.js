@@ -63,7 +63,7 @@ function initThemePageRuntime(observeLuciContainers, version) {
 
 function mountTheme() {
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.5.0-r2';
+	var THEME_VER = '1.6.0-r1';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -210,10 +210,14 @@ function mountTheme() {
 
 	function flushLuciMutations() {
 		luciFrame = null;
-		var roots = Array.from(pendingLuciRoots).filter(function(root, i, all) {
-			return root.isConnected !== false && !all.some(function(other) {
-				return other !== root && other.contains(root);
-			});
+		// Only ancestors can cover a root. Pairwise contains() checks made
+		// inserting thousands of siblings quadratic on the main thread.
+		var roots = [];
+		pendingLuciRoots.forEach(function(node) {
+			if (node.isConnected === false) return;
+			for (var parent = node.parentElement; parent; parent = parent.parentElement)
+				if (pendingLuciRoots.has(parent)) return;
+			roots.push(node);
 		});
 		var records = pendingLuciMutations;
 		pendingLuciRoots.clear();
@@ -229,6 +233,7 @@ function mountTheme() {
 	function queueLuciMutations(records) {
 		var viewSwap = false;
 		records.forEach(function(record) {
+			pendingLuciMutations.push(record);
 			var target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
 			if (!target)
 				return;
@@ -240,9 +245,11 @@ function mountTheme() {
 				})))
 				viewSwap = true;
 			var context = target.closest('.table, table, .cbi-value, .zonebadge, .ifacebox-head, .zone-forwards');
-			if (context)
+			if (context) {
 				pendingLuciRoots.add(context);
-			else if (record.type !== 'childList' || !record.addedNodes.length)
+				return;
+			}
+			if (record.type !== 'childList' || !record.addedNodes.length)
 				pendingLuciRoots.add(target);
 			Array.from(record.addedNodes || []).forEach(function(node) {
 				if (node.nodeType === 1)
@@ -251,7 +258,6 @@ function mountTheme() {
 					pendingLuciRoots.add(target);
 			});
 		});
-		pendingLuciMutations.push.apply(pendingLuciMutations, records);
 		if (viewSwap) {
 			if (luciFrame !== null) cancelAnimationFrame(luciFrame);
 			flushLuciMutations();

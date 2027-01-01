@@ -65,6 +65,23 @@ test('dispatcher shares one observer per container, batches roots and supports u
 	assert.equal(scans.length, 2);
 });
 
+test('dispatcher keeps ordered siblings, drops detached and nested roots without pairwise scans', () => {
+	const rt = runtime(), main = rt.main;
+	const siblings = Array.from({ length: 2048 }, (_, i) => element(String(i), main));
+	const child = element('child', siblings[500]), detached = element('detached');
+	detached.isConnected = false;
+	let comparisons = 0;
+	for (const sibling of siblings) {
+		const contains = sibling.contains;
+		sibling.contains = node => { comparisons++; return contains.call(sibling, node); };
+	}
+	const observer = rt.observers.find(o => o.target === main);
+	observer.callback([{ type: 'childList', target: main, addedNodes: [child, ...siblings, detached] }]);
+	rt.flush();
+	assert.deepEqual(rt.events[0].detail.roots, siblings);
+	assert.ok(comparisons < siblings.length * 10, 'quadratic root comparison on bulk insertion');
+});
+
 test('dispatcher attaches late modal once and disconnects detached containers', () => {
 	const rt = runtime();
 	const seen = [];

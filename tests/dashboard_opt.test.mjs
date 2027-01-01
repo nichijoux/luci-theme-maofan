@@ -401,6 +401,35 @@ test('dashboard mounts all LuCI modules, reuses CSS and stops pending refreshes 
 	assert.equal([...rt.timers.values()].some(t => t.delay === 3000), false);
 });
 
+test('connection monitor serializes reopen, stops hidden polling and discards late replies', async () => {
+	const rt = runtime(), pending = [], seen = [];
+	const api = { connections: options => new Promise(resolve => pending.push({ options, resolve })) };
+	const state = { ip: 'first', proto: 'all', status: 'all' };
+	const monitor = rt.load('connections_ui').createMonitor(api, state, helpers(rt),
+		data => seen.push(data.summary.total), assert.fail, () => {});
+	monitor.start();
+	monitor.stop();
+	state.ip = 'second';
+	monitor.start();
+	assert.equal(pending.length, 1);
+	pending.shift().resolve({ summary: { total: 1 } }); await settle();
+	assert.deepEqual(seen, []);
+	assert.equal(pending[0].options.ip, 'second');
+	pending.shift().resolve({ summary: { total: 2 } }); await settle();
+	assert.equal(rt.timers.size, 1);
+	rt.document.hidden = true;
+	rt.document.dispatch('visibilitychange');
+	assert.equal(rt.timers.size, 0);
+	rt.document.hidden = false;
+	rt.document.dispatch('visibilitychange');
+	assert.equal(pending.length, 1);
+	monitor.stop();
+	pending.shift().resolve({ summary: { total: 3 } }); await settle();
+	assert.deepEqual(seen, [2]);
+	assert.equal(rt.timers.size, 0);
+	assert.equal(rt.document.events.visibilitychange.size, 0);
+});
+
 test('extracted static IP form preserves DHCP and device-gateway save payloads', async () => {
 	for (const mode of ['dhcp', 'device-gateway']) {
 		const rt = runtime(), item = device(), requests = [];
@@ -440,6 +469,59 @@ test('switching devices invalidates pending static IP loads and stale errors', a
 	pending[0].reject(Error('stale device')); await settle();
 	assert.equal(input.value, '192.168.1.3');
 	assert.equal(byClass(panel.el, 'mf-dr-static-msg').style.display, 'none');
+});
+
+test('failed device RPC rolls back optimistic state without overwriting a reopened editor', async () => {
+	const rt = runtime(), root = new Element('div'), first = device(), second = device('11:22:33:44:55:66');
+	let reject;
+	const drawer = rt.load('drawer').createDeviceDrawer(root, {
+		deviceSave: () => new Promise((_, fail) => { reject = fail; })
+	}, helpers(rt), {});
+	drawer.open(first);
+	byClass(root, 'mf-dr-edit-btn').onclick();
+	const input = byClass(root, 'mf-dr-input');
+	input.value = 'Changed';
+	const save = button(root, '保存').onclick();
+	assert.equal(first.client.name, 'Changed');
+	drawer.open(second);
+	byClass(root, 'mf-dr-edit-btn').onclick();
+	input.value = 'Next device';
+	reject(Error('offline'));
+	await save;
+	assert.equal(first.client.name, 'Phone');
+	assert.equal(input.value, 'Next device');
+	assert.equal(byClass(root, 'mf-dr-edit-err').style.display, 'none');
+	assert.equal(byClass(root, 'mf-dr-edit-panel').style.display, '');
+});
+
+test('static IP saves cannot overwrite another device or misreport a failed reread as a failed save', async () => {
+	const rt = runtime();
+	let item = device(), saved = 0, complete, failRead = false;
+	const panel = rt.load('drawer_static_ip').create({
+		staticIpGet: async mac => {
+			if (failRead) throw Error('offline');
+			return { ok: true, binding: { ip: mac === item.client.mac ? item.client.ip : '192.168.1.2' } };
+		},
+		staticIpSave: () => new Promise(resolve => { complete = resolve; })
+	}, helpers(rt), { onSaved: () => saved++ }, () => item, () => {}, () => {});
+	panel.toggle(true); await settle();
+	const input = byClass(panel.el, 'mf-dr-input');
+	input.value = '300.1.1.1';
+	button(panel.el, '保存并生效').onclick();
+	assert.equal(complete, undefined, 'invalid octet never reaches RPC');
+	input.value = '192.168.1.25';
+	button(panel.el, '保存并生效').onclick();
+	panel.reset(); item = device('11:22:33:44:55:66'); item.client.ip = '192.168.1.7';
+	panel.toggle(true); await settle();
+	complete({ ok: true }); await settle();
+	assert.equal(input.value, '192.168.1.7');
+	assert.equal(byClass(panel.el, 'mf-dr-static-msg').style.display, 'none');
+	button(panel.el, '保存并生效').onclick();
+	failRead = true;
+	complete({ ok: true }); await settle();
+	assert.equal(saved, 2);
+	assert.match(byClass(panel.el, 'mf-dr-static-msg-text').textContent, /已保存/);
+	assert.equal(byClass(panel.el, 'mf-dr-static-retry').style.display, '');
 });
 
 test('clipboard fallback reports actual success, removes temporary nodes and shares last-seen formatting', async () => {

@@ -7,7 +7,8 @@ var connections = rpc.declare({
 	object: 'maofan',
 	method: 'connections',
 	params: ['ip', 'proto', 'state', 'q', 'limit', 'graph', 'scope', 'target'],
-	expect: {}
+	expect: {},
+	reject: true
 });
 
 function readQuery() {

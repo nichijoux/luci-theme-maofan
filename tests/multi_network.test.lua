@@ -87,3 +87,33 @@ end
 neighbors = clients.neighbors("br-lan", true, list, cfg)
 io.open = original
 assert(neighbors[one].device == "eth0.20" and not neighbors[two])
+
+-- Several uplinks without ubus IPv6 addresses share one kernel table scan.
+local links = {
+	{ interface = "wan1", device = "eth1", up = true, uptime = 20, proto = "dhcp" },
+	{ interface = "wan2", device = "eth2", up = true, uptime = 20, proto = "dhcp" }
+}
+local manual = { get = function() return "wan1,wan2" end, foreach = function() end }
+local function discover() return wan.discover_wans(manual, function() return { interface = links } end) end
+local opened = 0
+io.open = function(path)
+	assert(path == "/proc/net/if_inet6")
+	opened = opened + 1
+	local text = "240e000000000000000000000000000f 01 40 00 40 eth1\n" ..
+		"240e0000000000000000000000000001 01 40 00 00 eth1\n" ..
+		"240e0000000000000000000000000002 02 40 00 00 eth2"
+	return { lines = function() return text:gmatch("[^\n]+") end, close = function() end }
+end
+local found = discover()
+assert(found.wans[1].ipv6_addr == "240e::1" and found.wans[2].ipv6_addr == "240e::2" and opened == 1)
+assert(discover().wans[1].ipv6_addr == "240e::1" and opened == 1)
+links[1].uptime = 1
+assert(discover().wans[2].ipv6_addr == "240e::2" and opened == 2, "reconnect invalidates the probe")
+io.open = original
+local counters = 0
+common.read_num = function(path)
+	counters = counters + 1
+	return path:find("rx_bytes", 1, true) and 123 or 456
+end
+local devices, total = common.wan_counters({ links[1], links[1], { up = false, device = "eth2" } })
+assert(#devices == 1 and counters == 2 and total.rx == 123 and total.tx == 456)

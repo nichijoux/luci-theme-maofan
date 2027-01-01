@@ -165,6 +165,10 @@ node --test tests/*.test.mjs
 ```
 
 - 后端 Lua 回归测试需安装 `lua5.1`（或通过 `LUA51` 指定解释器）；设置 `MAOFAN_TEST_BROWSER` 为 Chrome / Chromium 路径可运行浏览器回归测试。
+- 运行 `node tests/benchmark.mjs` 可离线测量 4,096 条混合 IPv4/IPv6 连接的图表请求。设置 `MAOFAN_TEST_BROWSER` 为 Edge、Chrome 或 Chromium 可执行文件路径后，还会测量 LuCI 批量节点处理、200 行连接列表刷新及关系图排序。使用 `node tests/benchmark.mjs ../baseline .` 可在相同环境下对比两个源码目录。
+- 只测后端可运行 `node tests/benchmark.mjs --backend ../baseline .`。每个目录输出六组数据，包含关系图、旧版列表、频繁变化的 IPv6 目标、流量采样、终端连接计数和 3,600 点历史更新。两个目录需支持同一组测试接口。安装了 LuCI 的 `luci.jsonc` 后，可设 `MAOFAN_BENCH_JSONC=1` 实测图表缓存解码，默认使用独立的 Lua 表副本模拟读取。
+- `median_ms` 是单次操作的 CPU 时间。开启 Lua 调试库时会在计时结束后单独估算虚拟机指令数，统计不含 C 函数内部工作。流量采样和终端计数只测量内存中的连接表扫描，历史更新包含追加、过期和 JSON 编码。
+- 基准取预热后 7 轮的中位数。Lua 使用模拟的连接表、时钟、文件与 ubus 服务，浏览器只计同步脚本和 DOM 操作。实际设备的网络延迟、渲染与路由器负载需要另行测量。
 - 在支持非特权用户和网络命名空间的 Linux 上，可运行 `python3 tests/stun_netns.py`。该测试使用 `unshare`、`cc`、`ip`、`nft` 和 `iptables`，在独立网络中模拟 STUN 回复。安装 Lua 5.1 和 `nixio` 后，可设置 `MAOFAN_NIXIO=1` 一并验证 Lua 探测与残留规则清理。
 - 推送 `v*` 标签或手动触发 [build-release.yml](.github/workflows/build-release.yml) 时，GitHub Actions 会自动执行全量测试、通过 Zig 交叉编译各架构静态 `maofan-stun` 并构建 3 个 `*_all.ipk`，将 `.ipk` 与 `maofan-stun-linux-*` 发布至 GitHub Releases。
 

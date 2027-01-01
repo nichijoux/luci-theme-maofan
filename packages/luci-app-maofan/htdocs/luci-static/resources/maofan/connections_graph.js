@@ -6,22 +6,25 @@
 // Keep occupied slots on each sample. New nodes fill vacancies; only an explicit
 // reset ranks the complete set again, so a busy target cannot displace a watched one.
 function stableSlots(previous, candidates, limit, reset, metric) {
-	var byKey = new Map(candidates.map(function(n) { return [n.key, n]; }));
+	var slots = reset ? [] : previous.slice(0, limit);
+	if (slots.length) {
+		var live = new Set();
+		for (var i = 0; i < candidates.length; i++) live.add(candidates[i].key);
+		slots = slots.map(function(key) { return live.has(key) ? key : null; });
+	}
+	var used = new Set(slots.filter(Boolean));
+	if (used.size === limit || used.size === candidates.length) return slots;
 	var ranked = candidates.slice().sort(function(a, b) {
 		return score(b, metric) - score(a, metric) || b.count - a.count || a.key.localeCompare(b.key);
 	});
-	var slots = reset ? [] : previous.slice(0, limit).map(function(key) {
-		return byKey.has(key) ? key : null;
-	});
-	var used = new Set(slots.filter(Boolean));
-	ranked.forEach(function(n) {
-		if (used.has(n.key)) return;
+	for (var j = 0; j < ranked.length && used.size < limit; j++) {
+		var key = ranked[j].key;
+		if (used.has(key)) continue;
 		var vacant = slots.indexOf(null);
-		if (vacant >= 0) slots[vacant] = n.key;
-		else if (slots.length < limit) slots.push(n.key);
-		else return;
-		used.add(n.key);
-	});
+		if (vacant >= 0) slots[vacant] = key;
+		else slots.push(key);
+		used.add(key);
+	}
 	return slots;
 }
 
@@ -124,32 +127,34 @@ function create(helpers, select) {
 	var sourceSlots = [], targetSlots = [];
 	var nodes = new Map(), paths = new Map();
 	var focus = null;
-	var current = null;
 	var defaultHint = hint.textContent;
 
 	function highlight(value) {
+		var previous = focus;
 		focus = value;
-		if (!current) return;
+		if (!previous && !value) {
+			dom.setText(hint, scene.hidden ? '' : defaultHint);
+			return;
+		}
 		var connected = new Set();
-		current.edges.forEach(function(e) {
-			if (!value || (value.source && value.target ? e.source === value.source && e.target === value.target
-				: value.source ? e.source === value.source : e.target === value.target)) {
-				connected.add('s:' + e.source);
-				connected.add('t:' + e.target);
-			}
-		});
-		nodes.forEach(function(node, key) {
-			node.classList.toggle('is-dimmed', !!value && !connected.has(key));
-			node.classList.toggle('is-highlighted', !!value && connected.has(key));
-		});
 		paths.forEach(function(record) {
 			var e = record.edge;
 			var active = !value || (value.source && value.target ? e.source === value.source && e.target === value.target
 				: value.source ? e.source === value.source : e.target === value.target);
+			if (value && active) {
+				connected.add('s:' + e.source);
+				connected.add('t:' + e.target);
+			}
 			record.group.classList.toggle('is-dimmed', !active);
-			record.tag.classList.toggle('is-dimmed', !active);
 			record.group.classList.toggle('is-highlighted', !!value && active);
-			record.tag.classList.toggle('is-highlighted', !!value && active);
+			record.parts.forEach(function(part) {
+				part.tag.classList.toggle('is-dimmed', !active);
+				part.tag.classList.toggle('is-highlighted', !!value && active);
+			});
+		});
+		nodes.forEach(function(node, key) {
+			node.classList.toggle('is-dimmed', !!value && !connected.has(key));
+			node.classList.toggle('is-highlighted', !!value && connected.has(key));
 		});
 		dom.setText(hint, value ? value.detail : scene.hidden ? '' : defaultHint);
 	}
@@ -164,9 +169,6 @@ function create(helpers, select) {
 	}
 
 	function draw(graph, metric, reset) {
-		current = graph;
-		var nodesPresent = (graph.devices || []).length && (graph.targets || []).length;
-		if (!nodesPresent) focus = null;
 		var devices = graph.devices || [], targets = graph.targets || [], edges = graph.edges || [];
 		var bySource = new Map(devices.map(function(n) { return [n.key, n]; }));
 		var byTarget = new Map(targets.map(function(n) { return [n.key, n]; }));
@@ -217,16 +219,27 @@ function create(helpers, select) {
 				})));
 				compactMeta = kinds.slice(0, 2).join(' / ') + (kinds.length > 2 ? ' +' + (kinds.length - 2) : '');
 			}
-			var content = add(el('span', 'mf-cg-node-content'), [
-				el('strong', 'mf-cg-node-title', title),
-				el('span', 'mf-cg-node-meta', description),
-				el('span', 'mf-cg-node-rate', rates),
-				el('span', 'mf-cg-compact', compactMeta && compactMeta !== title ? compactMeta : ''),
-				el('span', 'mf-cg-compact', (item.count || 0) + ' 条连接')
-			]);
-			// Retain the button itself across samples, including keyboard focus.
-			if (source) node.replaceChildren(helpers.icon(item.icon || (item.is_router ? 'router' : helpers.guessIcon(title)), 'mf-cg-node-icon'), content);
-			else node.replaceChildren(content);
+			if (!node._mfContent) {
+				node._mfContent = add(el('span', 'mf-cg-node-content'), [
+					el('strong', 'mf-cg-node-title'), el('span', 'mf-cg-node-meta'), el('span', 'mf-cg-node-rate'),
+					el('span', 'mf-cg-compact'), el('span', 'mf-cg-compact')
+				]);
+				node.appendChild(node._mfContent);
+			}
+			var fields = node._mfContent.children;
+			dom.setText(fields[0], title);
+			dom.setText(fields[1], description);
+			dom.setText(fields[2], rates);
+			dom.setText(fields[3], compactMeta && compactMeta !== title ? compactMeta : '');
+			dom.setText(fields[4], (item.count || 0) + ' 条连接');
+			if (source) {
+				var icon = item.icon || (item.is_router ? 'router' : helpers.guessIcon(title));
+				if (node._mfIcon !== icon) {
+					if (node.firstChild !== node._mfContent) node.firstChild.remove();
+					node.insertBefore(helpers.icon(icon, 'mf-cg-node-icon'), node._mfContent);
+					node._mfIcon = icon;
+				}
+			}
 			dom.setTooltip(node, detail, 'top');
 			node.setAttribute('aria-label', detail + (source ? '，点击筛选此终端' : '，点击查看连接列表'));
 			bind(node, source ? { source: item.key, detail: detail } : { target: item.key, detail: detail }, function() {
@@ -246,40 +259,70 @@ function create(helpers, select) {
 				+ ((byTarget.get(edge.target) || {}).label || edge.target) + ' · ' + edge.count + ' 条连接 · '
 				+ rateText(edge, graph) + ' · ' + (graph.accounting === false ? '流量不可用' : '当前连接流量 ' + core.bytes(edge.bytes || 0))
 				+ ' · 已建立 ' + (edge.established || 0) + ' / 连接中 ' + (edge.connecting || 0) + ' / 等待关闭 ' + (edge.closing || 0);
+			// All channels drill down to the same pair. Keep one focusable
+			// element even when rates change or a channel disappears.
+			var key = edge.key || JSON.stringify([edge.source, edge.target]);
+			livePaths.add(key);
+			var record = paths.get(key);
+			if (!record) {
+				var group = svg('g', { 'class': 'mf-cg-relation', tabindex: '0', role: 'button' });
+				var title = group.appendChild(svg('title'));
+				links.appendChild(group);
+				group.onkeydown = function(event) {
+					if (event.key === 'Enter' || event.key === ' ') {
+						event.preventDefault();
+						group.onclick();
+					}
+				};
+				record = { group: group, title: title, parts: [] };
+				paths.set(key, record);
+			}
+			record.edge = edge;
+			record.group.setAttribute('aria-label', detail + '，点击查看连接列表');
+			dom.setText(record.title, detail);
+			bind(record.group, { source: edge.source, target: edge.target, detail: detail }, function() {
+				select({ ip: edge.source, target: edge.target, list: true });
+			});
+
 			var parts = channels(edge);
+			while (record.parts.length > parts.length) {
+				var stale = record.parts.pop();
+				stale.group.remove();
+				stale.tag.remove();
+			}
 			parts.forEach(function(part, index) {
-				var key = JSON.stringify([edge.source, edge.target, part.kind]);
-				livePaths.add(key);
-				var record = paths.get(key);
-				if (!record) {
-					var group = svg('g', { 'class': 'mf-cg-edge is-' + part.kind, tabindex: '0', role: 'button' });
+				var channel = record.parts[index];
+				if (!channel) {
 					var line = svg('path', { 'class': 'mf-cg-line', fill: 'none' });
 					var hit = svg('path', { 'class': 'mf-cg-hit', fill: 'none', 'stroke-width': '16' });
-					var tag = el('span', 'mf-cg-tag is-' + part.kind);
-					var title = svg('title');
-					add(group, [title, line, hit]); links.appendChild(group); labelLayer.appendChild(tag);
-					record = { group: group, line: line, hit: hit, tag: tag, title: title };
-					paths.set(key, record);
+					var tag = labelLayer.appendChild(el('span'));
+					var layer = record.group.appendChild(add(svg('g'), [line, hit]));
+					channel = record.parts[index] = { group: layer, line: line, hit: hit, tag: tag };
 				}
-				record.edge = edge;
+				if (channel.kind !== part.kind) {
+					channel.kind = part.kind;
+					channel.group.setAttribute('class', 'mf-cg-edge is-' + part.kind);
+					channel.tag.className = 'mf-cg-tag is-' + part.kind;
+				}
 				var offset = (index - (parts.length - 1) / 2) * 5;
 				var d = 'M 242 ' + (sy + offset) + ' C 445 ' + (sy + offset) + ', 555 ' + (ty + offset) + ', 758 ' + (ty + offset);
-				record.line.setAttribute('d', d); record.hit.setAttribute('d', d);
-				record.line.setAttribute('stroke-width', widthFor(metric === 'rate' ?
+				if (channel.path !== d) {
+					channel.path = d;
+					channel.line.setAttribute('d', d);
+					channel.hit.setAttribute('d', d);
+				}
+				channel.line.setAttribute('stroke-width', widthFor(metric === 'rate' ?
 					(part.kind === 'down' || part.kind === 'up' ? part.value : 0) : score(edge, metric), maxScore));
-				record.group.setAttribute('aria-label', detail + '，点击查看连接列表');
-				dom.setText(record.title, detail);
-				record.tag.style.display = 'none';
-				if (part.text) labels.push({ record: record, text: part.text, y: (sy + ty) / 2 + offset, value: part.value });
-				bind(record.group, { source: edge.source, target: edge.target, detail: detail }, function() {
-					select({ ip: edge.source, target: edge.target, list: true });
-				});
-				record.group.onkeydown = function(event) {
-					if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); record.group.onclick(); }
-				};
+				channel.tag.style.display = 'none';
+				if (part.text) labels.push({ record: channel, text: part.text, y: (sy + ty) / 2 + offset, value: part.value });
 			});
 		});
-		paths.forEach(function(record, key) { if (!livePaths.has(key)) { record.group.remove(); record.tag.remove(); paths.delete(key); } });
+		paths.forEach(function(record, key) {
+			if (livePaths.has(key)) return;
+			record.group.remove();
+			record.parts.forEach(function(part) { part.tag.remove(); });
+			paths.delete(key);
+		});
 		var occupied = [];
 		labels.sort(function(a, b) { return b.value - a.value; }).forEach(function(label) {
 			if (occupied.length >= 6 || occupied.some(function(y) { return Math.abs(y - label.y) < 26; })) return;
@@ -298,12 +341,14 @@ function create(helpers, select) {
 		if (graph.excluded) note += ' · 已过滤内网 ' + graph.excluded + ' 条';
 		if (graph.omitted_flows || graph.omitted) note += ' · 达到聚合上限，省略 ' + (graph.omitted_flows || graph.omitted) + ' 条连接';
 		dom.setText(summary, note);
-		if (focus && ((focus.source && !visibleSources.has(focus.source)) || (focus.target && !visibleTargets.has(focus.target)))) focus = null;
-		highlight(focus);
+		var present = focus && visibleEdges.some(function(edge) {
+			return (!focus.source || edge.source === focus.source) && (!focus.target || edge.target === focus.target);
+		});
+		highlight(present ? focus : null);
 	}
 
 	function unavailable(message) {
-		current = null;
+		highlight(null);
 		scene.hidden = true;
 		jump.hidden = zoom.hidden = true;
 		empty.hidden = false;

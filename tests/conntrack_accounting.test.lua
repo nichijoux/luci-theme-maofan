@@ -71,6 +71,8 @@ local down, up = accounting.sample_conntrack_flow(baselines, ordinary.key, 10500
 assert(down == 1000 and up == 500)
 down, up = accounting.sample_conntrack_flow(baselines, ordinary.key, 50, 100, 22)
 assert(down == 0 and up == 0, "counter resets do not produce negative traffic")
+down, up = accounting.sample_conntrack_flow(baselines, ordinary.key, 150, 1, 28)
+assert(down == 0 and up == 0, "one counter reset invalidates the entire reused tuple")
 accounting.prune_conntrack_flows(baselines, 200)
 assert(next(baselines) == nil, "stale per-flow baselines are pruned")
 
@@ -83,6 +85,20 @@ local ns, nd, nrs, nrd = accounting.conntrack_endpoints(no_acct)
 assert(ns == "192.168.1.10" and nd == "203.0.113.9" and nrs == "203.0.113.9" and nrd == "192.168.1.10",
 	"conntrack_endpoints must work without bytes= counters")
 assert(accounting.conntrack_endpoints("ipv4 2 udp 17 ESTABLISHED") == nil)
+
+-- The streaming reader reuses its tuple tables. Fields from the preceding
+-- TCP flow must not leak into a no-accounting, one-way or ICMP record.
+local original, reply = {}, {}
+local first, second = accounting.tuples(v6line, false, original, reply)
+assert(first.bytes == 1800 and second.bytes == 7200 and first.sport == 42001)
+first, second = accounting.tuples(no_acct, false, original, reply)
+assert(first == original and second == reply and first.bytes == nil and second.bytes == nil)
+first, second = accounting.tuples("ipv4 2 icmp 1 30 src=192.168.1.10 dst=203.0.113.9 type=8 code=0 bytes=51",
+	false, original, reply)
+assert(first.bytes == 51 and first.sport == nil and first.dport == nil and not second)
+assert(not accounting.tuples("ipv4 2 udp 17 30 src=192.168.1.10", false, original, reply))
+first, second = accounting.tuples(v6line:gsub("bytes=1800 ", "bytes=1800 [UNREPLIED] "), false, original, reply)
+assert(first.bytes == 1800 and second.bytes == 7200)
 
 -- TPROXY / eBPF transparent socket accounting via ss -tin state established
 local ss_out = table.concat({

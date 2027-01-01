@@ -24,84 +24,95 @@ local function parse_ss_endpoint(tok)
 	return normalize_ip(host), port
 end
 
--- Return both conntrack tuple endpoints without allocating a token table; works
--- both with nf_conntrack_acct=1 (bytes= present) and =0 (when nlbwmon is active).
-function M.conntrack_endpoints(line)
-	if type(line) ~= "string" then return nil end
-	local src, dst, reply_src, reply_dst = line:match(
-		"src=([0-9a-fA-F:.]+)%s+dst=([0-9a-fA-F:.]+).-src=([0-9a-fA-F:.]+)%s+dst=([0-9a-fA-F:.]+)")
-	if src then
-		return normalize_ip(src), normalize_ip(dst), normalize_ip(reply_src), normalize_ip(reply_dst)
+-- Prefer the kernel's common TCP/UDP layout. The token fallback also covers
+-- missing counters, non-port protocols and optional fields between tuples.
+local tuple = "src=(%S+) dst=(%S+) sport=(%d+) dport=(%d+) packets=%d+ bytes=(%d+)"
+local pair = tuple .. "[^=]-" .. tuple
+local function parse_tuples(line, original, reply)
+	local s, d, sp, dp, a, rs, rd, rsp, rdp, b = line:match(pair)
+	if s then
+		original.src, original.dst, original.sport, original.dport, original.bytes = s, d, tonumber(sp), tonumber(dp), tonumber(a)
+		reply.src, reply.dst, reply.sport, reply.dport, reply.bytes = rs, rd, tonumber(rsp), tonumber(rdp), tonumber(b)
+		return original, reply
 	end
-	src, dst = line:match("src=([0-9a-fA-F:.]+)%s+dst=([0-9a-fA-F:.]+)")
-	return normalize_ip(src), normalize_ip(dst), nil, nil
+	local current
+	for field, value in line:gmatch("%s(%w+)=(%S+)") do
+		if field == "src" then
+			if current and current.dst then
+				if current == reply then break end
+				current = reply
+			else current = current or original end
+			current.src, current.dst, current.sport, current.dport, current.bytes = value, nil, nil, nil, nil
+		elseif current and not current[field] then
+			if field == "dst" then current.dst = value
+			elseif field == "sport" or field == "dport" or field == "bytes" then current[field] = tonumber(value) end
+		end
+	end
+	if current and original.dst then return original, current == reply and reply.dst and reply or nil end
 end
 
--- Attribute conntrack's original and reply byte counters to the one client
--- endpoint present in either tuple. Transparent proxies may expose translated
--- addresses only in the reply tuple, so source/destination from the original
--- tuple alone is insufficient.
-function M.parse_conntrack_line(line, clients_by_ip, router_ips)
+function M.tuples(line, raw, original, reply)
+	local o, r = parse_tuples(line, original or {}, reply or {})
+	if not o or raw then return o, r end
+	local src, dst = o.src, o.dst
+	o.src, o.dst = normalize_ip(src) or src, normalize_ip(dst) or dst
+	if r then
+		r.src = r.src == dst and o.dst or normalize_ip(r.src) or r.src
+		r.dst = r.dst == src and o.src or normalize_ip(r.dst) or r.dst
+	end
+	return o, r
+end
+
+-- Counts-only readers also work when the kernel omits the packet counters.
+local endpoints = "^src=(%S+)%s+dst=(%S+)"
+function M.conntrack_endpoints(line)
 	if type(line) ~= "string" then return nil end
-	local proto = line:match("^%S+%s+%S+%s+(%S+)")
-	local src, dst, reply_src, reply_dst = M.conntrack_endpoints(line)
-	local b1, b2 = line:match("bytes=(%d+).-bytes=(%d+)")
-	b1, b2 = tonumber(b1), tonumber(b2)
-	if not proto or not src or not dst or not reply_src or not reply_dst or not b1 or not b2 then
-		return nil
-	end
+	-- Find the tuple boundaries literally. A non-greedy wildcard between
+	-- the two patterns otherwise walks the whole packet/byte section.
+	local first = line:find("src=", 1, true)
+	if not first then return nil end
+	local s, d = line:match(endpoints, first)
+	local second = line:find("src=", first + 4, true)
+	local src, dst = normalize_ip(s), normalize_ip(d)
+	if not second then return src, dst end
+	local rs, rd = line:match(endpoints, second)
+	return src, dst, rs == d and dst or normalize_ip(rs), rd == s and src or normalize_ip(rd)
+end
 
-	local function client_at(key)
-		if not key or (router_ips and router_ips[key]) then return nil end
-		return clients_by_ip and clients_by_ip[key] or nil
+-- Only one side may own a flow. A proxy may expose its client exclusively
+-- in the reply tuple. Reuse the parsed tuples from the collector when present.
+function M.parse_conntrack_line(line, clients, router, o, r)
+	if type(line) ~= "string" or not clients then return nil end
+	local scanning = type(o) == "table"
+	if not scanning then o, r = M.tuples(line) end
+	if not r or not o.bytes or not r.bytes then return nil end
+	local src, dst, rs, rd = clients[o.src], clients[o.dst], clients[r.src], clients[r.dst]
+	if router then
+		if router[o.src] then src = nil end
+		if router[o.dst] then dst = nil end
+		if router[r.src] then rs = nil end
+		if router[r.dst] then rd = nil end
 	end
-
-	local src_mac, dst_mac = client_at(src), client_at(dst)
-	local reply_src_mac, reply_dst_mac = client_at(reply_src), client_at(reply_dst)
-	local mac = nil
-	local tx_is_original = nil
-	local ambiguous = false
-	local function candidate(candidate_mac, original_tx)
-		if not candidate_mac then return end
-		if mac and mac ~= candidate_mac then
-			ambiguous = true
-		elseif tx_is_original ~= nil and tx_is_original ~= original_tx then
-			ambiguous = true
-		else
-			mac = candidate_mac
-			tx_is_original = original_tx
-		end
-	end
-	candidate(src_mac, true)
-	candidate(dst_mac, false)
-	candidate(reply_src_mac, false)
-	candidate(reply_dst_mac, true)
-	if ambiguous or not mac then return nil end
-
-	local sport1, dport1 = line:match("sport=(%d+)%s+dport=(%d+)")
-	local sport2, dport2 = line:match("bytes=%d+.-src=[0-9a-fA-F:.]+%s+dst=[0-9a-fA-F:.]+.-sport=(%d+)%s+dport=(%d+)")
-	local key = proto .. "|" .. src .. ":" .. (sport1 or "") .. "|" .. dst .. ":" .. (dport1 or "") .. "|" ..
-		reply_src .. ":" .. (sport2 or "") .. "|" .. reply_dst .. ":" .. (dport2 or "")
-	local tcp_key = nil
+	local sender, receiver = src or rd, dst or rs
+	if (sender and receiver) or (src and rd and src ~= rd) or (dst and rs and dst ~= rs) then return nil end
+	local mac = sender or receiver
+	if not mac then return nil end
+	local proto = line:match("^%s*%S+%s+%S+%s+(%S+)")
+	if not proto then return nil end
+	local tcp_key
 	if proto == "tcp" then
-		local cip, cport, rip, rport
-		if src_mac then
-			cip, cport, rip, rport = src, sport1, dst, dport1
-		elseif dst_mac then
-			cip, cport, rip, rport = dst, dport1, src, sport1
-		elseif reply_dst_mac then
-			cip, cport, rip, rport = reply_dst, dport2, reply_src, sport2
-		elseif reply_src_mac then
-			cip, cport, rip, rport = reply_src, sport2, reply_dst, dport2
-		end
-		if cip and cport and rip and rport then
-			tcp_key = "tcp|" .. cip .. ":" .. cport .. "|" .. rip .. ":" .. rport
+		local t = (src or dst) and o or r
+		if t.sport and t.dport then
+			local left, right = t.src .. ":" .. t.sport, t.dst .. ":" .. t.dport
+			if dst or (rd and not src) then left, right = right, left end
+			tcp_key = "tcp|" .. left .. "|" .. right
 		end
 	end
-	if tx_is_original then
-		return { mac = mac, rx = b2, tx = b1, key = key, tcp_key = tcp_key }
-	end
-	return { mac = mac, rx = b1, tx = b2, key = key, tcp_key = tcp_key }
+	-- The collector and ss share a client-first TCP identity. Standalone
+	-- callers still receive the complete tuple, including translations.
+	local key = (scanning and tcp_key) or proto .. "|" .. o.src .. ":" .. (o.sport or "") .. "|" .. o.dst .. ":" .. (o.dport or "") .. "|" ..
+		r.src .. ":" .. (r.sport or "") .. "|" .. r.dst .. ":" .. (r.dport or "")
+	return { mac = mac, rx = sender and r.bytes or o.bytes, tx = sender and o.bytes or r.bytes, key = key, tcp_key = tcp_key }
 end
 
 -- Parse `ss -tin state established` output for TPROXY / eBPF transparent TCP
@@ -173,31 +184,27 @@ end
 
 function M.sample_conntrack_flow(baselines, key, rx, tx, mono)
 	local prior = baselines[key]
-	baselines[key] = { rx, tx, mono }
-
 	if not prior then
+		baselines[key] = { rx, tx, mono }
 		return 0, 0
 	end
-
-	local drx = (rx >= prior[1]) and (rx - prior[1]) or 0
-	local dtx = (tx >= prior[2]) and (tx - prior[2]) or 0
+	local drx, dtx = rx - prior[1], tx - prior[2]
+	prior[1], prior[2], prior[3] = rx, tx, mono
+	-- A reset in either direction can signal reuse of the entire tuple.
+	if drx < 0 or dtx < 0 then return 0, 0 end
 	return drx, dtx
 end
 
 function M.prune_conntrack_flows(baselines, mono, drop_missing)
 	local missing_count = 0
-	local to_del = {}
 	for key, baseline in pairs(baselines) do
 		if baseline[3] ~= mono then
 			if drop_missing or (mono - baseline[3]) >= MISSING_FLOW_TTL or missing_count >= MAX_MISSING_FLOWS then
-				to_del[#to_del + 1] = key
+				baselines[key] = nil
 			else
 				missing_count = missing_count + 1
 			end
 		end
-	end
-	for i = 1, #to_del do
-		baselines[to_del[i]] = nil
 	end
 end
 

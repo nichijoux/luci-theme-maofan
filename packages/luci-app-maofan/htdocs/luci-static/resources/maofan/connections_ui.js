@@ -4,7 +4,7 @@
 'require maofan.dom as dom';
 
 // Shared rendering for the connection dialog and the standalone graph.
-// The hosts own requests, timers and navigation. Control state survives data refreshes.
+// Control state survives data refreshes. Each host owns its navigation and layout.
 var el = dom.el;
 var add = dom.add;
 
@@ -25,8 +25,42 @@ function endpoint(ip, port) {
 	return port == null ? ip : (String(ip).indexOf(':') >= 0 ? '[' + ip + ']' : ip) + ':' + port;
 }
 
+function createTable() {
+	var header = el('tr'), body = el('tbody');
+	['协议', '来源终端', '目标地址', '状态', '超时', '流量'].forEach(function(title, index) {
+		header.appendChild(el('th', index >= 4 ? 'is-right' : '', title));
+	});
+	return { body: body, table: add(el('table', 'mf-table mf-cm-table'), [add(el('thead'), [header]), body]) };
+}
+
+// The first live row owns the cache. Replacing the table with a skeleton
+// or empty state releases all detached rows without extra cleanup hooks.
+var tableRows = new WeakMap();
+
 function renderRows(tbody, entries) {
-	var rows = entries.map(function(e) {
+	// A snapshot may reuse its model objects. Keep a shallow copy per live
+	// row and only touch the counters that actually changed on the next poll.
+	var rows = tableRows.get(tbody.firstChild);
+	if (!rows || tbody.childElementCount !== rows.length) {
+		tbody.replaceChildren();
+		rows = [];
+	}
+	while (rows.length > entries.length) rows.pop().tr.remove();
+	for (var i = 0; i < entries.length; i++) {
+		var e = entries[i], row = rows[i], old = row && row.data;
+		if (old && old.proto === e.proto && old.state === e.state && old.service === e.service &&
+			old.device_name === e.device_name && old.src_ip === e.src_ip && old.src_port === e.src_port &&
+			old.dst_ip === e.dst_ip && old.dst_port === e.dst_port) {
+			if (old.timeout !== e.timeout) {
+				old.timeout = e.timeout;
+				row.timeout.textContent = e.timeout == null ? '—' : e.timeout + ' 秒';
+			}
+			if (old.bytes !== e.bytes) {
+				old.bytes = e.bytes;
+				dom.setText(row.bytes, e.bytes > 0 ? core.bytes(e.bytes) : '—');
+			}
+			continue;
+		}
 		var tr = el('tr');
 		var protoCls = e.proto === 'tcp' ? 'info' : (e.proto === 'udp' ? 'ok' : 'muted');
 		var protoTd = add(el('td'), [el('span', 'mf-badge-sm ' + protoCls, String(e.proto || '').toUpperCase())]);
@@ -42,27 +76,23 @@ function renderRows(tbody, entries) {
 		var timeoutTd = el('td', 'is-right mf-cm-mono', e.timeout == null ? '—' : e.timeout + ' 秒');
 		var bytesTd = el('td', 'is-right mf-cm-mono', e.bytes > 0 ? core.bytes(e.bytes) : '—');
 		add(tr, [protoTd, srcTd, dstTd, stateTd, timeoutTd, bytesTd]);
-		return tr;
-	});
-	tbody.replaceChildren.apply(tbody, rows);
+		if (row) row.tr.replaceWith(tr);
+		else tbody.appendChild(tr);
+		rows[i] = { tr: tr, data: Object.assign({}, e), timeout: timeoutTd, bytes: bytesTd };
+	}
+	if (rows.length) tableRows.set(rows[0].tr, rows);
 }
 
 function buildGraphSkeleton() {
 	var leftCol = el('div', 'mf-cg-skel-col');
 	var rightCol = el('div', 'mf-cg-skel-col');
 	var flowCol = el('div', 'mf-cg-skel-links');
-	for (var s = 0; s < 4; s++) {
-		leftCol.appendChild(add(el('div', 'mf-cg-skel-node'), [
-			el('span', 'mf-skel-bar mf-skel-sm'),
-			el('span', 'mf-skel-bar mf-skel-xs')
-		]));
-	}
-	for (var t = 0; t < 5; t++) {
-		rightCol.appendChild(add(el('div', 'mf-cg-skel-node'), [
-			el('span', 'mf-skel-bar mf-skel-sm'),
-			el('span', 'mf-skel-bar mf-skel-xs')
-		]));
-	}
+	[leftCol, rightCol].forEach(function(column, index) {
+		for (var i = 0; i < 4 + index; i++)
+			column.appendChild(add(el('div', 'mf-cg-skel-node'), [
+				el('span', 'mf-skel-bar mf-skel-sm'), el('span', 'mf-skel-bar mf-skel-xs')
+			]));
+	});
 	for (var f = 0; f < 5; f++)
 		flowCol.appendChild(el('span', 'mf-skel-bar mf-cg-skel-flow'));
 	var wrap = add(el('div', 'mf-cg-skel-stage'), [leftCol, flowCol, rightCol]);
@@ -254,6 +284,91 @@ function createControls(host, state, helpers, events) {
 	};
 }
 
+// Serialize refreshes, including a close/reopen while an RPC is in flight.
+// Filters invalidate stale replies immediately, even during search debounce.
+function createMonitor(api, state, helpers, render, onError, onPause) {
+	var active = false, paused = false, loading = false, pending = false;
+	var timer, searchTimer, revision = 0;
+	var pause = el('button', 'mf-btn mf-btn-sm mf-cm-pause');
+	var refresh = el('button', 'mf-btn mf-btn-sm mf-cm-refresh');
+	pause.type = refresh.type = 'button';
+	refresh.setAttribute('aria-label', '刷新');
+	add(refresh, [helpers.icon('refresh', 'mf-btn-ico'), el('span', '', '刷新')]);
+
+	function updatePause() {
+		var text = paused ? '继续刷新' : '暂停刷新';
+		pause.replaceChildren(helpers.icon(paused ? 'play' : 'pause', 'mf-btn-ico'), el('span', '', text));
+		pause.setAttribute('aria-label', text);
+		pause.classList.toggle('is-paused', paused);
+	}
+
+	async function fetchData() {
+		if (!active) return;
+		clearTimeout(timer);
+		if (loading) { pending = true; return; }
+		loading = true;
+		pending = false;
+		var request = revision;
+		refresh.classList.add('is-spinning');
+		try {
+			var data = await api.connections({
+				ip: state.ip, proto: state.proto === 'all' ? '' : state.proto,
+				state: state.status === 'all' ? '' : state.status, q: state.q,
+				limit: 200, graph: state.aggregate, scope: state.scope, target: state.target
+			});
+			if (active && request === revision) {
+				if (data && data.summary) render(data);
+				else onError('连接数据暂不可用');
+			}
+		} catch (e) {
+			if (active && request === revision) onError('读取连接失败：' + (e && e.message || e));
+		} finally {
+			loading = false;
+			refresh.classList.remove('is-spinning');
+			if (active && pending) fetchData();
+			else if (active && !paused && !document.hidden) timer = setTimeout(fetchData, 3000);
+		}
+	}
+
+	function visibility() {
+		clearTimeout(timer);
+		if (!document.hidden && !paused) fetchData();
+	}
+	function invalidate() {
+		revision++;
+		pending = false;
+		clearTimeout(timer);
+		clearTimeout(searchTimer);
+	}
+	refresh.onclick = fetchData;
+	pause.onclick = function() {
+		paused = !paused;
+		updatePause();
+		onPause();
+		if (paused) clearTimeout(timer);
+		else fetchData();
+	};
+	return {
+		pause: pause, refresh: refresh, isPaused: function() { return paused; },
+		fetch: fetchData,
+		query: function(change) { invalidate(); searchTimer = setTimeout(change, 220); },
+		change: function() { invalidate(); fetchData(); },
+		start: function() {
+			invalidate();
+			active = true;
+			paused = false;
+			updatePause();
+			document.addEventListener('visibilitychange', visibility);
+			fetchData();
+		},
+		stop: function() {
+			active = false;
+			invalidate();
+			document.removeEventListener('visibilitychange', visibility);
+		}
+	};
+}
+
 function footer(state, data, paused) {
 	var shown = (data.entries || []).length;
 	var matched = data.matched == null ? shown : data.matched;
@@ -265,6 +380,7 @@ function footer(state, data, paused) {
 }
 
 return baseclass.extend({
+	createMonitor: createMonitor, createTable: createTable,
 	createControls: createControls, makeSegment: makeSegment,
 	buildGraphSkeleton: buildGraphSkeleton, renderRows: renderRows, footer: footer
 });

@@ -140,6 +140,111 @@ local function schema(result)
 	assert(sum(g.devices) == sum(g.edges) and sum(g.targets) == sum(g.edges))
 	for key in pairs(g) do assert(key:sub(1, 1) ~= "_", "internal fields must not escape") end
 end
+-- Optional offline benchmarks. Separate warmup, instruction counting and
+-- correctness checks from the timed seven samples. All file I/O is virtual.
+if selected == "benchmark" then
+	local mode = arg[2] or "graph"
+	local input, times, report = {}, {}, { mode = mode }
+	local function measure(fn, repeats, verify)
+		repeats = repeats or 1
+		local result
+		for i = 0, 7 do
+			collectgarbage()
+			local start = os.clock()
+			for j = 1, repeats do result = fn(i) end
+			if i > 0 then times[i] = (os.clock() - start) * 1000 / repeats end
+			if verify then verify(result, i) end
+		end
+		table.sort(times)
+		report.median_ms = times[4]
+		if debug and debug.sethook then
+			local blocks = 0
+			debug.sethook(function() blocks = blocks + 1 end, "", 1000)
+			for j = 1, repeats do fn(8) end
+			debug.sethook()
+			report.lua_instructions_approx = math.floor(1000 * blocks / repeats)
+		end
+		return result
+	end
+
+	if mode == "history" then
+		local capacity, clock = 3600, 1700000000
+		local rows = common.series and common.series() or common.arr()
+		local payload = { wan_samples = rows, wan = "wan", interval = 1 }
+		common.json_encode = encode
+		local function tick()
+			clock = clock + 1
+			payload.updated = clock
+			local rx, tx = clock % 4096, clock % 256
+			if common.series then
+				rows:append(clock, rx, tx)
+				rows:trim(clock - capacity + 1, capacity)
+			else
+				rows[#rows + 1] = common.arr({ clock, rx, tx })
+				if #rows > capacity then table.remove(rows, 1) end
+			end
+		end
+		for i = 1, capacity do tick() end
+		local text = measure(function() tick(); return encode(payload) end, 10)
+		local last = clock - (report.lua_instructions_approx and 10 or 0)
+		for t = last - capacity + 1, last do
+			input[#input + 1] = string.format("[%d,%d,%d]", t, t % 4096, t % 256)
+		end
+		assert(text:find('"wan_samples":[' .. table.concat(input, ",") .. ']', 1, true))
+		report.samples, report.bytes = capacity, #text
+	else
+		for i = 1, 4096 do
+			local v6 = i % 2 == 0
+			input[i] = flow({
+				src = v6 and "2001:0db8:0000:0000:0000:0000:0000:0010" or "192.168.1.10",
+				dst = v6 and string.format("2606:4700:0000:0000:0000:0000:0000:%04x", mode == "churn" and i or i % 400 + 1)
+					or "198.51.100." .. (i % 250),
+				proto = i % 3 == 0 and "udp" or "tcp", sport = 10000 + i, reply = i * 100
+			})
+		end
+		report.flows = #input
+		if mode == "accounting" or mode == "count" then
+			local ips, ct = require "client_ips", require "conntrack_accounting"
+			local owners = { ["2001:db8::10"] = mac, ["192.168.1.10"] = mac }
+			local router, baselines = {}, {}
+			lines, common.cache_read, common.cache_write = input, function() end, function() end
+			local function sample(client, line, ...)
+				local item = assert(ct.parse_conntrack_line(line, owners, router, ...))
+				ct.sample_conntrack_flow(baselines, client .. "|" .. (item.tcp_key or item.key), item.rx, item.tx, now)
+			end
+			local counts = measure(function(i)
+				now = i * 6
+				return ips.counts(owners, mode == "accounting" and sample or nil)
+			end)
+			assert(counts[mac] == #input and (mode == "count" or size(baselines) == #input))
+		else
+			assert(mode == "legacy" or mode == "graph" or mode == "churn")
+			if os.getenv("MAOFAN_BENCH_JSONC") == "1" then
+				common.json_parse = require("luci.jsonc").parse
+				common.json_encode = function(value)
+					local text = encode(value)
+					if value.summary then output, output_json = value, text end
+					return text
+				end
+			end
+			local opts = mode == "legacy" and {} or { graph = "port", limit = 200 }
+			measure(function(i)
+				local data = run(opts, input, 1000 + i * 3)
+				if cache then encoded = { [cache] = encoded[cache] } end
+				return data
+			end, 1, function(result, i)
+				assert(result.matched == #input and #result.entries == 200)
+				if mode ~= "legacy" then
+					schema(result)
+					assert(result.graph.sampled == (i > 0))
+				end
+			end)
+			if cache then report.cache_bytes = #cache end
+		end
+	end
+	native_write(encode(report), "\n")
+	return
+end
 local cases = {}
 function cases.modes()
 	local input = { flow(), flow({ dport = 80, sport = 50001 }), flow({ dst = "8.8.8.9", sport = 50002 }),
@@ -251,6 +356,13 @@ function cases.baseline_cap()
 end
 function cases.cache_expiry()
 	local input = { flow() }
+	local old_key = "tcp|192.168.1.10|50000|8.8.8.8|443|8.8.8.8|443|192.168.1.10|50000"
+	common.cache_write("connections-graph-accounting", { flows = {
+		[old_key] = { original = 400, reply = 2100, seen = 1000 }
+	} }, "v1")
+	local edge = run({ graph = "ip" }, input, 1003).graph.edges[1]
+	assert(edge.tx_rate == 200 and edge.rx_rate == 300, "migrate existing mirrored flow keys without a rate gap")
+	reset()
 	run({ graph = "ip" }, input, 1000)
 	local result = run({ graph = "ip" }, { flow({ original = 2000, reply = 5000 }) }, 1181)
 	assert(not result.graph.sampled and result.graph.edges[1].tx_rate == 0)

@@ -156,7 +156,8 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 	}
 
 	function looksLikeIpv4(s) {
-		return typeof s === 'string' && /^(\d{1,3}\.){3}\d{1,3}$/.test(s.trim());
+		return typeof s === 'string' && /^(\d{1,3}\.){3}\d{1,3}$/.test(s.trim()) &&
+			s.trim().split('.').every(function(part) { return +part <= 255 && String(+part) === part; });
 	}
 
 	function looksLikeMac(s) {
@@ -222,17 +223,19 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 		}
 	}
 
-	async function loadStaticIpInfo() {
+	async function loadStaticIpInfo(savedMessage) {
 		var currentData = getData();
 		if (!currentData || staticLoading)
 			return;
 		var targetMac = currentData.client.mac;
 		var request = ++loadRequest;
 		staticLoading = true;
-		staticLoadingEl.style.display = '';
-		staticFormBody.style.display = 'none';
-		staticActions.style.display = 'none';
-		showStaticMsg('');
+		if (!savedMessage) {
+			staticLoadingEl.style.display = '';
+			staticFormBody.style.display = 'none';
+			staticActions.style.display = 'none';
+			showStaticMsg('');
+		}
 		try {
 			var info = await api.staticIpGet(targetMac);
 			if (request !== loadRequest || !staticOpen || !getData() || getData().client.mac !== targetMac)
@@ -243,6 +246,7 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 			staticLoadingEl.style.display = 'none';
 			staticFormBody.style.display = '';
 			staticActions.style.display = '';
+			if (savedMessage) return showStaticMsg(savedMessage, 'ok');
 			setTimeout(function() {
 				if (staticOpen && request === loadRequest)
 					staticIpPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -252,7 +256,9 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 			staticLoadingEl.style.display = 'none';
 			staticFormBody.style.display = 'none';
 			staticActions.style.display = 'none';
-			showStaticMsg('读取失败：' + (e.message || e), 'err', true);
+			staticInfo = null;
+			if (savedMessage) showStaticMsg('更改已保存，重新读取配置失败，请重试。', 'warn', true);
+			else showStaticMsg('读取失败：' + (e.message || e), 'err', true);
 		} finally {
 			if (request === loadRequest) staticLoading = false;
 		}
@@ -276,11 +282,12 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 
 	async function saveStaticIp(action) {
 		var currentData = getData();
-		if (!currentData || staticSaving)
+		if (!currentData || !staticOpen || staticLoading || staticSaving || !staticInfo)
 			return;
+		var request = loadRequest;
 		var isDelete = action === 'delete';
 		var ipVal = staticIpInput.value.trim();
-		if (!isDelete && !looksLikeIpv4(ipVal)) {
+		if (!isDelete && (!looksLikeIpv4(ipVal) || ipVal === staticInfo.lan_ip)) {
 			showStaticMsg('请输入有效的 IPv4 地址，例如 192.168.1.100', 'err');
 			staticIpInput.focus();
 			return;
@@ -288,8 +295,9 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 		var isDg = staticInfo && staticInfo.mode === 'device-gateway';
 		var dnsMode = isDg ? staticDnsSelect.value : 'inherit';
 		var dnsVal = (isDg && dnsMode === 'custom') ? staticDnsInput.value.trim() : '';
-		if (!isDelete && isDg && dnsMode === 'custom' && !dnsVal) {
-			showStaticMsg('请至少输入一个 DNS 服务器的 IPv4 地址。', 'err');
+		var servers = dnsVal.split(/[\s,]+/).filter(Boolean);
+		if (!isDelete && dnsMode === 'custom' && (!servers.length || !servers.every(looksLikeIpv4))) {
+			showStaticMsg('请填写有效的 DNS 服务器 IPv4 地址。', 'err');
 			staticDnsInput.focus();
 			return;
 		}
@@ -322,10 +330,9 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 				throw Error((res && res.error) || '保存失败');
 			if (callbacks && typeof callbacks.onOptimisticUpdate === 'function')
 				callbacks.onOptimisticUpdate(targetMac, { dhcp_static: !isDelete, ip: isDelete ? undefined : ipVal });
-			var fresh = await api.staticIpGet(targetMac);
-			if (fresh && fresh.ok)
-				applyStaticInfo(fresh);
-			showStaticMsg(res.message || (isDelete ? '已取消静态绑定' : '静态 IP 配置已生效'), 'ok');
+			if (callbacks && callbacks.onSaved) callbacks.onSaved();
+			if (request === loadRequest)
+				await loadStaticIpInfo(res.message || (isDelete ? '已取消静态绑定' : '静态 IP 配置已生效'));
 			if (isDelete && prevBinding && prevBinding.ip) {
 				dom.toast({
 					message: '已取消「' + devLabel + '」的静态 IP 绑定',
@@ -359,9 +366,8 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 			} else if (!isDelete) {
 				dom.toast({ message: '已为「' + devLabel + '」绑定静态 IP ' + ipVal, tone: 'ok', duration: 3000 });
 			}
-			if (callbacks && callbacks.onSaved)
-				callbacks.onSaved();
 		} catch (e) {
+			if (request !== loadRequest) return;
 			showStaticMsg((isDelete ? '解绑失败：' : '保存失败：') + (e.message || e), 'err');
 		} finally {
 			staticSaving = false;
@@ -375,7 +381,7 @@ function create(api, helpers, callbacks, getData, onBeforeOpen, onToggle) {
 
 	[staticIpInput, staticNameInput, staticDnsInput].forEach(function(inp) {
 		inp.addEventListener('keydown', function(ev) {
-			if (ev.key === 'Enter') {
+			if (!ev.isComposing && ev.key === 'Enter') {
 				ev.preventDefault();
 				saveStaticIp('save');
 			}

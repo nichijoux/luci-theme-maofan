@@ -3,6 +3,7 @@ local M = {}
 
 local ok_nixio, nixio = pcall(require, "nixio")
 local ok_fs, nfs = pcall(require, "nixio.fs")
+if not ok_fs and ok_nixio and type(nixio.fs) == "table" then ok_fs, nfs = true, nixio.fs end
 local ok_jsonc, jsonc = pcall(require, "luci.jsonc")
 local ok_ubus, ubus = pcall(require, "ubus")
 local ok_uci, uci = pcall(require, "uci")
@@ -11,6 +12,8 @@ M.nixio = ok_nixio and nixio or nil
 
 local ARR_MT = { __maofan_json = "array" }
 local OBJ_MT = { __maofan_json = "object" }
+local SERIES_MT, BLOCK = {}, 64
+SERIES_MT.__index = SERIES_MT
 
 function M.arr(t)
 	return setmetatable(t or {}, ARR_MT)
@@ -43,24 +46,11 @@ function M.truncate_utf8(s, max_bytes)
 end
 
 function M.split_lines(s)
-	local out = {}
-	if type(s) ~= "string" or #s == 0 then
-		return out
-	end
-	local pos = 1
-	local len = #s
-	while pos <= len do
-		local nl = s:find("\n", pos, true)
-		if not nl then
-			local line = s:sub(pos)
-			if line:sub(-1) == "\r" then line = line:sub(1, -2) end
-			out[#out + 1] = line
-			break
-		end
-		local line = s:sub(pos, nl - 1)
-		if line:sub(-1) == "\r" then line = line:sub(1, -2) end
-		out[#out + 1] = line
-		pos = nl + 1
+	if type(s) ~= "string" or s == "" then return {} end
+	local out = M.split_sep(s, "\n")
+	if out[#out] == "" then out[#out] = nil end
+	for i, line in ipairs(out) do
+		if line:sub(-1) == "\r" then out[i] = line:sub(1, -2) end
 	end
 	return out
 end
@@ -83,6 +73,7 @@ function M.split_sep(s, sep)
 	end
 	local start = 1
 	local slen = #sep
+	if slen == 0 then return { s } end
 	while true do
 		local idx = s:find(sep, start, true)
 		if not idx then
@@ -117,6 +108,7 @@ end
 
 function M.writefile_atomic(path, tmp_path, content)
 	if not M.writefile(tmp_path, content) then
+		os.remove(tmp_path)
 		return false
 	end
 	local ok = os.rename(tmp_path, path)
@@ -186,46 +178,27 @@ function M.glob(pattern)
 	return out
 end
 
+local function command_output(cmd, limit)
+	local pipe = io.popen(cmd, "r")
+	if not pipe then return nil end
+	local output = pipe:read(limit)
+	pipe:close()
+	return output or ""
+end
+
 function M.run_cmd(cmd, max_bytes)
-	max_bytes = max_bytes or 2097152
-	local p = io.popen(cmd, "r")
-	if not p then
-		return ""
-	end
-	local chunks = {}
-	local total = 0
-	while total < max_bytes do
-		local chunk = p:read(math.min(65536, max_bytes - total))
-		if not chunk or #chunk == 0 then
-			break
-		end
-		chunks[#chunks + 1] = chunk
-		total = total + #chunk
-	end
-	p:close()
-	return table.concat(chunks)
+	return command_output(cmd, max_bytes or 2097152) or ""
 end
 
 function M.run_cmd_status(cmd, max_bytes)
-	local p = io.popen(cmd .. " 2>&1; printf '\\n__MF_RC__%d' $?", "r")
-	if not p then
-		return -1, "无法启动系统命令"
-	end
-	local chunks, total = {}, 0
 	max_bytes = max_bytes or 262144
-	while total <= max_bytes do
-		local chunk = p:read(math.min(65536, max_bytes + 1 - total))
-		if not chunk or #chunk == 0 then break end
-		chunks[#chunks + 1], total = chunk, total + #chunk
-	end
-	p:close()
-	local raw = table.concat(chunks)
-	if total > max_bytes then return -1, "系统命令输出超过限制" end
-	local body, rc_str = raw:match("^(.*)\n__MF_RC__(%d+)%s*$")
-	if not rc_str then
-		return 0, M.trim(raw)
-	end
-	return tonumber(rc_str) or 0, M.trim(body or "")
+	-- Group compound commands so even an early exit yields a status.
+	local raw = command_output("( " .. cmd .. " ) 2>&1; printf '\\n__MF_RC__%d' $?", max_bytes + 1)
+	if not raw then return -1, "无法启动系统命令" end
+	if #raw > max_bytes then return -1, "系统命令输出超过限制" end
+	local body, code = raw:match("^(.*)\n__MF_RC__(%d+)%s*$")
+	if not code then return -1, "无法确认系统命令执行结果" end
+	return tonumber(code), M.trim(body)
 end
 
 function M.shell_quote(s)
@@ -255,10 +228,13 @@ local escape_map = {
 	['\t'] = '\\t'
 }
 
+for i = 0, 31 do
+	local c = string.char(i)
+	escape_map[c] = escape_map[c] or string.format("\\u%04x", i)
+end
+
 local function encode_string(s)
-	return '"' .. s:gsub('[%z\1-\31\\"]', function(c)
-		return escape_map[c] or string.format("\\u%04x", string.byte(c))
-	end) .. '"'
+	return '"' .. s:gsub('[%z\1-\31\\"]', escape_map) .. '"'
 end
 
 local function is_array(t)
@@ -282,54 +258,107 @@ local function is_array(t)
 	return n == #t
 end
 
-local function encode_value(v, buf)
-	local tv = type(v)
-	if v == nil then
-		buf[#buf + 1] = "null"
-	elseif tv == "boolean" then
-		buf[#buf + 1] = v and "true" or "false"
-	elseif tv == "number" then
-		if v ~= v or v == math.huge or v == -math.huge then
-			buf[#buf + 1] = "null"
-		elseif math.floor(v) == v and v >= -9007199254740992 and v <= 9007199254740992 then
-			buf[#buf + 1] = string.format("%.0f", v)
-		else
-			buf[#buf + 1] = tostring(v)
+-- Keep a small token buffer even for large flow caches. A single Lua table
+-- containing every field, comma and value can be larger than the JSON itself.
+function M.json_encode(value)
+	local buf, chunks, fields, n, cached = {}, {}, {}, 0, 0
+	local function emit(v)
+		if n >= 2048 then
+			chunks[#chunks + 1] = table.concat(buf, "", 1, n)
+			n = 0
 		end
-	elseif tv == "string" then
-		buf[#buf + 1] = encode_string(v)
-	elseif tv == "table" then
-		if is_array(v) then
-			buf[#buf + 1] = "["
-			local n = #v
-			for i = 1, n do
-				if i > 1 then buf[#buf + 1] = "," end
-				encode_value(v[i], buf)
+		local tv = type(v)
+		n = n + 1
+		if tv == "string" then buf[n] = encode_string(v)
+		elseif tv == "number" then
+			if v ~= v or v == math.huge or v == -math.huge then buf[n] = "null"
+			elseif math.floor(v) ~= v or math.abs(v) > 9007199254740992 then buf[n] = tostring(v)
+			elseif v > 0 and v < 2147483648 then buf[n] = string.format("%d", v)
+			else buf[n] = string.format("%.0f", v) end
+		elseif tv == "boolean" then buf[n] = v and "true" or "false"
+		elseif tv ~= "table" then buf[n] = "null"
+		elseif getmetatable(v) == SERIES_MT then
+			buf[n] = "["
+			local first = math.ceil(v.first / BLOCK)
+			for i = first, math.ceil(v.last / BLOCK) do
+				if i > first then n = n + 1; buf[n] = "," end
+				n = n + 1
+				buf[n] = v.blocks[i]
 			end
-			buf[#buf + 1] = "]"
+			n = n + 1
+			buf[n] = "]"
+		elseif is_array(v) then
+			buf[n] = "["
+			for i = 1, #v do
+				if i > 1 then n = n + 1; buf[n] = "," end
+				emit(v[i])
+			end
+			n = n + 1
+			buf[n] = "]"
 		else
-			buf[#buf + 1] = "{"
+			buf[n] = "{"
 			local first = true
-			for k, val in pairs(v) do
+			for k, item in pairs(v) do
 				if type(k) == "string" or type(k) == "number" then
-					if not first then buf[#buf + 1] = "," end
+					local field = fields[k]
+					if not field then
+						field = encode_string(tostring(k)) .. ":"
+						if cached < 128 and #field <= 32 then
+							fields[k], cached = field, cached + 1
+						end
+					end
+					if not first then n = n + 1; buf[n] = "," end
 					first = false
-					buf[#buf + 1] = encode_string(tostring(k))
-					buf[#buf + 1] = ":"
-					encode_value(val, buf)
+					n = n + 1
+					buf[n] = field
+					emit(item)
 				end
 			end
-			buf[#buf + 1] = "}"
+			n = n + 1
+			buf[n] = "}"
 		end
-	else
-		buf[#buf + 1] = "null"
 	end
+	emit(value)
+	if #chunks == 0 then return table.concat(buf) end
+	chunks[#chunks + 1] = table.concat(buf, "", 1, n)
+	return table.concat(chunks)
 end
 
-function M.json_encode(v)
-	local buf = {}
-	encode_value(v, buf)
-	return table.concat(buf)
+-- Keep immutable WAN samples as small JSON blocks of numeric triples. Each
+-- tick edits at most the first and last blocks, never the complete window.
+function M.series()
+	return setmetatable({ first = 1, last = 0, times = {}, blocks = {} }, SERIES_MT)
+end
+
+function SERIES_MT:append(time, rx, tx)
+	local i = self.last + 1
+	local index = math.ceil(i / BLOCK)
+	local chunk = self.blocks[index]
+	local row = M.json_encode(M.arr({ time, rx, tx }))
+	self.times[i], self.last = time, i
+	self.blocks[index] = chunk and (chunk .. "," .. row) or row
+end
+
+function SERIES_MT:trim(cutoff, limit)
+	local i, last = self.first, self.last
+	while i <= last and (i <= last - limit or self.times[i] < cutoff) do
+		local index = math.ceil(i / BLOCK)
+		local chunk = self.blocks[index]
+		local comma = chunk:find(",[", 1, true)
+		self.blocks[index] = comma and chunk:sub(comma + 1)
+		self.times[i], i = nil, i + 1
+	end
+	self.first = i
+	if i > last then self.first, self.last = 1, 0 end
+end
+
+function M.reply(payload)
+	io.write(M.json_encode(payload), "\n")
+	os.exit(0)
+end
+
+function M.fail(message)
+	M.reply({ ok = false, error = message })
 end
 
 function M.read_stdin_json(max_bytes)
@@ -402,6 +431,46 @@ function M.clean_name(val)
 	return M.truncate_utf8(M.trim(val:gsub("[%z\1-\31\127]", "")), 48)
 end
 
+-- Save and snapshot expose the same preference names and JSON types.
+function M.dashboard_settings(cfg, changes)
+	local function get(key, fallback)
+		if changes and changes[key] ~= nil then return changes[key] end
+		return (cfg and cfg:get("maofan", "main", key)) or fallback
+	end
+	local function text(key, fallback)
+		return M.trim(tostring(get(key, fallback))):lower()
+	end
+	local wan = M.trim(tostring(get("wan", "auto")))
+	local wp = text("wallpaper_mode", "bing")
+	local update, icons = get("update_check", "1"), get("oui_icons", "0")
+	return M.obj({
+		wan = wan ~= "" and wan or "auto",
+		wifi_query = require("wifi").mode(get("wifi_query", "auto")),
+		nav_layout = text("nav_layout", "side") == "top" and "top" or "side",
+		temp_layout = text("temp_layout", "grid") == "stack" and "stack" or "grid",
+		brand_title = M.clean_name(tostring(get("brand_title", "")):gsub("[<>]", "")),
+		wallpaper_mode = (wp == "local" or wp == "gradient" or wp == "custom") and wp or "bing",
+		update_check = update ~= false and update ~= 0 and update ~= "0",
+		oui_icons = icons == true or icons == 1 or icons == "1"
+	})
+end
+
+M.DEFAULT_UPDATE_URL = "https://github.com/nichijoux/luci-theme-maofan/releases/latest"
+function M.resolve_update_url(raw)
+	local url = M.trim(tostring(raw or ""))
+	local lower = url:lower()
+	if #url == 0
+		or not lower:match("^https?://")
+		or lower:match("^https?://[^/]*mao%.fan/")
+		or lower:match("^https?://api%.github%.com/repos/nichijoux/luci%-theme%-maofan/releases/latest/?$")
+		or lower:match("^https?://github%.com/nichijoux/luci%-theme%-maofan/releases/latest/?$")
+		or lower:find("huladabang/luci-theme-maofan", 1, true)
+	then
+		return M.DEFAULT_UPDATE_URL
+	end
+	return url
+end
+
 function M.valid_wan_token(tok)
 	return type(tok) == "string" and #tok > 0 and #tok <= 32 and tok:match("^[A-Za-z0-9_][A-Za-z0-9_%-]*$") ~= nil
 end
@@ -430,6 +499,95 @@ function M.cached(key, ttl, signature, collect)
 	value = collect()
 	if value ~= nil then M.cache_write(key, value, signature) end
 	return value
+end
+
+-- Match both halves of the collector snapshot. A clock adjustment or
+-- interface switch must not bring old counters back into the current view.
+function M.read_history(wan_info, now, max_age, include_history)
+	local raw = M.readfile("/tmp/maofan-history.json") or ""
+	-- The collector writes a compact numeric array of triples. Live polls
+	-- need only the latest rates. Leave other encodings to the JSON parser.
+	if include_history == false then
+		raw = raw:gsub('"wan_samples":%b[]', '"wan_samples":[]', 1)
+	end
+	local data = M.json_parse(raw)
+	if type(data) ~= "table" then return nil end
+	local updated = tonumber(data.updated)
+	local ttl = max_age or math.max(30, math.min(30, tonumber(data.interval) or 3) * 10)
+	if not updated or updated > now or now - updated > ttl then return nil end
+	if data.wan_sig ~= nil then
+		if data.wan_sig ~= wan_info.signature then return nil end
+	elseif data.wan ~= (wan_info.primary and wan_info.primary.name or "wan") then
+		return nil
+	end
+	if data.device_updated then
+		local devices = M.json_parse(M.readfile("/tmp/maofan-devices.json") or "")
+		if type(devices) == "table" and devices.updated == data.device_updated then
+			data.devices = devices.devices
+		end
+	end
+	return data
+end
+
+-- Both the live dashboard and collector use the same kernel counters.
+function M.wan_counters(wans)
+	local rows, seen, rx, tx = {}, {}, 0, 0
+	for _, wan in ipairs(wans) do
+		local dev = wan.device
+		if wan.up and type(dev) == "string" and not seen[dev] and #dev <= 32 and dev:match("^[%w_.:%-]+$") then
+			seen[dev] = true
+			local path = "/sys/class/net/" .. dev .. "/statistics/"
+			local a, b = M.read_num(path .. "rx_bytes"), M.read_num(path .. "tx_bytes")
+			if a and b then
+				rows[#rows + 1] = { dev = dev, rx = a, tx = b }
+				rx, tx = rx + a, tx + b
+			end
+		end
+	end
+	return rows, #rows > 0 and M.obj({ rx = rx, tx = tx }) or nil
+end
+
+function M.cpu_ticks(count_cores)
+	local raw = M.readfile("/proc/stat") or ""
+	local ticks, cores = M.arr(), 0
+	for word in (raw:match("^%s*cpu[ \t]+([^\n]+)") or ""):gmatch("%S+") do
+		ticks[#ticks + 1] = tonumber(word) or 0
+	end
+	if count_cores then
+		for _ in raw:gmatch("\ncpu%d+%s") do cores = cores + 1 end
+	end
+	return ticks, cores > 0 and cores or nil
+end
+
+function M.read_daily()
+	for _, path in ipairs({ "/tmp/maofan-daily.json", "/etc/maofan/daily-stats.json" }) do
+		local data = M.json_parse(M.readfile(path) or "")
+		if type(data) == "table" then return data end
+	end
+	return {}
+end
+
+function M.recent_dates(now)
+	local dates = M.arr()
+	for i = 6, 0, -1 do dates[#dates + 1] = os.date("%Y-%m-%d", now - i * 86400) end
+	return dates
+end
+
+function M.traffic_pairs(count, values)
+	local out = M.arr()
+	if type(values) ~= "table" or #values ~= count then values = nil end
+	for i = 1, count do
+		local pair = values and values[i]
+		out[i] = type(pair) == "table" and M.arr({ tonumber(pair[1]) or 0, tonumber(pair[2]) or 0 }) or M.arr({ 0, 0 })
+	end
+	return out
+end
+
+function M.file_stamp(path)
+	local st = ok_fs and nfs.stat and nfs.stat(path)
+	if st and st.ino and st.mtime and st.size and st.mtime < os.time() then
+		return string.format("%.0f-%.0f-%.0f", st.ino, st.mtime, st.size)
+	end
 end
 
 function M.statvfs(path)

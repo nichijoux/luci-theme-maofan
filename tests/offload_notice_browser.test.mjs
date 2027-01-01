@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
-import { removeProfileDir } from './browser-runtime.mjs';
+import { connect } from './browser-runtime.mjs';
 
 const browser = process.env.MAOFAN_TEST_BROWSER;
 const base = new URL('../packages/luci-app-maofan/', import.meta.url);
@@ -35,52 +32,8 @@ test('clients offload notice wraps in both themes, dismisses by keyboard and rem
 			+ css + '</style></head><body><div id="mount" class="mf-dashboard"></div><script>' + script + '</script></body></html>';
 		const server = createServer((request, response) => { response.setHeader('Content-Type', 'text/html; charset=utf-8'); response.end(page); });
 		server.listen(0, '127.0.0.1'); await once(server, 'listening');
-		t.after(() => new Promise(resolve => server.close(resolve)));
-		const directory = mkdtempSync(join(tmpdir(), 'maofan-offload-browser-'));
-		const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-			'--remote-debugging-port=0', `--user-data-dir=${directory}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-		t.after(async () => {
-			if (child.exitCode === null && child.signalCode === null) { const exit = once(child, 'exit'); child.kill(); await exit; }
-			await removeProfileDir(directory);
-		});
-		const endpoint = await new Promise((resolve, reject) => {
-			let stderr = '';
-			const timer = setTimeout(() => reject(new Error('Browser startup timed out')), 15000);
-			child.once('error', error => { clearTimeout(timer); reject(error); });
-			child.stderr.on('data', chunk => {
-				stderr += chunk;
-				const match = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-				if (match) { clearTimeout(timer); resolve(match[1]); }
-			});
-		});
-		const targets = await (await fetch(`http://127.0.0.1:${new URL(endpoint).port}/json/list`)).json();
-		const ws = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
-		await once(ws, 'open'); t.after(() => ws.close());
-		let sequence = 0;
-		const pending = new Map();
-		ws.addEventListener('message', event => {
-			const message = JSON.parse(event.data), request = pending.get(message.id);
-			if (!request) return;
-			pending.delete(message.id);
-			if (message.error) request.reject(new Error(JSON.stringify(message.error))); else request.resolve(message.result);
-		});
-		const send = (method, params = {}) => new Promise((resolve, reject) => {
-			const id = ++sequence; pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params }));
-		});
-		const evaluate = async expression => {
-			const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-			if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
-			return result.result.value;
-		};
-		const navigate = async (method, params = {}) => {
-			let handler;
-			const loaded = new Promise(resolve => {
-				handler = event => { if (JSON.parse(event.data).method === 'Page.loadEventFired') resolve(); };
-				ws.addEventListener('message', handler);
-			});
-			await send(method, params); await loaded; ws.removeEventListener('message', handler);
-		};
-		await send('Page.enable');
+		t.after(() => { server.close(); server.closeAllConnections(); });
+		const { send, navigate, evaluate } = await connect(t);
 		await navigate('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
 		for (const width of [320, 375, 768, 1280]) {
 			await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });

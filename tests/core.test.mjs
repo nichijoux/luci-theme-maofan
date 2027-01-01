@@ -17,6 +17,8 @@ const wan = { up: true, ip: '8.8.8.8', device: 'pppoe-wan' };
 const nat = { time: 100, wan_ip: '8.8.8.8', device: 'pppoe-wan', public_ip: '8.8.8.8' };
 assert.equal(core.ipStatus(wan, nat, 110).kind, 'ok');
 assert.equal(core.ipStatus(wan, { ...nat, public_ip: '1.1.1.1' }, 110).kind, 'warn');
+assert.equal(core.ipStatus(wan, nat, 99).kind, 'muted');
+assert.equal(core.ipStatus(wan, { ...nat, time: undefined }, 110).kind, 'muted');
 assert.equal(core.ipStatus(wan, nat, 90000).kind, 'muted');
 assert.equal(core.ipStatus(wan, { ...nat, device: 'eth0' }, 110).kind, 'muted');
 assert.equal(core.ipStatus(wan, null, 110).kind, 'muted');
@@ -43,6 +45,9 @@ assert.equal(bypass.natNote, '上游');
 assert.equal(core.uplink({ role: 'lan', up: true }).status, 'LAN 已连接');
 assert.equal(core.uplink({ role: 'lan', up: false }).status, 'LAN 未连接');
 
+assert.equal(core.delta(40, 10, NaN), null);
+assert.equal(core.cpu([1], [0]), null);
+assert.equal(core.cpu([0, 0, 0, NaN], [0, 0, 0, 0]), null);
 assert.equal(core.delta(10, 20, 3), null);
 assert.equal(core.delta(20, 10, 0), null);
 assert.equal(core.delta(40, 10, 3), 10);
@@ -65,6 +70,16 @@ assert.deepEqual(merged, [
 	{ time: 900, rx: 15, tx: 25 },
 	{ time: 903, rx: 30, tx: 40 }
 ]);
+
+let windowSamples = merged;
+for (const point of [[906, 1, 2], [906, 3, 4], [901, 5, 6], [null, 1, 2], [1100, 1, 2], [1005, null, 3]]) {
+	const expected = core.mergeHistory(windowSamples, [point], 1000, 100);
+	const original = structuredClone(windowSamples);
+	const next = core.appendSample(windowSamples, point, 1000, 100);
+	assert.deepEqual(next, expected);
+	assert.deepEqual(windowSamples, original);
+	windowSamples = next;
+}
 
 assert.deepEqual(core.rateParts(null), { num: '—', unit: '' });
 assert.deepEqual(core.rateParts(12500000), { num: '100.0', unit: 'Mbps' });

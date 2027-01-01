@@ -8,6 +8,10 @@ local tests, state = 0
 local function equal(actual, expected, message)
 	assert(actual == expected, (message or "values differ") .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual))
 end
+equal(wifi.band(2412), "2.4 GHz")
+equal(wifi.band("5180"), "5 GHz")
+equal(wifi.band(5935), "6 GHz")
+equal(wifi.band("6115"), "6 GHz")
 local function reset()
 	state = { paths = {}, commands = {}, events = {}, files = {}, calls = {}, cache = {}, executable = true }
 end

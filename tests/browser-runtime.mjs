@@ -2,7 +2,9 @@
 // Chrome clamps --window-size below 500 CSS px, so mobile tests must use CDP.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export async function removeProfileDir(directory) {
 	for (let attempt = 0; attempt < 20; attempt++) {
@@ -25,16 +27,27 @@ export async function removeProfileDir(directory) {
 	}
 }
 
-export async function openBrowser({ browser, profile, width, height, mobile = false, url }) {
+export async function connect(t, options = {}) {
+	const profile = await mkdtemp(join(tmpdir(), 'maofan-browser-'));
+	let session;
+	t.after(async () => {
+		try { await session?.close(); }
+		finally { await removeProfileDir(profile); }
+	});
+	session = await openBrowser({ browser: process.env.MAOFAN_TEST_BROWSER, ...options, profile });
+	return session;
+}
+
+export async function openBrowser({ browser, profile, width = 1280, height = 860, mobile = false, url }) {
 	const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
 		'--disable-background-networking', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
 		{ stdio: ['ignore', 'ignore', 'pipe'] });
-	const exited = once(child, 'exit');
+	const exited = once(child, 'exit').catch(() => {});
 	let errors = '', socket;
 	try {
 		const endpoint = await new Promise((resolve, reject) => {
 			const timeout = setTimeout(() => reject(Error('Chrome startup timed out: ' + errors)), 10000);
-			child.on('error', reject);
+			child.once('error', error => { clearTimeout(timeout); reject(error); });
 			child.stderr.setEncoding('utf8');
 			child.stderr.on('data', text => {
 				errors += text;
@@ -47,6 +60,13 @@ export async function openBrowser({ browser, profile, width, height, mobile = fa
 		await once(socket, 'open');
 		let next = 0;
 		const pending = new Map();
+		socket.addEventListener('close', () => {
+			for (const request of pending.values()) {
+				clearTimeout(request.timeout);
+				request.reject(Error('Browser connection closed'));
+			}
+			pending.clear();
+		});
 		socket.addEventListener('message', event => {
 			const message = JSON.parse(event.data);
 			const request = pending.get(message.id);
@@ -57,6 +77,7 @@ export async function openBrowser({ browser, profile, width, height, mobile = fa
 		});
 		function send(method, params = {}, sessionId) {
 			return new Promise((resolve, reject) => {
+				if (socket.readyState !== WebSocket.OPEN) return reject(Error('Browser connection closed'));
 				const id = ++next;
 				const timeout = setTimeout(() => { pending.delete(id); reject(Error('CDP timed out: ' + method)); }, 10000);
 				pending.set(id, { resolve, reject, timeout });
@@ -66,11 +87,30 @@ export async function openBrowser({ browser, profile, width, height, mobile = fa
 		const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
 		const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
 		await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, sessionId);
-		await send('Page.navigate', { url }, sessionId);
+		const command = (method, params) => send(method, params, sessionId);
+		async function navigate(method, params) {
+			await command('Page.enable');
+			let listener, timer;
+			const loaded = new Promise((resolve, reject) => {
+				listener = event => {
+					const msg = JSON.parse(event.data);
+					if (msg.sessionId === sessionId && msg.method === 'Page.loadEventFired') resolve();
+				};
+				socket.addEventListener('message', listener);
+				timer = setTimeout(() => reject(Error('Page load timed out')), 15000);
+			});
+			try { await Promise.all([command(method, params), loaded]); }
+			finally {
+				clearTimeout(timer);
+				socket.removeEventListener('message', listener);
+			}
+		}
+		if (url && url !== 'about:blank') await navigate('Page.navigate', { url });
 		return {
+			send: command, navigate,
 			async evaluate(expression) {
 				const response = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId);
-				if (response.exceptionDetails) throw Error(response.exceptionDetails.text);
+				if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
 				return response.result.value;
 			},
 			async screenshot() {
@@ -86,7 +126,7 @@ export async function openBrowser({ browser, profile, width, height, mobile = fa
 	} catch (error) {
 		if (socket) socket.close();
 		if (child.exitCode === null && child.signalCode === null) child.kill();
-		await exited.catch(() => {});
+		await exited;
 		throw error;
 	}
 }

@@ -7,6 +7,7 @@ local ct_acct = require "conntrack_accounting"
 local wan_mod = require "wan"
 local clients = require "clients"
 local iputil = require "iputil"
+local wifi = require "wifi"
 local client_ips = require "client_ips"
 local hostnames = require "hostnames"
 local collector_pid = common.nixio and common.nixio.getpid()
@@ -19,7 +20,6 @@ local DAILY_RAM_TMP = "/tmp/maofan-daily.json.new"
 local DAILY_FLASH_DIR = "/etc/maofan"
 local DAILY_FLASH_PATH = "/etc/maofan/daily-stats.json"
 local DAILY_FLASH_TMP = "/etc/maofan/daily-stats.json.new"
-local DAILY_KEEP_DAYS = 7
 local CLIENT_KEEP_DAYS = 30
 local CLIENT_MAX_KNOWN = 128
 local DAILY_FLUSH_INTERVAL = 21600 -- 6 hours to minimize flash writes
@@ -55,96 +55,31 @@ local max_samples = math.floor(history_seconds / interval) + 2
 local bus = common.ubus_connect()
 
 local function ubus_call(obj, method, args)
-	if not bus then
-		bus = common.ubus_connect()
-	end
-	if not bus then
-		return {}
-	end
-	local ok, res = pcall(bus.call, bus, obj, method, args or {})
-	if ok and type(res) == "table" then
-		return res
-	end
-	pcall(bus.close, bus)
-	bus = common.ubus_connect()
-	if not bus then
-		return {}
-	end
-	local ok2, res2 = pcall(bus.call, bus, obj, method, args or {})
-	if ok2 and type(res2) == "table" then
-		return res2
+	for _ = 1, 2 do
+		bus = bus or common.ubus_connect()
+		if not bus then break end
+		local ok, result = pcall(bus.call, bus, obj, method, args or {})
+		if ok and type(result) == "table" then return result end
+		pcall(bus.close, bus)
+		bus = nil
 	end
 	return {}
 end
 
-local function read_uptime()
-	local raw = common.readfile("/proc/uptime")
-	if not raw then return nil end
-	local first = raw:match("^%s*(%S+)")
-	return tonumber(first)
-end
-
-local function read_cpu_ticks()
-	local raw = common.readfile("/proc/stat")
-	if not raw then return nil end
-	local line = raw:match("^([^\n]+)")
-	if not line then return nil end
-	local parts = common.split_ws(line)
-	if #parts < 5 then return nil end
-	local ticks = {}
-	for i = 2, #parts do
-		ticks[#ticks + 1] = tonumber(parts[i]) or 0
-	end
-	return ticks
-end
-
 local function calc_cpu(now_ticks, prev_ticks)
-	if not now_ticks or not prev_ticks or #now_ticks ~= #prev_ticks then
-		return nil
+	if not prev_ticks or #now_ticks < 4 or #now_ticks ~= #prev_ticks then return nil end
+	local total, idle = 0, 0
+	for i = 1, math.min(#now_ticks, 8) do
+		local delta = now_ticks[i] - prev_ticks[i]
+		if delta < 0 then return nil end
+		total = total + delta
+		if i == 4 or i == 5 then idle = idle + delta end
 	end
-	local total = 0
-	local limit = math.min(#now_ticks, 8)
-	local diffs = {}
-	for i = 1, limit do
-		local d = now_ticks[i] - prev_ticks[i]
-		if d < 0 then return nil end
-		diffs[i] = d
-		total = total + d
-	end
-	if total <= 0 then return nil end
-	local idle = diffs[4] + (diffs[5] or 0)
-	local pct = 100.0 * (1.0 - idle / total)
-	if pct < 0 then pct = 0 end
-	if pct > 100 then pct = 100 end
-	return common.round(pct * 10.0) / 10.0
+	if total > 0 then return common.round((1 - idle / total) * 1000) / 10 end
 end
 
-local function read_nlbw_totals()
-	return clients.accounting(true)
-end
-
-local function load_existing(now, wan_info)
-	local raw = common.readfile(HISTORY_PATH)
-	if not raw then return nil end
-	local data = common.json_parse(raw)
-	if type(data) ~= "table" then return nil end
-	local primary_name = (wan_info and wan_info.primary and wan_info.primary.name) or "wan"
-	if data.wan_sig ~= nil then
-		if data.wan_sig ~= wan_info.signature then return nil end
-	elseif data.wan ~= primary_name then
-		return nil
-	end
-	if now - (tonumber(data.updated) or 0) > history_seconds then
-		return nil
-	end
-	return data
-end
-
-local wan_device = nil
-local wan_names = common.arr()
-local wan_sig = ""
-local wan_up_devices = common.arr()
-local wan_samples = common.arr()
+local wan_sig
+local wan_samples = common.series()
 local wan_latest = nil
 local wan_rates = common.obj()
 local prev_wan_counters = {}
@@ -167,7 +102,7 @@ local gateway_latency_ip = nil
 local CT_POLL_INTERVAL = 6
 local CT_DEVICE_INTERVAL = 12
 local accounting_source = "none"
-local nlbw_probe_done = false
+local device_interval = DEVICE_INTERVAL
 local nlbw_available = false
 local last_nlbw_check_mono = -300
 local ct_enabled_tried = false
@@ -205,11 +140,8 @@ end
 local normalize_ip = iputil.normalize_ip
 
 local function refresh_router_ips(wan_info)
-	local ips = wan_mod.collect_router_ips((wan_info and wan_info.dump_list) or {})
-	local next_ips = {}
-	for ip in pairs(ips) do next_ips[normalize_ip(ip)] = true end
-	if lan_self_ip then next_ips[normalize_ip(lan_self_ip)] = true end
-	router_ip_set = next_ips
+	router_ip_set = wan_mod.collect_router_ips((wan_info and wan_info.dump_list) or {})
+	if lan_self_ip then router_ip_set[lan_self_ip] = true end
 end
 
 local function probe_all_gateways(mono, wan_info)
@@ -262,82 +194,24 @@ local function date_key(ts)
 	return os.date("%Y-%m-%d", ts)
 end
 
-local function recent_date_keys(now_ts)
-	local out = {}
-	for i = DAILY_KEEP_DAYS - 1, 0, -1 do
-		out[#out + 1] = date_key(now_ts - i * 86400)
-	end
-	return out
-end
+local daily = common.read_daily()
+local daily_days = type(daily.days) == "table" and daily.days or {}
+local wan_days = type(daily.wan_days) == "table" and daily.wan_days or {}
+local wan_hourly_day = date_key(os.time())
+local wan_hourly = common.traffic_pairs(24, daily.wan_hourly_day == wan_hourly_day and daily.wan_hourly)
+local known_clients = type(daily.known_clients) == "table" and daily.known_clients or {}
+daily = nil
 
-local function empty_hourly()
-	local arr = common.arr()
-	for h = 1, 24 do
-		arr[h] = common.arr({ 0, 0 })
-	end
-	return arr
-end
-
-local function load_daily_state(now_ts)
-	local today_k = date_key(now_ts)
-	local state = {
-		days = common.obj(),
-		wan_days = common.obj(),
-		wan_hourly_day = today_k,
-		wan_hourly = empty_hourly(),
-		known_clients = common.obj()
-	}
-	for _, p in ipairs({ DAILY_RAM_PATH, DAILY_FLASH_PATH }) do
-		local raw = common.readfile(p)
-		if raw then
-			local parsed = common.json_parse(raw)
-			if type(parsed) == "table" then
-				if type(parsed.days) == "table" then state.days = common.obj(parsed.days) end
-				if type(parsed.wan_days) == "table" then state.wan_days = common.obj(parsed.wan_days) end
-				if parsed.wan_hourly_day == today_k and type(parsed.wan_hourly) == "table" and #parsed.wan_hourly == 24 then
-					local hh = common.arr()
-					for h = 1, 24 do
-						local hp = parsed.wan_hourly[h]
-						hh[h] = common.arr({
-							type(hp) == "table" and (tonumber(hp[1]) or 0) or 0,
-							type(hp) == "table" and (tonumber(hp[2]) or 0) or 0
-						})
-					end
-					state.wan_hourly = hh
-				end
-				if type(parsed.known_clients) == "table" then state.known_clients = common.obj(parsed.known_clients) end
-				return state
-			end
-		end
-	end
-	return state
-end
-
-local daily_init = load_daily_state(os.time())
-local daily_days = daily_init.days
-local wan_days = daily_init.wan_days
-local wan_hourly_day = daily_init.wan_hourly_day
-local wan_hourly = daily_init.wan_hourly
-local known_clients = daily_init.known_clients
 local daily_dirty = false
 local last_daily_day = date_key(os.time())
 local last_daily_flush = os.time()
 
 local function prune_daily_days(now_ts)
 	local allowed = {}
-	for _, k in ipairs(recent_date_keys(now_ts)) do
-		allowed[k] = true
-	end
-	for d in pairs(daily_days) do
-		if not allowed[d] then
-			daily_days[d] = nil
-			daily_dirty = true
-		end
-	end
-	for d in pairs(wan_days) do
-		if not allowed[d] then
-			wan_days[d] = nil
-			daily_dirty = true
+	for _, k in ipairs(common.recent_dates(now_ts)) do allowed[k] = true end
+	for _, days in ipairs({ daily_days, wan_days }) do
+		for day in pairs(days) do
+			if not allowed[day] then days[day], daily_dirty = nil, true end
 		end
 	end
 	local cutoff_client = now_ts - CLIENT_KEEP_DAYS * 86400
@@ -377,61 +251,53 @@ local function build_daily_payload(now_ts)
 	})
 end
 
-local function write_daily_ram(now_ts)
-	common.writefile_atomic(DAILY_RAM_PATH, DAILY_RAM_TMP, common.json_encode(build_daily_payload(now_ts)))
-end
-
-local function flush_daily_flash(now_ts)
+local function write_daily(now, flush)
+	local encoded = common.json_encode(build_daily_payload(now))
+	common.writefile_atomic(DAILY_RAM_PATH, DAILY_RAM_TMP, encoded)
+	if not flush then return end
 	if not daily_dirty and common.fs_access(DAILY_FLASH_PATH) then
+		last_daily_flush = now
 		return
 	end
-	if not common.fs_access(DAILY_FLASH_DIR) then
-		common.fs_mkdir(DAILY_FLASH_DIR, 755)
-	end
-	if common.writefile_atomic(DAILY_FLASH_PATH, DAILY_FLASH_TMP, common.json_encode(build_daily_payload(now_ts))) then
-		daily_dirty = false
-		last_daily_flush = now_ts
+	if not common.fs_access(DAILY_FLASH_DIR) then common.fs_mkdir(DAILY_FLASH_DIR, 755) end
+	if common.writefile_atomic(DAILY_FLASH_PATH, DAILY_FLASH_TMP, encoded) then
+		daily_dirty, last_daily_flush = false, now
 	end
 end
 
 local function poll_known_clients(now_ts, wan_info)
 	local lan = (wan_info and wan_info.by_name.lan) or ubus_call("network.interface.lan", "status")
 	local lan_dev = lan.l3_device or lan.device
-	lan_self_ip = (type(lan["ipv4-address"]) == "table" and type(lan["ipv4-address"][1]) == "table") and lan["ipv4-address"][1].address or nil
+	local v4 = type(lan["ipv4-address"]) == "table" and lan["ipv4-address"][1]
+	lan_self_ip = type(v4) == "table" and normalize_ip(v4.address) or nil
 
-	local hints = ubus_call("luci-rpc", "getHostHints")
-	local names = {}
-	for mac, v in pairs(hints) do
-		names[tostring(mac):lower()] = v
-	end
-
+	local names, leases = client_ips.discover(ubus_call)
 	local wifi_band = {}
 	for _, radio in ipairs(clients.wifi(ubus_call, true, cfg)) do
 		local rinfo = radio.info
-		local band = ((tonumber(rinfo.frequency) or 0) >= 5000) and "5 GHz" or "2.4 GHz"
+		local band = wifi.band(rinfo.frequency)
 		for _, st in ipairs(radio.assoc) do
-			if type(st) == "table" and st.mac then
+			if type(st) == "table" and type(st.mac) == "string" then
 				wifi_band[st.mac:lower()] = band
 			end
 		end
 	end
 
 	local neigh_map = clients.neighbors(lan_dev, true, wan_info and wan_info.dump_list, cfg)
-	local leases = (ubus_call("luci-rpc", "getDHCPLeases")).dhcp_leases or {}
 	local local_names = hostnames.local_names(cfg, leases)
-	local hostname_cache = hostnames.refresh(cfg, ubus_call, lan, neigh_map, local_names, now_ts)
 	local hostname_signature = hostnames.signature(cfg, lan)
+	local hostname_cache = hostnames.refresh(cfg, ubus_call, lan, neigh_map, local_names, now_ts)
 	local seen_now = {}
 	for mac in pairs(wifi_band) do
 		local n = neigh_map[mac] or {}
-		seen_now[mac] = { ip = n.ip, ipv6 = n.ipv6 }
+		seen_now[mac] = n
 	end
 	for mac, n in pairs(neigh_map) do
 		if not seen_now[mac] then
 			local prev_acc = (known_clients[mac] and known_clients[mac].access) or ""
 			local was_wifi = prev_acc:find("Wi-Fi", 1, true) ~= nil
 			if n._v4_active or n._v6_active or (n._v4_stale and not was_wifi) then
-				seen_now[mac] = { ip = n.ip, ipv6 = n.ipv6 }
+				seen_now[mac] = n
 			end
 		end
 	end
@@ -442,10 +308,7 @@ local function poll_known_clients(now_ts, wan_info)
 		local hint_ip = (names[mac] and type(names[mac].ipaddrs) == "table") and names[mac].ipaddrs[1] or nil
 		local ip = normalize_ip(info.ip or hint_ip or prev.ip)
 		local addresses = client_ips.addresses(neigh_map[mac], names[mac], prev)
-		local ipv6 = normalize_ip(info.ipv6 or prev.ipv6)
-		if not ipv6 or iputil.is_link_local(ipv6) then
-			for _, addr in ipairs(addresses) do if iputil.is_ipv6(addr) then ipv6 = addr; break end end
-		end
+		local ipv6 = client_ips.primary_v6(info.ipv6 or prev.ipv6, addresses)
 		local upstream_name = hostnames.lookup(hostname_cache, mac, ip, now_ts)
 		local hint_name = hostnames.name(names[mac] and names[mac].name)
 		local hname = local_names[mac] or upstream_name or hint_name or hostnames.history(prev, ip, hostname_signature, now_ts)
@@ -477,7 +340,7 @@ local function poll_known_clients(now_ts, wan_info)
 	end
 
 	lan_ip_to_mac = client_ips.build(neigh_map, names, known_clients, leases, nil, router_ip_set)
-	if lan_self_ip then lan_ip_to_mac[normalize_ip(lan_self_ip)] = nil end
+	if lan_self_ip then lan_ip_to_mac[lan_self_ip] = nil end
 
 	return changed
 end
@@ -498,42 +361,40 @@ local function poll_conntrack_accounting(mono)
 	if not nlbw_available then
 		ensure_conntrack_counters()
 	end
-	local f = io.open("/proc/net/nf_conntrack", "r")
-	if not f then return false end
-	local conn_by_ip, conn_by_mac = {}, {}
 	local has_any_bytes = false
 	local ss_flows = sample_tproxy_sockets() or {}
 	local target = nlbw_available and supplement or ct_totals
 	local function sample(flow)
 		has_any_bytes = true
-		local key = flow.mac .. "|" .. (flow.tcp_key or flow.key)
+		local key = flow.mac .. "|" .. flow.key
 		local drx, dtx = ct_acct.sample_conntrack_flow(ct_flow_baselines, key, flow.rx, flow.tx, mono)
 		local total = target[flow.mac] or { rx = 0, tx = 0 }
-		total.rx, total.tx = total.rx + drx, total.tx + dtx
+		total.rx, total.tx, total.seen = total.rx + drx, total.tx + dtx, mono
 		target[flow.mac] = total
 	end
-	for line in f:lines() do
-		local mac = client_ips.count_line(line, conn_by_ip, conn_by_mac, lan_ip_to_mac)
-		-- Keep counting connections for everyone. Parse byte counters only
-		-- for clients missing from nlbwmon, using the same pass over procfs.
-		if mac and not (nlbw_available and has_traffic(prev_totals and prev_totals[mac])) then
-			if not ct_enabled_tried and not line:find("bytes=", 1, true) then ensure_conntrack_counters() end
-			local flow = ct_acct.parse_conntrack_line(line, lan_ip_to_mac, router_ip_set)
-			if flow then
-				local socket = ss_flows[flow.tcp_key]
-				if socket then
-					flow.rx, flow.tx = math.max(flow.rx, socket.rx), math.max(flow.tx, socket.tx)
-					ss_flows[flow.tcp_key] = nil
-				end
-				sample(flow)
-			end
+	local function account(mac, line, original, reply)
+		if nlbw_available and has_traffic(prev_totals and prev_totals[mac]) then return end
+		if not original.bytes and not (reply and reply.bytes) then ensure_conntrack_counters(); return end
+		local flow = ct_acct.parse_conntrack_line(line, lan_ip_to_mac, router_ip_set, original, reply)
+		if not flow then return end
+		local socket = ss_flows[flow.tcp_key]
+		if socket then
+			flow.rx, flow.tx = math.max(flow.rx, socket.rx), math.max(flow.tx, socket.tx)
+			ss_flows[flow.tcp_key] = nil
+		end
+		sample(flow)
+	end
+	-- When nlbwmon already covers every LAN client only count endpoints.
+	-- The collector must still refresh the counts and sample transparent sockets.
+	local need_bytes = not nlbw_available
+	if not need_bytes then
+		for _, mac in pairs(lan_ip_to_mac) do
+			if not has_traffic(prev_totals and prev_totals[mac]) then need_bytes = true; break end
 		end
 	end
-	f:close()
+	if not client_ips.counts(lan_ip_to_mac, need_bytes and account, true) then return false end
 	-- Unmatched transparent sockets still supplement nlbwmon as before.
 	for _, socket in pairs(ss_flows) do sample(socket) end
-	common.cache_write("conn-by-ip", common.obj(conn_by_ip))
-	common.cache_write("conn-counts", { by_ip = common.obj(conn_by_ip), by_mac = common.obj(conn_by_mac) }, client_ips.signature(lan_ip_to_mac))
 	-- Do not reuse an old baseline spanning intervals already counted by nlbwmon.
 	ct_acct.prune_conntrack_flows(ct_flow_baselines, mono, nlbw_available)
 	local acct_now = common.read_str("/proc/sys/net/netfilter/nf_conntrack_acct") or ""
@@ -548,8 +409,8 @@ local function device_delta(mac, cur, before, extra)
 	if nlbw_available and fallback_macs[mac] and has_traffic(cur) then
 		fallback_macs[mac] = nil
 		valid = false
-	elseif cur and before then
-		rx, tx = math.max(0, cur.rx - before.rx), math.max(0, cur.tx - before.tx)
+	elseif valid then
+		rx, tx = cur.rx - before.rx, cur.tx - before.tx
 	end
 	if extra then
 		if nlbw_available and not has_traffic(cur) and has_traffic(extra) then fallback_macs[mac] = true end
@@ -559,15 +420,16 @@ local function device_delta(mac, cur, before, extra)
 	if valid or extra then return rx, tx end
 end
 
-local function clone_ct_totals()
+local function clone_ct_totals(mono)
 	local out = {}
 	for mac, v in pairs(ct_totals) do
-		out[mac] = { rx = v.rx, tx = v.tx }
+		if mono - v.seen > DEVICE_TTL then ct_totals[mac] = nil
+		else out[mac] = { rx = v.rx, tx = v.tx } end
 	end
 	return out
 end
 
-write_daily_ram(os.time())
+write_daily(os.time())
 
 local function maybe_trigger_nat(now, mono, wan_info)
 	local reconnected = false
@@ -616,12 +478,9 @@ local function maybe_trigger_nat(now, mono, wan_info)
 				need = true
 				break
 			end
-			if wnat.error or not wnat.public_ip then
-				if (now - (tonumber(wnat.time) or 0)) >= NAT_RETRY_COOLDOWN then
-					need = true
-					break
-				end
-			elseif (now - (tonumber(wnat.time) or 0)) >= NAT_REFRESH_INTERVAL then
+			local age = now - (tonumber(wnat.time) or 0)
+			local ttl = (wnat.error or not wnat.public_ip) and NAT_RETRY_COOLDOWN or NAT_REFRESH_INTERVAL
+			if age < 0 or age >= ttl then
 				need = true
 				break
 			end
@@ -635,24 +494,17 @@ end
 
 -- Warm restore recent RAM history on service reload/restart
 local init_wan_info = wan_mod.discover_wans(cfg, ubus_call)
-wan_names = common.arr()
-for i, w in ipairs(init_wan_info.wans) do wan_names[i] = w.name end
 wan_sig = init_wan_info.signature
-wan_up_devices = init_wan_info.up_devices
-local existing = load_existing(os.time(), init_wan_info)
+local existing = common.read_history(init_wan_info, os.time(), history_seconds)
 if existing then
-	wan_device = existing.device
 	if type(existing.wan_samples) == "table" then
-		local cutoff = os.time() - history_seconds
+		local now = os.time()
 		for _, pt in ipairs(existing.wan_samples) do
-			if type(pt) == "table" and #pt >= 3 and (tonumber(pt[1]) or 0) >= cutoff then
-				wan_samples[#wan_samples + 1] = common.arr({ pt[1], pt[2], pt[3] })
+			local ts = type(pt) == "table" and tonumber(pt[1])
+			if ts and ts <= now and now - ts <= history_seconds and tonumber(pt[2]) and tonumber(pt[3]) then
+				wan_samples:append(ts, tonumber(pt[2]), tonumber(pt[3]))
 			end
 		end
-	end
-	local saved_devices = common.json_parse(common.readfile("/tmp/maofan-devices.json") or "")
-	if type(saved_devices) == "table" and saved_devices.updated == existing.device_updated then
-		existing.devices = saved_devices.devices
 	end
 	if type(existing.devices) == "table" then
 		local now_ts = os.time()
@@ -679,7 +531,13 @@ if existing then
 	cpu_percent = existing.cpu_percent
 end
 
-local function write_history(now, mono, primary_name)
+existing = nil
+
+local function write_history(now, mono, wan_info)
+	local primary = wan_info.primary
+	local primary_name = primary and primary.name
+	local wan_names = common.arr()
+	for i, w in ipairs(wan_info.wans) do wan_names[i] = w.name end
 	local exported_lat = common.obj()
 	for name, st in pairs(wan_latencies) do
 		exported_lat[name] = common.obj({ ms = st.ms, ip = st.ip, miss = st.miss })
@@ -692,8 +550,8 @@ local function write_history(now, mono, primary_name)
 		wan = primary_name or "wan",
 		wan_sig = wan_sig,
 		wans = wan_names,
-		device = wan_device,
-		up_devices = wan_up_devices,
+		device = primary and primary.device,
+		up_devices = wan_info.up_devices,
 		cpu_percent = cpu_percent,
 		gateway_latency_ms = gateway_latency_ms,
 		gateway_latency_ip = gateway_latency_ip,
@@ -703,47 +561,113 @@ local function write_history(now, mono, primary_name)
 		wan_latest = wan_latest,
 		wan_samples = wan_samples,
 		accounting_source = accounting_source,
-		device_interval = (accounting_source == "conntrack") and CT_DEVICE_INTERVAL or DEVICE_INTERVAL,
+		device_interval = device_interval,
 		device_updated = device_updated
 	})
 	common.writefile_atomic(HISTORY_PATH, HISTORY_TMP, common.json_encode(payload))
 end
 
-local devices_encoded = nil
-
-while true do
-	local now = os.time()
-	local mono = read_uptime()
-
-	-- 1. Aggregated multi-WAN / bypass LAN counters & rate history
-	local wan_info = wan_mod.discover_wans(cfg, ubus_call)
-	refresh_router_ips(wan_info)
-	local primary = wan_info.primary
-	if wan_sig ~= nil and wan_info.signature ~= wan_sig then
-		wan_samples = common.arr()
-		wan_latest = nil
-		prev_wan_counters = {}
+local function update_rates(now, dt, day, totals, extras)
+	local bucket = daily_days[day] or common.obj()
+	daily_days[day] = bucket
+	local function update(mac)
+		local rx, tx = device_delta(mac, totals[mac], prev_totals[mac], extras[mac])
+		local entry = devices[mac] or { history = common.arr() }
+		entry.seen, devices[mac] = now, entry
+		if not rx then entry.rx, entry.tx = nil, nil; return end
+		entry.rx, entry.tx = common.round(rx / dt), common.round(tx / dt)
+		local hist = entry.history
+		hist[#hist + 1] = common.arr({ entry.rx, entry.tx })
+		while #hist > DEVICE_HISTORY_POINTS do table.remove(hist, 1) end
+		if rx > 0 or tx > 0 then
+			local acc = bucket[mac] or common.arr({ 0, 0 })
+			acc[1], acc[2] = acc[1] + rx, acc[2] + tx
+			bucket[mac], daily_dirty = acc, true
+		end
 	end
-	wan_names = common.arr()
-	for i, w in ipairs(wan_info.wans) do wan_names[i] = w.name end
-	wan_sig = wan_info.signature
-	wan_up_devices = wan_info.up_devices
-	wan_device = primary and primary.device or nil
+	for mac in pairs(totals) do update(mac) end
+	for mac in pairs(extras) do if not totals[mac] then update(mac) end end
+end
 
-	local cur_devs = {}
-	local seen_dev = {}
-	for _, w in ipairs(wan_info.wans) do
-		local dev = w.device
-		if w.up and type(dev) == "string" and #dev <= 32 and dev:match("^[A-Za-z0-9_.:%-]+$") and not seen_dev[dev] then
-			seen_dev[dev] = true
-			local rx = common.read_num("/sys/class/net/" .. dev .. "/statistics/rx_bytes")
-			local tx = common.read_num("/sys/class/net/" .. dev .. "/statistics/tx_bytes")
-			if rx ~= nil and tx ~= nil then
-				cur_devs[#cur_devs + 1] = { dev = dev, rx = rx, tx = tx }
-			end
+local function poll_devices(now, mono, wan_info)
+	local probe = not nlbw_available and mono - last_nlbw_check_mono >= 300
+	local due = mono - last_device_poll_mono >= device_interval
+	local roster_changed, totals, recovered
+	if due or (probe and not next(lan_ip_to_mac)) then roster_changed = poll_known_clients(now, wan_info) end
+	-- One query per tick, including startup and transitions between sources.
+	if probe or (nlbw_available and due) then
+		totals = clients.accounting(true)
+		last_nlbw_check_mono = mono
+		if totals and accounting_source == "conntrack" then
+			-- Finish the last conntrack interval before rebasing to nlbwmon.
+			recovered, due = totals, true
+		elseif nlbw_available ~= (totals ~= nil) then
+			nlbw_available = totals ~= nil
+			accounting_source = nlbw_available and "nlbwmon" or "none"
+			prev_totals, prev_totals_mono = totals, mono
+			supplement, fallback_macs = {}, {}
+			due = true
 		end
 	end
 
+	-- Sample before publishing a rate. On large tables a 15 s scan cannot
+	-- supply a 12 s device interval without inserting false zeroes.
+	if due or mono - ct_last_poll_mono >= CT_POLL_INTERVAL then
+		local count = common.read_num("/proc/sys/net/netfilter/nf_conntrack_count") or 0
+		local gap = count > 5000 and 15 or CT_POLL_INTERVAL
+		if due or mono - ct_last_poll_mono >= gap then
+			ct_last_poll_mono = mono
+			if poll_conntrack_accounting(mono) and not nlbw_available then accounting_source = "conntrack" end
+		end
+		device_interval = accounting_source == "conntrack" and math.max(gap, CT_DEVICE_INTERVAL) or DEVICE_INTERVAL
+	end
+	if not due then return end
+	last_device_poll_mono = mono
+	if accounting_source == "conntrack" then totals = clone_ct_totals(mono) end
+	local day, changed = date_key(now), false
+	if totals then
+		local dt = prev_totals_mono and mono - prev_totals_mono
+		if prev_totals and dt and dt >= (nlbw_available and 20 or 8) and dt <= 120 then
+			update_rates(now, dt, day, totals, supplement)
+			changed = true
+		end
+		prev_totals, prev_totals_mono = recovered or totals, mono
+		for mac, entry in pairs(devices) do
+			if now - (tonumber(entry.seen) or 0) > DEVICE_TTL then devices[mac], changed = nil, true end
+		end
+	end
+	supplement = {}
+	if recovered then
+		nlbw_available, accounting_source, device_interval = true, "nlbwmon", DEVICE_INTERVAL
+		ct_totals = {}
+	end
+	if changed then
+		local encoded = common.json_encode({ updated = now, devices = common.obj(devices) })
+		if common.writefile_atomic("/tmp/maofan-devices.json", "/tmp/maofan-devices.json.new", encoded) then
+			device_updated = now
+		end
+	end
+	local flush = day ~= last_daily_day or now - last_daily_flush >= DAILY_FLUSH_INTERVAL
+	if roster_changed or daily_dirty or flush then write_daily(now, flush) end
+	last_daily_day = day
+end
+
+while true do
+	local now = os.time()
+	local mono = tonumber((common.readfile("/proc/uptime") or ""):match("^%s*(%S+)") or "")
+
+	-- 1. Aggregated multi-WAN / bypass LAN counters & rate history
+	local wan_info = init_wan_info or wan_mod.discover_wans(cfg, ubus_call)
+	init_wan_info = nil
+	refresh_router_ips(wan_info)
+	if wan_info.signature ~= wan_sig or (wan_samples.times[wan_samples.last] or 0) > now then
+		wan_samples = common.series()
+		wan_latest = nil
+		prev_wan_counters = {}
+	end
+	wan_sig = wan_info.signature
+
+	local cur_devs = common.wan_counters(wan_info.wans)
 	if #cur_devs > 0 and mono ~= nil then
 		local res = wan_mod.sample_wan_counters(prev_wan_counters, cur_devs, mono, interval)
 		prev_wan_counters = res.next_prev
@@ -757,15 +681,16 @@ while true do
 		end
 		wan_rates = next_rates
 
+		wan_latest = nil
 		if res.has_sample then
 			wan_latest = common.obj({ time = now, rx = res.total_rx_rate, tx = res.total_tx_rate })
-			wan_samples[#wan_samples + 1] = common.arr({ now, res.total_rx_rate, res.total_tx_rate })
+			wan_samples:append(now, res.total_rx_rate, res.total_tx_rate)
 
 			local lt_now = os.date("*t", now)
 			local cur_day = string.format("%04d-%02d-%02d", lt_now.year, lt_now.month, lt_now.day)
 			if wan_hourly_day ~= cur_day then
 				wan_hourly_day = cur_day
-				wan_hourly = empty_hourly()
+				wan_hourly = common.traffic_pairs(24)
 			end
 			local hr_idx = (lt_now.hour or 0) + 1
 			if hr_idx >= 1 and hr_idx <= 24 and (res.total_drx > 0 or res.total_dtx > 0) then
@@ -774,7 +699,7 @@ while true do
 				local wd = wan_days[cur_day] or common.arr({ 0, 0 })
 				wd[1] = wd[1] + res.total_drx
 				wd[2] = wd[2] + res.total_dtx
-				wan_days[cur_day] = common.arr({ wd[1], wd[2] })
+				wan_days[cur_day] = common.arr(wd)
 				daily_dirty = true
 			end
 		end
@@ -784,143 +709,17 @@ while true do
 		wan_latest = nil
 	end
 
-	local cutoff = now - history_seconds
-	while #wan_samples > max_samples or (#wan_samples > 0 and wan_samples[1][1] < cutoff) do
-		table.remove(wan_samples, 1)
-	end
+	wan_samples:trim(now - history_seconds, max_samples)
 
 	-- 2. CPU utilization
-	local ticks = read_cpu_ticks()
-	if ticks then
-		local pct = calc_cpu(ticks, prev_cpu)
-		if pct ~= nil then cpu_percent = pct end
+	local ticks = common.cpu_ticks()
+	if #ticks >= 4 then
+		cpu_percent = calc_cpu(ticks, prev_cpu) or cpu_percent
 		prev_cpu = ticks
 	end
 
 	-- 3. Per-device accounting rate, known-client roster & daily stats
-	local roster_changed
-	if mono ~= nil and (not nlbw_probe_done or (not nlbw_available and (mono - last_nlbw_check_mono) >= 300)) then
-		last_nlbw_check_mono = mono
-		nlbw_probe_done = true
-		if not next(lan_ip_to_mac) then roster_changed = poll_known_clients(now, wan_info) end
-		local probe = read_nlbw_totals()
-		if probe ~= nil then
-			if accounting_source ~= "nlbwmon" then
-				prev_totals = probe
-				prev_totals_mono = mono
-			end
-			nlbw_available = true
-			accounting_source = "nlbwmon"
-		else
-			nlbw_available = false
-			if poll_conntrack_accounting(mono) then
-				accounting_source = "conntrack"
-				ct_last_poll_mono = mono
-			end
-		end
-	end
-
-	if mono ~= nil then
-		local ct_cnt = common.read_num("/proc/sys/net/netfilter/nf_conntrack_count") or 0
-		local ct_gap = (ct_cnt > 5000) and 15 or CT_POLL_INTERVAL
-		if (mono - ct_last_poll_mono) >= ct_gap then
-			ct_last_poll_mono = mono
-			if poll_conntrack_accounting(mono) and not nlbw_available then
-				accounting_source = "conntrack"
-			end
-		end
-	end
-
-	local eff_dev_interval = (accounting_source == "conntrack") and CT_DEVICE_INTERVAL or DEVICE_INTERVAL
-	if mono ~= nil and (mono - last_device_poll_mono) >= eff_dev_interval then
-		last_device_poll_mono = mono
-		if roster_changed == nil then roster_changed = poll_known_clients(now, wan_info) end
-		local totals = nil
-		if nlbw_available then
-			totals = read_nlbw_totals()
-			if totals == nil then
-				nlbw_available = false
-				accounting_source = "none"
-				fallback_macs = {}
-				prev_totals = nil
-				prev_totals_mono = nil
-				if poll_conntrack_accounting(mono) then
-					accounting_source = "conntrack"
-					totals = clone_ct_totals()
-				end
-			end
-		elseif accounting_source == "conntrack" then
-			totals = clone_ct_totals()
-		end
-
-		local today_k = date_key(now)
-		local need_daily_write = roster_changed or daily_dirty
-		local extras = nlbw_available and supplement or {}
-		supplement = {}
-		if totals ~= nil then
-			if prev_totals ~= nil and prev_totals_mono ~= nil then
-				local dt_dev = mono - prev_totals_mono
-				local min_dt = (accounting_source == "conntrack") and 8 or 20
-				if not daily_days[today_k] then
-					daily_days[today_k] = common.obj()
-				end
-				if dt_dev >= min_dt and dt_dev <= 120 then
-					local day_bucket = daily_days[today_k]
-					local day_changed = false
-					local all_macs = {}
-					for mac in pairs(totals) do all_macs[mac] = true end
-					for mac in pairs(extras) do all_macs[mac] = true end
-					for mac in pairs(all_macs) do
-						local drx, dtx = device_delta(mac, totals[mac], prev_totals[mac], extras[mac])
-						local entry = devices[mac] or { history = common.arr() }
-						entry.seen = now
-						devices[mac] = entry
-						if drx then
-							entry.rx, entry.tx = common.round(drx / dt_dev), common.round(dtx / dt_dev)
-							entry.history[#entry.history + 1] = common.arr({ entry.rx, entry.tx })
-							while #entry.history > DEVICE_HISTORY_POINTS do table.remove(entry.history, 1) end
-							if drx > 0 or dtx > 0 then
-								local acc = day_bucket[mac] or common.arr({ 0, 0 })
-								acc[1], acc[2] = acc[1] + drx, acc[2] + dtx
-								day_bucket[mac] = acc
-								day_changed = true
-							end
-						end
-					end
-					device_updated = now
-					if day_changed then
-						daily_dirty = true
-						need_daily_write = true
-					end
-				end
-			end
-			prev_totals = totals
-			prev_totals_mono = mono
-
-			for mac, entry in pairs(devices) do
-				if now - (tonumber(entry.seen) or 0) > DEVICE_TTL then
-					devices[mac] = nil
-				end
-			end
-		end
-
-		local encoded = common.json_encode({ updated = device_updated, devices = common.obj(devices) })
-		if encoded ~= devices_encoded then
-			if common.writefile_atomic("/tmp/maofan-devices.json", "/tmp/maofan-devices.json.new", encoded) then
-				devices_encoded = encoded
-			end
-		end
-		if need_daily_write then
-			write_daily_ram(now)
-		end
-		if today_k ~= last_daily_day then
-			last_daily_day = today_k
-			write_daily_ram(now)
-			flush_daily_flash(now)
-		elseif (now - last_daily_flush) >= DAILY_FLUSH_INTERVAL then
-			flush_daily_flash(now)
-		end
-	end
+	if mono then poll_devices(now, mono, wan_info) end
 
 	-- 4. Gateway ICMP latency probe
 	probe_all_gateways(mono, wan_info)
@@ -942,6 +741,6 @@ while true do
 		end
 	end
 
-	write_history(now, mono, primary and primary.name or nil)
+	write_history(now, mono, wan_info)
 	common.sleep(interval)
 end

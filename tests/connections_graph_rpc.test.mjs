@@ -20,6 +20,7 @@ function loadOverview() {
 		view: { extend: definition => definition },
 		rpc: {
 			declare(definition) {
+				assert.equal(definition.reject, true, definition.method + ' should reject ubus error codes');
 				const declaration = {
 					object: definition.object,
 					method: definition.method,

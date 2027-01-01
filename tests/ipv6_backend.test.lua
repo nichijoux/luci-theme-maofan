@@ -117,5 +117,6 @@ collector.count(1); scale = 2; collector.count(7)
 -- All five flows, including the translated addresses, accrue to the same MAC.
 assert(collector.totals()[mac].rx == 1000 and collector.totals()[mac].tx == 500)
 assert(caches["conn-counts"].value.by_mac[mac] == 5)
+assert(not caches["conn-counts"].value.by_ip and not caches["conn-by-ip"], "no unbounded external IP cache")
 io.open, io.write = original_open, original_write
 print("Production snapshot, collector, IPv6 router ownership and cross-family device filtering passed")

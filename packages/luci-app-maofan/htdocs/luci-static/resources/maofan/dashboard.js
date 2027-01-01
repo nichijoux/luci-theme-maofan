@@ -23,7 +23,7 @@ var formatWanProto = format.formatWanProto;
 var guessDeviceIcon = format.guessDeviceIcon;
 var copyText = dom.copyText;
 
-var VERSION = '1.5.0-r2';
+var VERSION = '1.6.0-r1';
 
 function mount(root, api) {
 	var control = controls.create();
@@ -54,7 +54,7 @@ function mount(root, api) {
 	var panelRenderer = null;
 	var deviceTable = null;
 	var rowMap = new Map();
-	var allDeviceList = [];
+	var allDeviceList = [], onlineList = [], offlineList = [];
 	var selectedMac = null;
 	var connModal = null;
 	var deviceDrawer = null;
@@ -198,22 +198,7 @@ function mount(root, api) {
 		ui.devFilterClearBtn.style.display = hasFilter ? '' : 'none';
 	}
 
-	var css = document.getElementById('maofan-dashboard-css');
-	if (!css) {
-		css = document.createElement('link');
-		css.id = 'maofan-dashboard-css';
-		document.head.appendChild(css);
-	}
-	css._maofanUsers = (css._maofanUsers || 0) + 1;
-	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION;
-	root.classList.add('mf-dashboard');
-
-	var observer = new MutationObserver(function() {
-		if (!root.isConnected && !first)
-			cleanup();
-	});
-	observer.observe(document.body, { childList: true, subtree: true });
+	var unmount = dom.mountDashboard(root, VERSION, cleanup);
 
 	function onKeyDown(ev) {
 		if (!ev.defaultPrevented && !ev.isComposing && ev.key === 'Escape') {
@@ -256,9 +241,8 @@ function mount(root, api) {
 		stopped = true;
 		control.closeSelects();
 		if (ui && ui.chart) ui.chart.destroy();
-		if (--css._maofanUsers === 0) css.remove();
+		unmount();
 		clearTimeout(timer);
-		observer.disconnect();
 		document.removeEventListener('visibilitychange', onVisibilityChange);
 		document.removeEventListener('keydown', onKeyDown);
 		window.removeEventListener('maofan-open-settings', onOpenSettingsEvent);
@@ -322,12 +306,15 @@ function mount(root, api) {
 
 	async function triggerNat() {
 		try {
-			await api.nat();
+			var result = await api.nat();
+			if (stopped) return;
+			if (result && result.started === false) throw Error(result.reason || '检测任务未启动');
 			errorText = '';
 			dom.toast({ message: '正在检测 NAT 类型…', tone: 'info', duration: 2400 });
 			schedule(300);
 		} catch (e) {
-			errorText = '无法开始检测：' + (e.message || e);
+			if (stopped) return;
+			errorText = '无法开始检测：' + (e && e.message || e);
 			dom.toast({ message: errorText, tone: 'danger', duration: 4500 });
 			if (latest)
 				updateView(latest);
@@ -360,37 +347,36 @@ function mount(root, api) {
 				clientTabMode = 'online';
 				clientQuery = clientBandFilter = '';
 				clientFilterOpen = false;
-				if (latest) updateView(latest);
+				renderClients();
 			},
 			sortClients: function(key) {
 				var prev = clientSort[clientTabMode];
 				clientSort[clientTabMode] = !prev || prev.key !== key ? { key: key, direction: -1 }
 					: prev.direction === -1 ? { key: key, direction: 1 } : null;
-				if (latest) updateView(latest);
+				renderClients();
 			},
 			setClientTab: function(mode) {
 				clientTabMode = mode;
 				showAllDevices = false;
 				pendingDevicesAnimate = false;
-				if (latest) updateView(latest);
+				renderClients();
 			},
 			setTrafficPeriod: function(mode) {
 				trafficPeriodMode = mode;
-				if (latest) updateView(latest);
+				if (latest) updateClients(latest);
 			},
 			toggleClientFilter: function() {
 				clientFilterOpen = !(clientFilterOpen || clientQuery || clientBandFilter);
 				if (!clientFilterOpen && (clientQuery || clientBandFilter)) {
 					clientQuery = clientBandFilter = '';
-					if (latest) updateView(latest);
+					renderClients();
 				}
 				syncClientFilterUi();
 				if (clientFilterOpen) ui.devFilterInput.focus();
 			},
 			setClientQuery: function(q) {
 				clientQuery = String(q || '');
-				syncClientFilterUi();
-				if (latest) updateView(latest);
+				renderClients();
 			},
 			setClientBand: function(band) {
 				clientBandFilter = String(band || '');
@@ -398,8 +384,7 @@ function mount(root, api) {
 					clientTabMode = 'online';
 					clientFilterOpen = true;
 				}
-				syncClientFilterUi();
-				if (latest) updateView(latest);
+				renderClients();
 			},
 			clearClientFilter: function(collapse) {
 				clientQuery = '';
@@ -408,13 +393,12 @@ function mount(root, api) {
 					clientFilterOpen = false;
 					ui.devFilterToggle.focus();
 				}
-				syncClientFilterUi();
-				if (latest) updateView(latest);
+				renderClients();
 			},
 			toggleDevices: function() {
 				showAllDevices = !showAllDevices;
 				pendingDevicesAnimate = true;
-				if (latest) updateView(latest);
+				renderClients();
 			},
 			onFeatures: function(features) {
 				if (stopped) return;
@@ -489,8 +473,7 @@ function mount(root, api) {
 					if (ui.devicesCard && typeof ui.devicesCard.scrollIntoView === 'function')
 						dom.scrollToSection(ui.devicesCard);
 				}
-				syncClientFilterUi();
-				if (latest) updateView(latest);
+				renderClients();
 			}
 		});
 		deviceTable = devices.create(ui, rowMap, function(mac, triggerEl) {
@@ -573,8 +556,13 @@ function mount(root, api) {
 		var wanKey = (Array.isArray(s.wans) && s.wans.length > 1)
 			? s.wans.map(function(w) { return w.name; }).join(',')
 			: (s.wan && s.wan.device);
-		if (lastWanDevice != null && wanKey != null && wanKey !== lastWanDevice)
+		var prev = s._previous;
+		if ((lastWanDevice != null && wanKey != null && wanKey !== lastWanDevice) ||
+			(prev && (s.uptime < prev.uptime || s.time < prev.time))) {
 			samples = [];
+			needHistory = true;
+			prev = null;
+		}
 		if (wanKey != null)
 			lastWanDevice = wanKey;
 
@@ -583,7 +571,6 @@ function mount(root, api) {
 			needHistory = false;
 		}
 
-		var prev = s._previous || null;
 		var dt = prev ? s.uptime - prev.uptime : 0;
 		var rx = core.delta(s.counters && s.counters.rx, prev && prev.counters && prev.counters.rx, dt);
 		var tx = core.delta(s.counters && s.counters.tx, prev && prev.counters && prev.counters.tx, dt);
@@ -597,7 +584,7 @@ function mount(root, api) {
 		}
 
 		if (rx != null || !samples.length)
-			samples = core.mergeHistory(samples, [{ time: pointTime, rx: rx, tx: tx }], s.time, 900);
+			samples = core.appendSample(samples, { time: pointTime, rx: rx, tx: tx }, s.time, 900);
 
 		return { rx: rx, tx: tx };
 	}
@@ -614,6 +601,7 @@ function mount(root, api) {
 			fallbackDeviceRates = {};
 		} else if (s.uptime - deviceBase.uptime >= 30) {
 			var sec = s.uptime - deviceBase.uptime;
+			fallbackDeviceRates = {};
 			var prevTotals = (deviceBase.accounting && deviceBase.accounting.totals) || {};
 			(s.clients || []).forEach(function(client) {
 				var t = totals[client.mac];
@@ -714,7 +702,7 @@ function mount(root, api) {
 		var natInfo;
 		if (s.nat_running)
 			natInfo = { text: '检测中…', cls: 'info' };
-		else if (activeNat && s.time - activeNat.time > 86400)
+		else if (activeNat && (!Number.isFinite(activeNat.time) || activeNat.time > s.time || s.time - activeNat.time > 86400))
 			natInfo = { text: '检测已过期', cls: 'muted' };
 		else if (activeNat && activeNat.type === 'unknown' && activeNat.error && activeNat.error.indexOf('maofan-stun') >= 0)
 			natInfo = { text: '需在线检测', cls: 'muted' };
@@ -890,7 +878,13 @@ function mount(root, api) {
 		var status = core.ipStatus(activeWan, activeNat, s.time);
 		dom.setTooltip(ui.pubIpEl, status.text, 'top');
 
-		// Clients (Online & Offline)
+		updateClients(s);
+		ui.offloadNotice.update(s.features);
+		ui.hardware.update(s);
+	}
+
+	// Rebuild the device models only for new data or a period change.
+	function updateClients(s) {
 		var acc = s.accounting || {};
 		var periodLabel = acc.period || '本月';
 		setText(ui.periodBtnMonth, periodLabel);
@@ -924,7 +918,7 @@ function mount(root, api) {
 			};
 		}
 
-		var onlineList = (s.clients || []).map(function(c) { return wrapClientItem(c, false); }).sort(function(a, b) {
+		onlineList = (s.clients || []).map(function(c) { return wrapClientItem(c, false); }).sort(function(a, b) {
 			var diff = ((b.rx || 0) + (b.tx || 0)) - ((a.rx || 0) + (a.tx || 0));
 			if (diff !== 0)
 				return diff;
@@ -937,27 +931,35 @@ function mount(root, api) {
 			return tb - ta;
 		});
 
-		var offlineList = (s.offline_clients || []).map(function(c) { return wrapClientItem(c, true); });
+		offlineList = (s.offline_clients || []).map(function(c) { return wrapClientItem(c, true); });
 		allDeviceList = onlineList.concat(offlineList);
 
 		setText(ui.tabOnlineBtn, '在线 ' + onlineList.length);
 		setText(ui.tabOfflineBtn, '离线 ' + offlineList.length);
+		if (deviceDrawer) deviceDrawer.sync(allDeviceList);
+		renderClients();
+	}
+
+	function renderClients() {
+		if (!latest || stopped) return;
+		var s = latest;
 		dom.setPressed(ui.tabOnlineBtn, clientTabMode === 'online');
 		dom.setPressed(ui.tabOfflineBtn, clientTabMode === 'offline');
 
 		var isOfflineTab = clientTabMode === 'offline';
 		var baseList = isOfflineTab ? offlineList : onlineList;
 		var qNorm = clientQuery.trim().toLowerCase();
-		var hasActiveFilter = !!(qNorm || clientBandFilter);
+		var band = clientBandFilter.toLowerCase();
+		var hasActiveFilter = !!(qNorm || band);
 		var activeList = hasActiveFilter ? baseList.filter(function(item) {
 			var c = item.client || {};
 			if (clientBandFilter) {
 				var accStr = String(c.access || '') + ' ' + String((c.wireless && c.wireless.band) || '');
-				if (accStr.toLowerCase().indexOf(clientBandFilter.toLowerCase()) === -1)
+				if (accStr.toLowerCase().indexOf(band) === -1)
 					return false;
 			}
 			if (qNorm) {
-				var hay = [c.name, c.hostname, c.ip, c.mac, c.access, c.ipv6].filter(Boolean).join(' ').toLowerCase();
+				var hay = [c.name, c.hostname, c.ip, c.mac, c.access, c.ipv6].concat(c.addresses || []).filter(Boolean).join(' ').toLowerCase();
 				if (hay.indexOf(qNorm) === -1)
 					return false;
 			}
@@ -975,7 +977,6 @@ function mount(root, api) {
 			sort: clientSort[clientTabMode],
 			filtered: hasActiveFilter
 		});
-		if (deviceDrawer) deviceDrawer.sync(allDeviceList);
 		if (hasActiveFilter && !activeList.length) {
 			setText(ui.emptyClientsText, '没有匹配的客户端');
 			ui.emptyClientsResetBtn.style.display = '';
@@ -984,11 +985,7 @@ function mount(root, api) {
 			ui.emptyClientsResetBtn.style.display = 'none';
 		}
 		ui.emptyClientsEl.style.display = activeList.length ? 'none' : '';
-		ui.nlbwNoticeEl.style.display = (s.accounting && s.accounting.available) ? 'none' : '';
-		ui.offloadNotice.update(s.features);
-
-		ui.hardware.update(s);
-
+		ui.nlbwNoticeEl.style.display = acctAvail ? 'none' : '';
 		panelRenderer.updateRadios(s.radios, clientBandFilter);
 	}
 
@@ -1018,7 +1015,7 @@ function mount(root, api) {
 			s._previous = last;
 			updateView(s);
 			last = Object.assign({}, s, { _previous: null, history: null });
-			lastTickTime = s.time || Math.floor(Date.now() / 1000);
+			lastTickTime = Math.floor(Date.now() / 1000);
 			if (first && window.location && window.location.hash === '#settings') {
 				if (window.history && window.history.replaceState)
 					window.history.replaceState(null, '', window.location.pathname + window.location.search);

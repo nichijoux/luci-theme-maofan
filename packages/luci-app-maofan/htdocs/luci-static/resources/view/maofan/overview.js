@@ -4,90 +4,30 @@
 'require ui';
 'require maofan.dashboard as dashboard';
 
-var snapshot = rpc.declare({
-	object: 'maofan',
-	method: 'snapshot',
-	params: ['history'],
-	expect: {}
-});
+// LuCI uses the declaration's reject flag to turn ubus errors into
+// rejected promises. Otherwise a numeric error can look like success.
+function declare(method, params) {
+	return rpc.declare({ object: 'maofan', method: method, params: params, expect: {}, reject: true });
+}
 
-var connections = rpc.declare({
-	object: 'maofan',
-	method: 'connections',
-	params: ['ip', 'proto', 'state', 'q', 'limit', 'graph', 'scope', 'target'],
-	expect: {}
-});
-
-var deviceSave = rpc.declare({
-	object: 'maofan',
-	method: 'device_save',
-	params: ['mac', 'name', 'icon'],
-	expect: {}
-});
-
-var staticIpGet = rpc.declare({
-	object: 'maofan',
-	method: 'static_ip_get',
-	params: ['mac'],
-	expect: {}
-});
-
-var staticIpSave = rpc.declare({
-	object: 'maofan',
-	method: 'static_ip_save',
-	params: ['mac', 'action', 'ip', 'name', 'gateway_mode', 'dns_mode', 'dns'],
-	expect: {}
-});
-
-var settingsSave = rpc.declare({
-	object: 'maofan',
-	method: 'settings_save',
-	params: ['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check', 'oui_icons'],
-	expect: {},
-	reject: true
-});
-
-var networkGet = rpc.declare({
-	object: 'maofan',
-	method: 'network_get',
-	params: ['key'],
-	expect: {},
-	raise: true
-});
-
-var networkSave = rpc.declare({
-	object: 'maofan',
-	method: 'network_save',
-	params: ['key', 'value', 'previous'],
-	expect: {},
-	raise: true
-});
-
-var nat = rpc.declare({
-	object: 'maofan',
-	method: 'nat_start',
-	expect: {}
-});
-
-var updateStart = rpc.declare({
-	object: 'maofan',
-	method: 'update_start',
-	params: ['target_version'],
-	expect: {},
-	reject: true
-});
-
-var updateStatus = rpc.declare({
-	object: 'maofan',
-	method: 'update_status',
-	expect: {},
-	reject: true
-});
+var snapshot = declare('snapshot', ['history']);
+var connections = declare('connections', ['ip', 'proto', 'state', 'q', 'limit', 'graph', 'scope', 'target']);
+var deviceSave = declare('device_save', ['mac', 'name', 'icon']);
+var staticIpGet = declare('static_ip_get', ['mac']);
+var staticIpSave = declare('static_ip_save', ['mac', 'action', 'ip', 'name', 'gateway_mode', 'dns_mode', 'dns']);
+var settingsSave = declare('settings_save',
+	['wan', 'nav_layout', 'temp_layout', 'brand_title', 'wallpaper_mode', 'update_check', 'oui_icons']);
+var networkGet = declare('network_get', ['key']);
+var networkSave = declare('network_save', ['key', 'value', 'previous']);
+var nat = declare('nat_start');
+var updateStart = declare('update_start', ['target_version']);
+var updateStatus = declare('update_status');
 
 var reboot = rpc.declare({
 	object: 'system',
 	method: 'reboot',
-	expect: {}
+	expect: {},
+	reject: true
 });
 
 function hasMenuPath(tree, path) {

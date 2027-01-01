@@ -74,8 +74,10 @@ end
 function M.local_names(cfg, leases)
 	local names = {}
 	for _, lease in ipairs(leases or {}) do
-		local name = M.name(lease.hostname)
-		if type(lease.macaddr) == "string" and name then names[lease.macaddr:lower()] = name end
+		if type(lease) == "table" and type(lease.macaddr) == "string" then
+			local name = M.name(lease.hostname)
+			if name then names[lease.macaddr:lower()] = name end
+		end
 	end
 	if cfg then
 		cfg:foreach("dhcp", "host", function(host)
@@ -98,8 +100,8 @@ function M.history(known, ip, signature, now)
 	return M.name(known.name)
 end
 
-function M.load(cfg, lan)
-	local signature = M.signature(cfg, lan)
+function M.load(cfg, lan, signature)
+	signature = signature or M.signature(cfg, lan)
 	local cached = common.cache_read("hostnames", CACHE_TTL, signature)
 	return type(cached) == "table" and cached or {}
 end
@@ -118,7 +120,7 @@ function M.refresh(cfg, call, lan, neighbors, local_names, now)
 	now = now or os.time()
 	local servers, signature, self_ips = context(cfg, lan)
 	if #servers == 0 then return {} end
-	local cached = M.load(cfg, lan)
+	local cached = M.load(cfg, lan, signature)
 	local queue, owners, duplicates = {}, {}, {}
 	for mac, neighbor in pairs(neighbors) do
 		-- Only current IPv4 neighbors establish IP ownership; a hint can contain

@@ -2,13 +2,10 @@
 assert(_VERSION == "Lua 5.1")
 local backend = assert(arg[1])
 package.path = backend .. "/?.lua;" .. package.path
-local original = require "common"
+local common = require "common"
 local native_write, native_exit, native_execute = io.write, os.exit, os.execute
 local request, values, saved, response, commits, commands, deleted, has_section, fail_commit
 local exit_marker, tests = {}, 0
-local common = {}
-for key, value in pairs(original) do common[key] = value end
-package.loaded.common = common
 local cfg = {}
 function cfg:get(package_name, section, option)
 	assert(package_name == "maofan" and section == "main")

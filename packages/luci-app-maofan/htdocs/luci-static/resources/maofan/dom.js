@@ -218,7 +218,43 @@ function toast(opts) {
 	return { id: opts.id || '', dismiss: dismiss };
 }
 
+// LuCI may attach the root after render() returns. Once mounted, watch only
+// the ancestor chain so chart and table updates cannot trigger this observer.
+function mountDashboard(root, version, cleanup) {
+	var css = document.getElementById('maofan-dashboard-css');
+	if (!css) {
+		css = el('link');
+		css.id = 'maofan-dashboard-css';
+		css.rel = 'stylesheet';
+		css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + version;
+		document.head.appendChild(css);
+	}
+	css._maofanUsers = (css._maofanUsers || 0) + 1;
+	root.classList.add('mf-dashboard');
+	var mounted = false;
+	var observer = new MutationObserver(watch);
+	function watch(records) {
+		if (!root.isConnected) {
+			if (mounted || records && records.some(function(record) {
+				return Array.from(record.removedNodes).some(function(node) { return node.contains(root); });
+			})) cleanup();
+			else observer.observe(document.body, { childList: true, subtree: true });
+			return;
+		}
+		mounted = true;
+		observer.disconnect();
+		for (var node = root.parentNode; node; node = node.parentNode)
+			observer.observe(node, { childList: true });
+	}
+	watch();
+	return function() {
+		observer.disconnect();
+		if (--css._maofanUsers === 0) css.remove();
+	};
+}
+
 return baseclass.extend({
+	mountDashboard: mountDashboard,
 	copyText: copyText,
 	toast: toast,
 	el: el,

@@ -88,8 +88,9 @@ function check(value, message) { if (!value) throw Error(message); }
 	const body = root.querySelector('.mf-cm-body');
 	const tableWrap = root.querySelector('.mf-cm-table-wrap');
 	const footer = root.querySelector('.mf-cm-footer');
-	const rows = root.querySelectorAll('.mf-cm-table tbody tr');
-	check(rows.length === 30, 'all 30 connection rows should render');
+	const tbody = tableWrap.querySelector('tbody');
+	const rows = tbody.rows;
+	check(rows.length === (graphMode ? 0 : 30), 'materialize all rows only when the table is visible');
 	check(getComputedStyle(backdrop).touchAction !== 'none', 'backdrop must not block descendant touch scrolling');
 
 	const dialogRect = dialog.getBoundingClientRect();
@@ -118,6 +119,7 @@ function check(value, message) { if (!value) throw Error(message); }
 		graphData.devices.reverse(); graphData.targets.reverse();
 		button('刷新').click(); await tick();
 		check(root.querySelector('.mf-cg-node[data-key="' + watchedKey + '"]') === watched, 'refresh reuses node DOM');
+		check(!rows.length, 'background graph updates do not rebuild a hidden table');
 		check(watched.style.top === watchedTop && document.activeElement === watched, 'refresh retains slot and focus');
 		button('重新排序').click();
 		check(root.querySelector('.mf-cg-node[data-key="device-9"]').style.top === watchedTop, 'manual sorting promotes a busy new device');
@@ -136,9 +138,18 @@ function check(value, message) { if (!value) throw Error(message); }
 		check(requests.at(-1).ip.startsWith('device-'), 'device node filters source');
 		check(root.querySelector('.mf-cg-standalone').getAttribute('href').includes('ip=device-'), 'standalone link carries filtered device');
 		root.querySelector('.mf-cm-chip').click(); await tick();
-		const edge = root.querySelector('.mf-cg-edge');
+		const edge = root.querySelector('.mf-cg-edge').closest('[role="button"]');
+		check(edge && edge.tabIndex === 0 && edge.querySelectorAll('.mf-cg-edge').length === 4, 'channels share one keyboard target');
+		check(root.querySelectorAll('.mf-cg-links [tabindex="0"]').length === root.querySelectorAll('.mf-cg-edge.is-down').length,
+			'one tab stop per displayed relation');
+		edge.focus();
+		const first = graphData.edges[0];
+		first.tx_rate = 0; first.closing = 0;
+		button('刷新').click(); await tick();
+		check(document.activeElement === edge && edge.querySelectorAll('.mf-cg-edge').length === 2, 'channel removal preserves focus');
 		edge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick();
 		check(!tableWrap.hidden && root.querySelector('.mf-cg').hidden, 'keyboard edge activation drills into list');
+		check(rows.length === 30, 'drilldown renders the entire connection list');
 		check(requests.at(-1).target && requests.at(-1).ip, 'edge drilldown has exact source and target');
 		check(!root.querySelector('.mf-cm-target-filter').hidden, 'drilldown shows removable target');
 		check(document.activeElement === button('清除筛选'), 'keyboard drilldown keeps focus inside the visible modal');
@@ -203,6 +214,19 @@ function check(value, message) { if (!value) throw Error(message); }
 		check(root.querySelector('.mf-cg-empty').textContent.includes('升级 maofan-data'), 'older backend has actionable fallback');
 		button('连接列表').click();
 		check(!tableWrap.hidden && rows.length === 30, 'older backend still supports connection list');
+		const firstRow = rows[0], lastRow = rows[29];
+		entries[0].timeout = 0; entries[0].bytes = 0;
+		entries[1].dst_ip = '2001:db8::1'; entries[1].service = ''; entries[1].state = 'SYN_SENT';
+		button('刷新').click(); await tick();
+		check(rows[0] === firstRow && rows[29] === lastRow, 'refresh retains rows with only counter changes');
+		check(firstRow.cells[4].textContent === '0 秒' && firstRow.cells[5].textContent === '—', 'zero counters replace old values');
+		check(rows[1].cells[2].textContent === '[2001:db8::1]:53' && rows[1].cells[3].textContent === '连接中', 'endpoint, service and state update');
+		entries.length = 0;
+		button('刷新').click(); await tick();
+		check(rows.length === 1 && rows[0].classList.contains('mf-cm-empty-row'), 'empty result clears prior rows');
+		entries.push({ proto: 'icmp', src_ip: '::1', dst_ip: '::2' });
+		button('刷新').click(); await tick();
+		check(rows.length === 1 && rows[0].cells[0].textContent === 'ICMP', 'empty state recovers');
 		modal.close();
 		document.getElementById('result').textContent = JSON.stringify({ ok: true });
 		return;
@@ -354,6 +378,15 @@ function check(value, message) { if (!value) throw Error(message); }
 	await new Promise(r => setTimeout(r, 60));
 	check(root.querySelector('.mf-cg-page-detail').hidden, 'closing detail hides table and clears target');
 	cleanup();
+	let resolveFirst;
+	const delayed = { connections: () => new Promise(resolve => { resolveFirst = resolve; }) };
+	load('connections_graph_page').mount(root, delayed, {});
+	root.remove();
+	await new Promise(r => setTimeout(r, 20));
+	check(!document.getElementById('maofan-dashboard-css'), 'unmount during first request releases the stylesheet');
+	resolveFirst({ summary: {}, graph: { devices, targets, edges } });
+	await new Promise(r => setTimeout(r, 20));
+	check(!root.querySelector('.mf-cg-node'), 'late response cannot render into detached page');
 	document.getElementById('result').textContent = JSON.stringify({ ok: true });
 })().catch(error => { document.getElementById('result').textContent = JSON.stringify({ error: error.stack }); });
 `;

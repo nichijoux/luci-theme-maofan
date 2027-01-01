@@ -941,10 +941,9 @@
 			if (!document.body.contains(inst.svg))
 				inst.destroy();
 		});
-		var candidates = [];
+		var candidates = new Set();
 		function add(node) {
-			if (node && node.nodeType === 1 && candidates.indexOf(node) === -1)
-				candidates.push(node);
+			if (node && node.nodeType === 1) candidates.add(node);
 		}
 		mutations.forEach(function(mutation) {
 			if (mutation.type === 'childList') {
@@ -962,9 +961,11 @@
 		// Records identify narrower subtrees than dispatcher roots (often maincontent).
 		if (!mutations.length)
 			(roots || []).forEach(add);
-		candidates.filter(function(node) {
-			return !candidates.some(function(other) { return other !== node && other.contains(node); });
-		}).forEach(discover);
+		candidates.forEach(function(node) {
+			for (var parent = node.parentElement; parent; parent = parent.parentElement)
+				if (candidates.has(parent)) return;
+			discover(node);
+		});
 		instances.forEach(function(inst) {
 			var affected = mutations.length ? mutations.some(function(mutation) {
 				return inst.affectedBy(mutation.target);

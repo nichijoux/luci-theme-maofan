@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import tarfile
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -519,12 +520,6 @@ def bundle_asset(package_dir, source_dir, suffix, filenames=None, minify=True):
 
 def build(out, minify=True, bundle=False):
 	versions = package_versions()
-	out.mkdir(parents=True, exist_ok=True)
-	for old_ipk in out.glob('*.ipk'):
-		old_ipk.unlink()
-	if bundle:
-		for old_bundle in out.glob('maofan_*_all-bundle.tar.gz'):
-			old_bundle.unlink()
 	built_ipks = []
 	for pkg, deps in DEPS.items():
 		version = versions[pkg]
@@ -617,14 +612,10 @@ def build(out, minify=True, bundle=False):
 			controls.append(('./postrm', rm.encode('utf-8'), 0o755))
 		result = archive([('./debian-binary', b'2.0\n', 0o644),
 			('./control.tar.gz', archive(controls), 0o644), ('./data.tar.gz', archive(files), 0o644)])
-		path = out / f'{pkg}_{version}_all.ipk'
-		path.write_bytes(result)
-		built_ipks.append((path.name, result))
-		print(path.name, len(result))
-	checksums = ''.join(hashlib.sha256(f.read_bytes()).hexdigest() + '  ' + f.name + '\n'
-		for f in sorted(out.glob('*.ipk')))
+		built_ipks.append((f'{pkg}_{version}_all.ipk', result))
+	checksums = ''.join(f'{hashlib.sha256(data).hexdigest()}  {name}\n' for name, data in sorted(built_ipks))
 	checksum_bytes = checksums.encode('ascii')
-	(out / 'SHA256SUMS').write_bytes(checksum_bytes)
+	artifacts = dict(built_ipks)
 	if bundle:
 		version = next(iter(versions.values()))
 		bundle_root = f'maofan-{version}'
@@ -647,10 +638,28 @@ def build(out, minify=True, bundle=False):
 					doc_path.read_bytes().replace(b'\r\n', b'\n'),
 					0o644,
 				))
-		bundle_bytes = archive(bundle_items, dir_prefix='')
-		bundle_path = out / f'maofan_{version}_all-bundle.tar.gz'
-		bundle_path.write_bytes(bundle_bytes)
-		print(bundle_path.name, len(bundle_bytes))
+		artifacts[f'maofan_{version}_all-bundle.tar.gz'] = archive(bundle_items, dir_prefix='')
+
+	# Finish generating and writing every file before replacing the previous
+	# release. Publish the manifest last. Never sweep a shared directory of IPKs.
+	artifacts['SHA256SUMS'] = checksum_bytes
+	out.mkdir(parents=True, exist_ok=True)
+	with tempfile.TemporaryDirectory(dir=out, prefix='.maofan-') as stage:
+		for name, data in artifacts.items():
+			(Path(stage) / name).write_bytes(data)
+		for name, data in artifacts.items():
+			(Path(stage) / name).replace(out / name)
+			if name != 'SHA256SUMS':
+				print(name, len(data))
+
+	for path in out.iterdir():
+		if path.name in artifacts or path.is_symlink() or not path.is_file():
+			continue
+		pkg, _, suffix = path.name.partition('_')
+		if pkg in versions and re.fullmatch(r'\d+\.\d+\.\d+-r\d+_all\.ipk', suffix):
+			path.unlink()
+		elif bundle and re.fullmatch(r'maofan_\d+\.\d+\.\d+-r\d+_all-bundle\.tar\.gz', path.name):
+			path.unlink()
 
 
 def main():

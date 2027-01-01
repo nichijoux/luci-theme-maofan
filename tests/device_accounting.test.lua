@@ -43,6 +43,7 @@ assert(clients.accounting()[a].tx == 882, "snapshot uses the cleaned collector c
 assert(clients.accounting(true)[a].rx == wrap + 28, "absent packet columns cannot imply a wrap")
 
 local start, elapsed = 1800000000, 0
+local dumps, queries, scans = 0, 0, 0
 local stop = {}
 local cfg = {}
 function cfg:get(pkg, _, key)
@@ -61,7 +62,7 @@ local main = { interface = "wan", up = true, proto = "dhcp", l3_device = "eth0",
 local networks = { main, { interface = "lan", l3_device = "br-lan" }, { interface = "guests", l3_device = "wlan0-1" } }
 common.uci_cursor = function() return cfg end
 common.ubus_connect = function() return { call = function(_, obj, method)
-	if method == "dump" then return { interface = networks } end
+	if method == "dump" then dumps = dumps + 1; return { interface = networks } end
 	if method == "info" then return { root = { total = 100, avail = 30 } } end
 	return {}
 end } end
@@ -76,6 +77,7 @@ common.fs_access = function(path) return path == "/proc/net/nf_conntrack" or pat
 common.glob = function() return {} end
 common.run_cmd = function(cmd)
 	if cmd:find("accounting", 1, true) then
+		queries = queries + 1
 		usage = { columns = { "mac", "rx_bytes", "tx_bytes" }, data = {
 			{ a, 1000 + elapsed * 10, 1000 + elapsed * 20 },
 			{ b, elapsed < 60 and 0 or 100000 + elapsed * 50, 0 }
@@ -100,6 +102,7 @@ end
 local native_open = io.open
 io.open = function(path, mode)
 	if path ~= "/proc/net/nf_conntrack" then return native_open(path, mode) end
+	scans = scans + 1
 	local rows = { flow("192.168.1.2", 1000), flow("192.168.4.2", 30), flow("192.168.4.3", 60) }
 	return { lines = function()
 		local i = 0
@@ -111,6 +114,7 @@ package.loaded.hardware_ports = { collect = function() return {}, {} end }
 package.loaded.oui = { load = function() return {} end, lookup = function() end }
 io.write = function() end
 common.sleep = function(interval)
+	if elapsed == 0 then assert(dumps == 1 and queries == 1 and scans == 1, "no duplicate probes at startup") end
 	if elapsed == 30 or elapsed == 60 or elapsed == 90 then
 		dofile(root .. "snapshot.lua")
 		local acc = response.accounting
@@ -145,6 +149,53 @@ common.sleep = function(interval)
 end
 local ok, err = pcall(dofile, root .. "collector.lua")
 assert(not ok and err == stop, tostring(err))
+
+-- Large tables use a 15 s scan. Publish rates only after a fresh scan.
+-- Simulate an nlbwmon outage, recovery and a second failure. No transition
+-- can import cumulative bytes already charged to the previous source.
+local real_read, real_cmd = common.readfile, common.run_cmd
+common.readfile = function(path)
+	if path:find("nf_conntrack_count", 1, true) then return "6000" end
+	return real_read(path)
+end
+common.run_cmd = function(cmd)
+	if cmd:find("accounting", 1, true) and (elapsed < 300 or elapsed >= 360) then
+		queries = queries + 1
+		return ""
+	end
+	if cmd:find("ss -tin", 1, true) then return "" end
+	return real_cmd(cmd)
+end
+files, elapsed, scans, queries = {}, 0, 0, 0
+common.sleep = function(interval)
+	local history = objects[files["/tmp/maofan-history.json"]]
+	if elapsed < 300 then
+		assert(history.accounting_source == "conntrack" and history.device_interval == 15)
+		assert(scans == math.floor(elapsed / 15) + 1 and queries == 1)
+		if elapsed >= 15 then
+			local rates = objects[files["/tmp/maofan-devices.json"]].devices[a]
+			assert(rates.rx == 1000 and rates.tx == 9, "no zeroes or spikes between slow scans")
+		end
+	elseif elapsed == 300 then
+		assert(history.accounting_source == "nlbwmon" and queries == 2)
+		local ledger = objects[files["/tmp/maofan-daily.json"]]
+		assert(ledger.days[ledger.today][a][1] == 300000, "settle the final interval on nlbwmon recovery")
+	elseif elapsed == 330 then
+		assert(objects[files["/tmp/maofan-devices.json"]].devices[a].rx == 10)
+		local ledger = objects[files["/tmp/maofan-daily.json"]]
+		assert(ledger.days[ledger.today][a][1] == 300300, "no historic nlbwmon bytes after the switch")
+	elseif elapsed == 360 then
+		assert(history.accounting_source == "conntrack" and scans == 25 and queries == 4)
+	elseif elapsed == 375 then
+		assert(objects[files["/tmp/maofan-devices.json"]].devices[a].rx == 1000)
+		error(stop)
+	end
+	elapsed = elapsed + interval
+	assert(elapsed <= 375)
+end
+ok, err = pcall(dofile, root .. "collector.lua")
+assert(not ok and err == stop, tostring(err))
+common.readfile, common.run_cmd = real_read, real_cmd
 
 -- With nlbwmon present, enable kernel counters only if a real connection
 -- lacks both byte fields and a usable nlbwmon total. Never write persistently.

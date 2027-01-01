@@ -59,7 +59,7 @@ def main():
 	args = parser.parse_args()
 	minify = not args.no_minify
 
-	ipks = sorted(args.dist.glob('*.ipk'))
+	ipks = sorted(p for p in args.dist.glob('*.ipk') if p.name.partition('_')[0] in builder.DEPS)
 	assert len(ipks) == 3, f'Expected 3 ipk packages, got {[p.name for p in ipks]}'
 	checksums = ''.join(f'{hashlib.sha256(pkg.read_bytes()).hexdigest()}  {pkg.name}\n' for pkg in ipks)
 	checksum_bytes = checksums.encode('ascii')

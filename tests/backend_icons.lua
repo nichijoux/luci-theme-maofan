@@ -2,7 +2,6 @@
 assert(_VERSION == "Lua 5.1")
 local root = "packages/maofan-data/root/usr/share/maofan/"
 package.path = root .. "?.lua;" .. package.path
-local original = assert(loadfile(root .. "common.lua"))()
 local exit_reply = {}
 local request, response, saved, cfg_values
 local mode = arg[1] or "save"
@@ -28,8 +27,7 @@ local function configure(values)
 			callback({ mac = cfg_values.mac, name = cfg_values.name, icon = cfg_values.icon })
 		end
 	end
-	local common = {}
-	for key, value in pairs(original) do common[key] = value end
+	local common = assert(loadfile(root .. "common.lua"))()
 	common.uci_cursor = function() return cfg end
 	common.read_stdin_json = function() return request end
 	common.json_encode = function(value) response = value; return "{}" end

@@ -27,6 +27,12 @@ for _, value in ipairs({ "", "bad", "2001:::1", "1::2::3", "1:2:3", "1:2:3:4:5:6
 end
 assert(ip.is_ipv6("::ffff:192.0.2.1") and not ip.is_ipv6("192.0.2.1"))
 assert(ip.is_link_local("FE80::1%eth0") and ip.is_link_local("febf::1") and not ip.is_link_local("fec0::1"))
+-- Cycle the bounded normalization cache and verify alias consistency.
+for i = 1, 2500 do
+	local suffix = string.format("%x", i)
+	eq(ip.normalize_ip("2001:0db8:0000:0000:0000:0000:0000:" .. suffix), "2001:db8::" .. suffix)
+end
+eq(ip.normalize_ip("::ffff:c000:280"), "192.0.2.128")
 local ct = require "conntrack_accounting"
 local clients = require "client_ips"
 local mac, other = "aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"

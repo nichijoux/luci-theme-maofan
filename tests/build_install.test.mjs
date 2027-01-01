@@ -164,6 +164,26 @@ function build(directory, out, epoch = '1700000000', extraArgs = []) {
 	return result;
 }
 
+test('a mixed output directory retains unrelated packages and a failed build leaves the prior release intact', t => {
+	const directory = buildFixture(t);
+	const out = join(directory, 'out');
+	mkdirSync(out);
+	const other = ipk(out, 'third-party', '2.0.0-r1');
+	const old = ipk(out, 'maofan-data', '1.2.3-r1');
+	const original = readFileSync(join(out, other));
+	assert.equal(build(directory, 'out').status, 0);
+	assert.deepEqual(readFileSync(join(out, other)), original);
+	assert.equal(existsSync(join(out, old)), false);
+	const manifest = readFileSync(join(out, 'SHA256SUMS'), 'utf8');
+	assert.equal(manifest.trim().split('\n').length, 3);
+	assert.ok(!manifest.includes(other));
+	const files = new Map(readdirSync(out).map(name => [name, readFileSync(join(out, name))]));
+	rmSync(join(directory, 'packages/luci-theme-maofan/src/theme-pages/crontab-ui.js'));
+	assert.notEqual(build(directory, 'out').status, 0);
+	assert.deepEqual(readdirSync(out), [...files.keys()]);
+	for (const [name, bytes] of files) assert.deepEqual(readFileSync(join(out, name)), bytes);
+});
+
 test('builder reads Makefile versions and produces byte-identical archives in separate output directories', t => {
 	const directory = buildFixture(t);
 	for (const out of ['first', 'second']) {

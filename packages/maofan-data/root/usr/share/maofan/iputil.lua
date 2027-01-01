@@ -3,12 +3,13 @@ local M = {}
 
 local function unwrap(ip)
 	if type(ip) ~= "string" then return nil end
+	if not ip:find("[%[%]%%%s]") then return ip end
 	ip = ip:match("^%s*(.-)%s*$")
 	if ip:sub(1, 1) == "[" then
 		ip = ip:match("^%[([^%]]+)%]$")
 		if not ip then return nil end
 	end
-	return (ip:gsub("%%[^%%]+$", "")):lower()
+	return (ip:gsub("%%[^%%]+$", ""))
 end
 
 local function ipv4(ip)
@@ -25,7 +26,6 @@ local function ipv4(ip)
 end
 
 local function groups(ip)
-	ip = unwrap(ip)
 	if not ip or not ip:find(":", 1, true) then return nil end
 	if ip:find(".", 1, true) then
 		local prefix, tail = ip:match("^(.*:)([^:]+)$")
@@ -34,7 +34,7 @@ local function groups(ip)
 		ip = prefix .. string.format("%x:%x", v4[1] * 256 + v4[2], v4[3] * 256 + v4[4])
 	end
 	if ip:find("[^%x:]") then return nil end
-	local left, right = ip:match("^(.-)::(.-)$")
+	local gap = ip:find("::", 1, true)
 	local out = {}
 	local function append(part)
 		if part == "" then return true end
@@ -45,10 +45,10 @@ local function groups(ip)
 		end
 		return true
 	end
-	if left then
-		if not append(left) then return nil end
+	if gap then
+		if not append(ip:sub(1, gap - 1)) then return nil end
 		local nleft = #out
-		if not append(right) then return nil end
+		if not append(ip:sub(gap + 2)) then return nil end
 		local zeros = 8 - #out
 		if zeros < 1 then return nil end
 		for _ = 1, zeros do table.insert(out, nleft + 1, 0) end
@@ -59,7 +59,7 @@ local function groups(ip)
 end
 
 function M.expand_ipv6(ip)
-	local g = groups(ip)
+	local g = groups(unwrap(ip))
 	if not g then return nil end
 	local out = {}
 	for i = 1, 8 do out[i] = string.format("%04x", g[i]) end
@@ -72,46 +72,58 @@ local function mapped(g)
 	return string.format("%d.%d.%d.%d", math.floor(g[7] / 256), g[7] % 256, math.floor(g[8] / 256), g[8] % 256)
 end
 
-local function compress_groups(g)
+local function compressed(g, keep_mapped)
 	local v4 = mapped(g)
-	if v4 then return "::ffff:" .. v4 end
-	local best_start, best_len, i = nil, 1, 1
-	while i <= 8 do
-		if g[i] == 0 then
-			local start = i
-			while i <= 8 and g[i] == 0 do i = i + 1 end
-			if i - start > best_len then best_start, best_len = start, i - start end
-		else i = i + 1 end
+	if v4 then return keep_mapped and "::ffff:" .. v4 or v4 end
+	local start, longest, run = nil, 1, 0
+	for i = 1, 8 do
+		run = g[i] == 0 and run + 1 or 0
+		if run > longest then start, longest = i - run + 1, run end
+		g[i] = string.format("%x", g[i])
 	end
-	local words = {}
-	for n = 1, 8 do words[n] = string.format("%x", g[n]) end
-	if not best_start then return table.concat(words, ":") end
-	return table.concat(words, ":", 1, best_start - 1) .. "::" .. table.concat(words, ":", best_start + best_len, 8)
+	if not start then return table.concat(g, ":") end
+	return table.concat(g, ":", 1, start - 1) .. "::" .. table.concat(g, ":", start + longest, 8)
 end
 
 function M.compress_ipv6(ip)
-	local g = groups(ip)
-	return g and compress_groups(g) or nil
+	local g = groups(unwrap(ip))
+	return g and compressed(g, true) or nil
 end
 
-function M.normalize_ip(ip)
-	ip = unwrap(ip)
+-- Conntrack repeats endpoints within and across flows. Bound the cache in
+-- the long-running collector, including on networks with high address churn.
+local canonical, slots, cursor = {}, {}, 1
+function M.normalize_ip(raw)
+	if type(raw) ~= "string" then return nil end
+	local cached = canonical[raw]
+	if cached then return cached end
+	local ip = unwrap(raw)
 	if not ip then return nil end
-	local v4 = ipv4(ip)
-	if v4 then return table.concat(v4, ".") end
-	-- Mapped sockets and their native IPv4 conntrack tuples share one key.
-	local g = groups(ip)
-	if not g then return nil end
-	return mapped(g) or compress_groups(g)
+	if ip:find(":", 1, true) then
+		local g = groups(ip)
+		if not g then return nil end
+		ip = compressed(g)
+	else
+		local v4 = ipv4(ip)
+		if not v4 then return nil end
+		ip = table.concat(v4, ".")
+	end
+	if #raw <= 96 then
+		if slots[cursor] then canonical[slots[cursor]] = nil end
+		canonical[raw], slots[cursor] = ip, raw
+		cursor = cursor % 1024 + 1
+	end
+	return ip
 end
 
 function M.is_ipv6(ip)
-	return groups(ip) ~= nil
+	local addr = unwrap(ip)
+	return addr ~= nil and addr:find(":", 1, true) ~= nil and M.normalize_ip(addr) ~= nil
 end
 
 function M.is_link_local(ip)
-	local g = groups(ip)
-	return g ~= nil and g[1] >= 0xfe80 and g[1] <= 0xfebf
+	local addr = M.normalize_ip(ip)
+	return addr ~= nil and addr:match("^fe[89ab]%x:") ~= nil
 end
 
 return M

@@ -6,7 +6,7 @@ local common = require "common"
 
 local M = {}
 
-local DEFAULT_UPDATE_URL = "https://github.com/nichijoux/luci-theme-maofan/releases/latest"
+local DEFAULT_UPDATE_URL = common.DEFAULT_UPDATE_URL
 local STATUS_PATH = "/tmp/maofan-update-status.json"
 local STATUS_TMP = "/tmp/maofan-update-status.json.new"
 local LOCK_DIR = "/tmp/maofan-update.lock"
@@ -37,20 +37,7 @@ local ACTIVE_STATES = {
 	installing = true
 }
 
-function M.resolve_update_url(raw)
-	local url = common.trim(tostring(raw or ""))
-	local lower = url:lower()
-	if #url == 0
-		or not lower:match("^https?://")
-		or lower:match("^https?://[^/]*mao%.fan/")
-		or lower:match("^https?://api%.github%.com/repos/nichijoux/luci%-theme%-maofan/releases/latest/?$")
-		or lower:match("^https?://github%.com/nichijoux/luci%-theme%-maofan/releases/latest/?$")
-		or lower:find("huladabang/luci-theme-maofan", 1, true)
-	then
-		return DEFAULT_UPDATE_URL
-	end
-	return url
-end
+M.resolve_update_url = common.resolve_update_url
 
 function M.parse_version(raw)
 	if type(raw) ~= "string" then

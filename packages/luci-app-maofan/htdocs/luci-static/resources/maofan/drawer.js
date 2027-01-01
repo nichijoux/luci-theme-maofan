@@ -80,7 +80,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	var isOpen = false;
 	var currentMac = null;
 	var currentData = null;
-	var editOpen = false;
+	var editOpen = false, editVersion = 0;
 	var selectedIcon = 'auto';
 	var saving = false;
 	var chartMode = 'realtime'; // 'realtime' | 'daily'
@@ -382,6 +382,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	}
 
 	function toggleEdit(show) {
+		var version = ++editVersion;
 		editOpen = !!show;
 		if (editOpen && staticPanel.isOpen())
 			staticPanel.toggle(false);
@@ -394,7 +395,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			editNameInput.placeholder = '输入名称（留空恢复：' + (c.hostname || c.mac) + '）';
 			selectedIcon = c.icon || 'auto';
 			updateIconPickerSelection();
-			setTimeout(function() { editNameInput.focus(); }, 50);
+			setTimeout(function() { if (version === editVersion && editOpen) editNameInput.focus(); }, 50);
 		}
 	}
 
@@ -413,12 +414,13 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 
 	async function persistDeviceChoice(item, nextCustomName, nextIcon, prevCustomName, prevIcon, prevDisplayName, allowUndo) {
 		var mac = item.client.mac;
-		var nextFallback = !nextCustomName ? prevDisplayName : '';
-		applyLocalDevicePatch(item, nextCustomName, nextIcon, nextFallback);
-		var res = await api.deviceSave(mac, nextCustomName, nextIcon);
-		if (!res || !res.ok) {
+		applyLocalDevicePatch(item, nextCustomName, nextIcon, prevCustomName ? null : prevDisplayName);
+		try {
+			var res = await api.deviceSave(mac, nextCustomName, nextIcon);
+			if (!res || !res.ok) throw Error((res && res.error) || '保存失败');
+		} catch (error) {
 			applyLocalDevicePatch(item, prevCustomName, prevIcon, prevDisplayName);
-			throw Error((res && res.error) || '保存失败');
+			throw error;
 		}
 		if (callbacks && callbacks.onSaved)
 			callbacks.onSaved();
@@ -443,6 +445,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		if (!currentData || saving)
 			return;
 		var item = currentData;
+		var version = editVersion;
 		var prevCustomName = item.client.custom_name || '';
 		var prevDisplayName = item.client.name || item.client.hostname || item.client.ip || item.client.mac;
 		var prevIcon = item.client.icon || 'auto';
@@ -454,8 +457,9 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		editErrorEl.style.display = 'none';
 		try {
 			await persistDeviceChoice(item, nextCustomName, nextIcon, prevCustomName, prevIcon, prevDisplayName, true);
-			toggleEdit(false);
+			if (version === editVersion) toggleEdit(false);
 		} catch (e) {
+			if (version !== editVersion) return;
 			setText(editErrorEl, '保存失败：' + (e.message || e));
 			editErrorEl.style.display = '';
 		} finally {

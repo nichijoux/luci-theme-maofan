@@ -173,7 +173,7 @@ test('UX principles browser suite: skeleton/error recovery, command palette, int
 		});
 		server.listen(0, '127.0.0.1');
 		await once(server, 'listening');
-		t.after(() => new Promise(resolve => server.close(resolve)));
+		t.after(() => { server.close(); server.closeAllConnections(); });
 
 		const profile = mkdtempSync(join(tmpdir(), 'maofan-ux-browser-'));
 		const session = await openBrowser({

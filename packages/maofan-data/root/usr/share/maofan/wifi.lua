@@ -1,6 +1,12 @@
 -- Safe iwinfo backends and CLI decoding, compatible with Lua 5.1.
 local common = require "common"
 local M = {}
+
+function M.band(frequency)
+	local mhz = tonumber(frequency) or 0
+	if mhz >= 5925 then return "6 GHz" end
+	return mhz >= 4900 and "5 GHz" or "2.4 GHz"
+end
 local MAX_RADIOS, MAX_STATIONS = 128, 1024
 
 function M.mode(value)

@@ -26,50 +26,47 @@ local function bit_or(a, b)
 	return r
 end
 
-local function read_netdev_port(dev, label, role, media)
-	local carrier = common.read_num("/sys/class/net/" .. dev .. "/carrier")
-	local up = (carrier == 1)
-	local speed = up and common.read_num("/sys/class/net/" .. dev .. "/speed") or nil
-	if speed ~= nil and speed <= 0 then speed = nil end
-	local duplex = up and common.read_str("/sys/class/net/" .. dev .. "/duplex") or nil
-	return common.obj({
-		name = dev,
-		label = label,
-		role = role,
-		media = media or "rj45",
-		up = up,
-		speed = speed,
-		duplex = duplex
-	})
+local function port(name, label, role, media)
+	return common.obj({ name = name, label = label, role = role, media = media or "rj45" })
 end
 
-local function read_switch_links(swname)
-	local links = {}
-	if #swname > 32 or not swname:match("^[A-Za-z0-9_.%-]+$") then return links end
-	local out = common.cached("swconfig-" .. swname, 12, nil, function()
-		return common.run_cmd("/sbin/swconfig dev " .. swname .. " show 2>/dev/null", 65536)
-	end)
-	if #out == 0 then return links end
-	local cur = nil
-	for _, line in ipairs(common.split_lines(out)) do
-		local pm = line:match("^Port%s+(%d+):")
-		if pm then
-			cur = tonumber(pm)
-		elseif cur ~= nil then
-			local lstate = line:match("link:.*link:(%a+)")
-			if lstate == "up" or lstate == "down" then
-				local up = (lstate == "up")
-				local spd = up and tonumber(line:match("speed:(%d+)base")) or nil
-				local duplex = nil
-				if up then
-					if line:find("full-duplex", 1, true) then duplex = "full"
-					elseif line:find("half-duplex", 1, true) then duplex = "half" end
+local function read_switch_links(sw)
+	if #sw > 32 or not sw:match("^[%w_.%-]+$") then return {} end
+	return common.cached("swconfig-" .. sw, 12, "links-v2", function()
+		local out = common.run_cmd("/sbin/swconfig dev " .. sw .. " show 2>/dev/null", 65536)
+		local links, current = common.obj()
+		for line in out:gmatch("[^\r\n]+") do
+			local num = line:match("^Port%s+(%d+):")
+			if num then
+				current = num
+			elseif current then
+				local state = line:match("link:.*link:(%a+)")
+				if state == "up" or state == "down" then
+					local up = state == "up"
+					links[current] = {
+						up = up, speed = up and tonumber(line:match("speed:(%d+)base") or "") or nil,
+						duplex = up and (line:match("(full)%-duplex") or line:match("(half)%-duplex")) or nil
+					}
 				end
-				links[cur] = { up = up, speed = spd, duplex = duplex }
 			end
 		end
+		return links
+	end)
+end
+
+local function refresh(port, switches)
+	local sw, num = port.name:match("^([%w_.%-]+):p(%d+)$")
+	if sw then
+		switches[sw] = switches[sw] or read_switch_links(sw)
+		local live = switches[sw][num] or {}
+		port.up, port.speed, port.duplex = live.up == true, live.speed, live.duplex
+	else
+		local path = "/sys/class/net/" .. port.name .. "/"
+		port.up = common.read_num(path .. "carrier") == 1
+		local speed = port.up and common.read_num(path .. "speed")
+		port.speed = speed and speed > 0 and speed or nil
+		port.duplex = port.up and common.read_str(path .. "duplex") or nil
 	end
-	return links
 end
 
 local function is_physical_wired_dev(name, switch_cpu_devs)
@@ -158,14 +155,14 @@ local function collect_ports(cfg, wans, lan_status, uplink_role)
 			local wan_dev = resolve_wan_phys(w)
 			if type(wan_dev) == "string" and not seen[wan_dev] and common.fs_access("/sys/class/net/" .. wan_dev .. "/carrier") and not switch_cpu_devs[wan_dev] then
 				local label = (wan_count > 1) and w.label or "WAN"
-				ports[#ports + 1] = read_netdev_port(wan_dev, label, "wan", "rj45")
+				ports[#ports + 1] = port(wan_dev, label, "wan", "rj45")
 				seen[wan_dev] = true
 			end
 		end
 		if #ports == 0 and type(board_cfg) == "table" and type(board_cfg.network) == "table" and type(board_cfg.network.wan) == "table" then
 			local fallback_wan = wan_mod.strip_vlan(board_cfg.network.wan.device)
 			if type(fallback_wan) == "string" and common.fs_access("/sys/class/net/" .. fallback_wan .. "/carrier") and not switch_cpu_devs[fallback_wan] then
-				ports[#ports + 1] = read_netdev_port(fallback_wan, "WAN", "wan", "rj45")
+				ports[#ports + 1] = port(fallback_wan, "WAN", "wan", "rj45")
 				seen[fallback_wan] = true
 			end
 		end
@@ -184,8 +181,7 @@ local function collect_ports(cfg, wans, lan_status, uplink_role)
 	if type(lan_dev) == "string" and #lan_dev <= 32 and lan_dev:match("^[A-Za-z0-9_%-]+$") then
 		if common.fs_access("/sys/class/net/" .. lan_dev .. "/brif") then
 			for _, p in ipairs(common.glob("/sys/class/net/" .. lan_dev .. "/brif/*")) do
-				local segs = common.split_sep(p, "/")
-				add_lan_port(segs[#segs])
+				add_lan_port(p:match("[^/]+$"))
 			end
 		else
 			add_lan_port(lan_dev)
@@ -198,21 +194,13 @@ local function collect_ports(cfg, wans, lan_status, uplink_role)
 				end
 			end)
 			-- 21.02 legacy interface.lan.ifname fallback
-			local lan_ifname = cfg:get("network", "lan", "ifname")
-			if type(lan_ifname) == "table" then
-				for _, p in ipairs(lan_ifname) do add_lan_port(p) end
-			elseif type(lan_ifname) == "string" then
-				for _, p in ipairs(common.split_ws(lan_ifname)) do add_lan_port(p) end
-			end
+			local ifname = cfg:get("network", "lan", "ifname")
+			for _, name in ipairs(type(ifname) == "table" and ifname or common.split_ws(ifname)) do add_lan_port(name) end
 		end
 	end
 
 	for _, path in ipairs(common.glob("/sys/class/net/*/carrier")) do
-		local segs = common.split_sep(path, "/")
-		local name = segs[5]
-		if name and name:match("^lan%d+$") then
-			add_lan_port(name)
-		end
+		add_lan_port(path:match("/(lan%d+)/carrier$"))
 	end
 
 	if #dsa_lans == 0 and type(board_cfg) == "table" and type(board_cfg.network) == "table" and type(board_cfg.network.lan) == "table" then
@@ -236,17 +224,16 @@ local function collect_ports(cfg, wans, lan_status, uplink_role)
 		local m = devname:match("^lan(%d+)$")
 		local label = m and ("LAN" .. m) or ("LAN (" .. devname .. ")")
 		if m and tonumber(m) > max_lan_num then max_lan_num = tonumber(m) end
-		ports[#ports + 1] = read_netdev_port(devname, label, "lan", "rj45")
+		ports[#ports + 1] = port(devname, label, "lan", "rj45")
 	end
 
 	-- 3. External swconfig switch ports
 	if type(board_cfg) == "table" and type(board_cfg.switch) == "table" and common.fs_access("/sbin/swconfig", "x") then
 		for sw, swcfg in pairs(board_cfg.switch) do
-			local links = read_switch_links(sw)
 			local mask = sfp_masks[sw] or 0
 			local sw_ports = {}
 			for _, p in ipairs((type(swcfg) == "table" and swcfg.ports) or {}) do
-				if type(p) == "table" and type(p.device) ~= "string" and p.num ~= nil then
+				if type(p) == "table" and type(p.device) ~= "string" and tonumber(p.num) then
 					sw_ports[#sw_ports + 1] = p
 				end
 			end
@@ -264,16 +251,7 @@ local function collect_ports(cfg, wans, lan_status, uplink_role)
 					max_lan_num = max_lan_num + 1
 					label = "LAN" .. tostring(max_lan_num)
 				end
-				local st = links[pnum] or { up = false, speed = nil, duplex = nil }
-				ports[#ports + 1] = common.obj({
-					name = sw .. ":p" .. tostring(pnum),
-					label = label,
-					role = role,
-					media = is_sfp and "sfp" or "rj45",
-					up = st.up and true or false,
-					speed = st.speed,
-					duplex = st.duplex
-				})
+				ports[#ports + 1] = port(sw .. ":p" .. pnum, label, role, is_sfp and "sfp" or "rj45")
 			end
 		end
 	end
@@ -282,107 +260,63 @@ local function collect_ports(cfg, wans, lan_status, uplink_role)
 end
 
 local function collect_usb_ports()
-	local hubs = {}
-	local attached = {}
-	for _, p in ipairs(common.glob("/sys/bus/usb/devices/*")) do
-		local segs = common.split_sep(p, "/")
-		local name = segs[#segs]
-		if name and not name:find(":", 1, true) then
-			local desc = common.cached("usb-device-" .. name, 300, common.read_str(p .. "/devnum"), function()
-				local cls = common.read_str(p .. "/bDeviceClass")
+	local usb2, usb3, count, attached, first = 0, 0, 0, {}
+	for _, path in ipairs(common.glob("/sys/bus/usb/devices/*")) do
+		local name = path:match("[^/]+$") or ""
+		local hub, slot = name:match("^usb%d+$"), tonumber(name:match("^%d+%-(%d+)") or "")
+		if (hub or slot) and not name:find(":", 1, true) then
+			local desc = common.cached("usb-device-" .. name, 300, common.read_str(path .. "/devnum"), function()
+				local cls = common.read_str(path .. "/bDeviceClass")
 				if not cls then return nil end
-				return { class = cls, maxchild = common.read_num(p .. "/maxchild"),
-					product = common.read_str(p .. "/product"), manufacturer = common.read_str(p .. "/manufacturer") }
+				return { class = cls, maxchild = common.read_num(path .. "/maxchild"),
+					product = common.read_str(path .. "/product"), manufacturer = common.read_str(path .. "/manufacturer") }
 			end) or {}
-			local cls = desc.class
-			if cls then
-				local spd = common.read_num(p .. "/speed")
-				if name:match("^usb%d+$") then
-					local mc = desc.maxchild or 1
-					hubs[#hubs + 1] = { name = name, bus = tonumber(name:sub(4)) or 0, speed = spd or 480, maxchild = mc > 0 and mc or 1 }
-				elseif name:match("^%d+%-%d+") then
-					if cls ~= "09" then
-						local bus_s, rest = name:match("^(%d+)%-(.+)$")
-						local port_s = rest and rest:match("^(%d+)") or "1"
-						local prod = desc.product
-						local mfg = desc.manufacturer
-						local label
-						if prod then
-							if mfg and not prod:lower():find(mfg:lower(), 1, true) then
-								label = mfg .. " " .. prod
-							else
-								label = prod
-							end
-						else
-							label = mfg or ("USB 设备 " .. name)
-						end
-						attached[#attached + 1] = {
-							name = name,
-							bus = tonumber(bus_s) or 0,
-							port_num = tonumber(port_s) or 1,
-							speed = spd or 480,
-							product = label
-						}
-					end
-				end
+			if desc.class and hub then
+				local ports = math.max(1, desc.maxchild or 1)
+				if (common.read_num(path .. "/speed") or 480) >= 5000 then usb3 = math.max(usb3, ports)
+				else usb2 = math.max(usb2, ports) end
+			elseif desc.class and desc.class ~= "09" then
+				local prod, mfg = desc.product, desc.manufacturer
+				if prod and mfg and not prod:lower():find(mfg:lower(), 1, true) then prod = mfg .. " " .. prod end
+				local device = { speed = common.read_num(path .. "/speed") or 480,
+					product = prod or mfg or ("USB 设备 " .. name) }
+				count, first = count + 1, first or device
+				attached[slot] = attached[slot] or device
 			end
 		end
 	end
-	if #hubs == 0 then return common.arr() end
-
-	local max_usb3, max_usb2, has_usb3 = 0, 0, false
-	for _, h in ipairs(hubs) do
-		if h.speed >= 5000 then
-			has_usb3 = true
-			if h.maxchild > max_usb3 then max_usb3 = h.maxchild end
-		else
-			if h.maxchild > max_usb2 then max_usb2 = h.maxchild end
-		end
-	end
-	local slot_count = (max_usb3 > 0) and max_usb3 or max_usb2
-	if slot_count < #attached then slot_count = #attached end
-	if slot_count > 4 then slot_count = 4 end
-
 	local result = common.arr()
-	for i = 1, slot_count do
-		local dev_found = nil
-		for _, a in ipairs(attached) do
-			if a.port_num == i then dev_found = a; break end
+	if usb2 + usb3 == 0 then return result end
+	local slots = math.min(4, math.max(count, usb3 > 0 and usb3 or usb2))
+	local generation = usb3 > 0 and "USB 3.0" or "USB 2.0"
+	for i = 1, slots do
+		local device = attached[i] or (slots == 1 and first or nil)
+		local item = port("usb" .. i, slots == 1 and generation or "USB " .. i, "usb", "usb")
+		item.up, item.usb_gen = device ~= nil, generation
+		if device then
+			item.speed, item.product = device.speed, device.product
+			item.usb_gen = device.speed >= 5000 and "USB 3.0" or "USB 2.0"
 		end
-		if not dev_found and slot_count == 1 and #attached > 0 then
-			dev_found = attached[1]
-		end
-		local gen_label = has_usb3 and "USB 3.0" or "USB 2.0"
-		result[#result + 1] = common.obj({
-			name = "usb" .. tostring(i),
-			label = (slot_count == 1) and gen_label or ("USB " .. tostring(i)),
-			role = "usb",
-			media = "usb",
-			up = dev_found ~= nil,
-			speed = dev_found and dev_found.speed or nil,
-			usb_gen = dev_found and ((dev_found.speed >= 5000) and "USB 3.0" or "USB 2.0") or gen_label,
-			product = dev_found and dev_found.product or nil
-		})
+		result[i] = item
 	end
 	return result
 end
 
 local function collect(cfg, wans, lan_status, uplink_role)
-	local signature = { uplink_role, lan_status.l3_device, common.readfile("/etc/config/network") or "" }
-	for _, w in ipairs(wans or {}) do
-		signature[#signature + 1] = { w.name, w.label, w.phys_device, w.device }
-	end
-	local ports = common.cached("port-map", 300, common.json_encode(signature), function()
-		return collect_ports(cfg, wans, lan_status, uplink_role)
-	end)
-	-- Cached descriptors retain topology; each request refreshes only live link attributes.
-	for _, p in ipairs(ports) do
-		local sw, num = p.name:match("^([A-Za-z0-9_.%-]+):p(%d+)$")
-		local live
-		if sw then live = read_switch_links(sw)[tonumber(num)] or { up = false }
-		else live = read_netdev_port(p.name, p.label, p.role, p.media) end
-		p.up, p.speed, p.duplex = live.up, live.speed, live.duplex
-	end
+	-- Cache topology only. Never copy the full network configuration into
+	-- the cache signature. Without a reliable file stamp, rediscover it.
+	local stamp = common.file_stamp("/etc/config/network")
+	local function discover() return collect_ports(cfg, wans, lan_status, uplink_role) end
+	local ports
+	if stamp then
+		local signature = { stamp, uplink_role or "", lan_status.l3_device or lan_status.device or "" }
+		for _, w in ipairs(wans or {}) do
+			signature[#signature + 1] = { w.name, w.label or "", w.phys_device or "", w.device or "" }
+		end
+		ports = common.cached("port-map", 300, common.json_encode(signature), discover)
+	else ports = discover() end
+	local switches = {}
+	for _, item in ipairs(ports) do refresh(item, switches) end
 	return common.arr(ports), collect_usb_ports()
 end
 

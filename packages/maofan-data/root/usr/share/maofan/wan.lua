@@ -3,47 +3,25 @@ local common = require "common"
 local iputil = require "iputil"
 local M = {}
 
-local function normalize_list(val)
+local function normalize_list(value)
 	local out = {}
-	if type(val) == "table" then
-		for _, item in ipairs(val) do
-			if type(item) == "string" then
-				for part in common.trim(item):gmatch("[^ \t\r\n,]+") do
-					if #part > 0 then
-						out[#out + 1] = part
-					end
-				end
-			end
-		end
-	elseif type(val) == "string" then
-		for part in common.trim(val):gmatch("[^ \t\r\n,]+") do
-			if #part > 0 then
-				out[#out + 1] = part
-			end
+	for _, item in ipairs(type(value) == "table" and value or { value }) do
+		if type(item) == "string" then
+			for part in item:gmatch("[^ \t\r\n,]+") do out[#out + 1] = part end
 		end
 	end
 	return out
 end
 
-function M.parse_wan_config(raw_val)
-	local tokens = normalize_list(raw_val)
-	local names = {}
-	local seen = {}
-	for _, tok in ipairs(tokens) do
-		if tok:lower() == "auto" then
-			return { mode = "auto", names = {} }
-		end
-		if common.valid_wan_token(tok) then
-			if not seen[tok] then
-				seen[tok] = true
-				names[#names + 1] = tok
-			end
+function M.parse_wan_config(value)
+	local names, seen = {}, {}
+	for _, name in ipairs(normalize_list(value)) do
+		if name:lower() == "auto" then return { mode = "auto", names = {} } end
+		if not seen[name] and common.valid_wan_token(name) then
+			names[#names + 1], seen[name] = name, true
 		end
 	end
-	if #names == 0 then
-		return { mode = "auto", names = {} }
-	end
-	return { mode = "explicit", names = names }
+	return { mode = #names == 0 and "auto" or "explicit", names = names }
 end
 
 function M.strip_vlan(dev)
@@ -75,138 +53,75 @@ function M.extract_gateway(st)
 	return nil
 end
 
+local function companions(value)
+	if type(value) ~= "table" then return {} end
+	return (#value > 0 or not next(value)) and value or { value }
+end
+
 function M.extract_dns(st, st6_list)
-	local out = common.arr()
-	local seen = {}
-	local sources = {}
-	if type(st) == "table" and type(st["dns-server"]) == "table" then
-		sources[#sources + 1] = st["dns-server"]
-	end
-	if type(st6_list) == "table" then
-		if #st6_list > 0 then
-			for _, s6 in ipairs(st6_list) do
-				if type(s6) == "table" and type(s6["dns-server"]) == "table" then
-					sources[#sources + 1] = s6["dns-server"]
-				end
-			end
-		elseif type(st6_list["dns-server"]) == "table" then
-			sources[#sources + 1] = st6_list["dns-server"]
-		end
-	end
-	for _, src in ipairs(sources) do
-		for _, d in ipairs(src) do
-			if type(d) == "string" and #d > 0 and not seen[d] then
-				seen[d] = true
-				out[#out + 1] = d
+	local out, seen = common.arr(), {}
+	local function add(item)
+		local dns = type(item) == "table" and item["dns-server"]
+		if type(dns) ~= "table" then return end
+		for _, server in ipairs(dns) do
+			if type(server) == "string" and server ~= "" and not seen[server] then
+				seen[server], out[#out + 1] = true, server
 			end
 		end
 	end
+	add(st)
+	for _, item in ipairs(companions(st6_list)) do add(item) end
 	return out
 end
 
 function M.is_global_ipv6(addr)
-	if type(addr) ~= "string" or #addr == 0 then
-		return false
-	end
-	return addr:lower():match("^[23]%x%x%x:") ~= nil
+	return type(addr) == "string" and addr:match("^[23]%x%x%x:") ~= nil
 end
 
 function M.pick_ipv6_entry(list, with_mask)
-	if type(list) ~= "table" then
-		return nil
-	end
+	if type(list) ~= "table" then return nil end
 	for _, item in ipairs(list) do
-		if type(item) == "table" then
-			local addr = iputil.normalize_ip(item.address)
-			if M.is_global_ipv6(addr) then
-				if with_mask and item.mask ~= nil then
-					return addr .. "/" .. tostring(item.mask)
-				end
-				return addr
-			end
+		local addr = type(item) == "table" and iputil.normalize_ip(item.address)
+		if M.is_global_ipv6(addr) then
+			return with_mask and item.mask ~= nil and addr .. "/" .. tostring(item.mask) or addr
 		end
 	end
-	return nil
 end
 
-function M.parse_kernel_global_ipv6(raw_out)
-	if type(raw_out) ~= "string" or #raw_out == 0 then
-		return nil
-	end
-	local fallback = nil
-	for _, line in ipairs(common.split_lines(raw_out)) do
-		local addr, _, rest = line:match("inet6%s+([0-9a-fA-F:]+)/(%d+)%s+scope%s+global(.*)")
-		if addr and M.is_global_ipv6(addr) then
-			local flags = (rest or ""):lower()
-			local deprecated = flags:find("deprecated", 1, true) ~= nil
-			local temporary = flags:find("temporary", 1, true) ~= nil
-			if not deprecated and not temporary then
-				return addr
-			end
-			if not fallback and not deprecated then
-				fallback = addr
-			elseif not fallback then
-				fallback = addr
-			end
+function M.parse_kernel_global_ipv6(output)
+	if type(output) ~= "string" then return nil end
+	local temporary, deprecated
+	for line in output:gmatch("[^\r\n]+") do
+		local addr, flags = line:match("inet6%s+([%x:]+)/%d+%s+scope%s+global(.*)")
+		if M.is_global_ipv6(addr) then
+			flags = flags:lower()
+			if flags:find("deprecated", 1, true) then deprecated = deprecated or addr
+			elseif flags:find("temporary", 1, true) then temporary = temporary or addr
+			else return addr end
 		end
 	end
-	return fallback
+	return temporary or deprecated
 end
 
 function M.extract_ipv6(st, st6_list, kernel_v6_addr, lan_pd_fallback)
-	local list6 = {}
-	if type(st6_list) == "table" then
-		if #st6_list > 0 then
-			list6 = st6_list
-		elseif st6_list.interface or st6_list["ipv6-address"] or st6_list["ipv6-prefix"] then
-			list6 = { st6_list }
+	local addr, prefix
+	local function pick(item)
+		if type(item) ~= "table" then return end
+		addr = addr or M.pick_ipv6_entry(item["ipv6-address"])
+		prefix = prefix or M.pick_ipv6_entry(item["ipv6-prefix"], true)
+			or M.pick_ipv6_entry(item["ipv6-prefix-assignment"], true)
+	end
+	-- Keep the original priority, preferring active IPv6 companions.
+	local list = companions(st6_list)
+	for _, active in ipairs({ true, false }) do
+		for _, item in ipairs(list) do
+			if type(item) == "table" and (not not item.up) == active then pick(item) end
 		end
 	end
-
-	local ordered6 = {}
-	for _, s6 in ipairs(list6) do
-		if type(s6) == "table" and s6.up then
-			ordered6[#ordered6 + 1] = s6
-		end
-	end
-	for _, s6 in ipairs(list6) do
-		if type(s6) == "table" and not s6.up then
-			ordered6[#ordered6 + 1] = s6
-		end
-	end
-
-	local ipv6_addr = nil
-	local ipv6_prefix = nil
-	for _, s6 in ipairs(ordered6) do
-		if not ipv6_addr then
-			ipv6_addr = M.pick_ipv6_entry(s6["ipv6-address"], false)
-		end
-		if not ipv6_prefix then
-			ipv6_prefix = M.pick_ipv6_entry(s6["ipv6-prefix"], true) or
-				M.pick_ipv6_entry(s6["ipv6-prefix-assignment"], true)
-		end
-	end
-	if type(st) == "table" then
-		if not ipv6_addr then
-			ipv6_addr = M.pick_ipv6_entry(st["ipv6-address"], false)
-		end
-		if not ipv6_prefix then
-			ipv6_prefix = M.pick_ipv6_entry(st["ipv6-prefix"], true) or
-				M.pick_ipv6_entry(st["ipv6-prefix-assignment"], true)
-		end
-	end
-	if not ipv6_addr and M.is_global_ipv6(kernel_v6_addr) then
-		ipv6_addr = iputil.normalize_ip(kernel_v6_addr)
-	end
-	if not ipv6_prefix and type(lan_pd_fallback) == "string" and #lan_pd_fallback > 0 then
-		ipv6_prefix = lan_pd_fallback
-	end
-
-	return {
-		ipv6 = ipv6_addr or ipv6_prefix,
-		ipv6_addr = ipv6_addr,
-		ipv6_prefix = ipv6_prefix
-	}
+	pick(st)
+	if not addr and M.is_global_ipv6(kernel_v6_addr) then addr = iputil.normalize_ip(kernel_v6_addr) end
+	if not prefix and type(lan_pd_fallback) == "string" and lan_pd_fallback ~= "" then prefix = lan_pd_fallback end
+	return { ipv6 = addr or prefix, ipv6_addr = addr, ipv6_prefix = prefix }
 end
 
 function M.format_wan_label(name, total_count)
@@ -443,14 +358,7 @@ function M.lan_devices(primary, dump_list, cfg)
 	return devices, table.concat(names, ",")
 end
 
-function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
-	local list = type(dump_list) == "table" and dump_list or {}
-	local by_name = {}
-	for _, item in ipairs(list) do
-		if type(item) == "table" and type(item.interface) == "string" and #item.interface > 0 then
-			by_name[item.interface] = item
-		end
-	end
+local function automatic_wans(list, by_name, fw_zones)
 	local lan_nets, wan_zone_nets = zone_networks(fw_zones)
 
 	local raw_candidates, cand_set = {}, {}
@@ -502,58 +410,49 @@ function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
 			auto_names[#auto_names + 1] = n
 		end
 	end
-	if #auto_names == 0 and #non_v6_names > 0 then
-		auto_names = non_v6_names
+	return #auto_names > 0 and auto_names or non_v6_names
+end
+
+function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
+	local list = type(dump_list) == "table" and dump_list or {}
+	local by_name = {}
+	for _, item in ipairs(list) do
+		if type(item) == "table" and type(item.interface) == "string" and #item.interface > 0 then
+			by_name[item.interface] = item
+		end
 	end
 
 	local parsed = M.parse_wan_config(cfg_wan)
-	local explicit_lan = (parsed.mode == "explicit" and #parsed.names == 1 and parsed.names[1] == "lan")
-	local allow_bypass_fallback = (parsed.mode == "auto") or
-		(parsed.mode == "explicit" and #parsed.names == 1 and parsed.names[1] == "wan")
-
+	local single = #parsed.names == 1 and parsed.names[1]
+	local auto = parsed.mode == "auto" or single == "wan"
 	local selected_names = {}
-	if parsed.mode == "auto" then
-		for i = 1, #auto_names do selected_names[i] = auto_names[i] end
-	elseif #parsed.names == 1 and parsed.names[1] == "wan" then
-		local wan_in_auto = false
-		for _, n in ipairs(auto_names) do
-			if n == "wan" then wan_in_auto = true; break end
+	if not auto then
+		for _, name in ipairs(parsed.names) do
+			if by_name[name] then selected_names[#selected_names + 1] = name end
 		end
-		if not by_name["wan"] or (not by_name["wan"].up and #auto_names > 0) then
-			for i = 1, #auto_names do selected_names[i] = auto_names[i] end
-		elseif #auto_names > 1 and wan_in_auto then
-			for i = 1, #auto_names do selected_names[i] = auto_names[i] end
-		else
-			selected_names = { "wan" }
-		end
-	else
-		local seen_sel = {}
-		for _, n in ipairs(parsed.names) do
-			if by_name[n] and not seen_sel[n] then
-				seen_sel[n] = true
-				selected_names[#selected_names + 1] = n
-			end
-		end
-		if #selected_names == 0 then
-			local src = #auto_names > 0 and auto_names or parsed.names
-			for i = 1, #src do selected_names[i] = src[i] end
+	end
+	if #selected_names == 0 then
+		selected_names = automatic_wans(list, by_name, fw_zones)
+		-- Legacy "wan" follows multi-WAN hotplug unless an explicitly
+		-- selected, live WAN is outside the automatic candidate list.
+		if single == "wan" and by_name.wan and (by_name.wan.up or #selected_names == 0) then
+			local included = false
+			for _, name in ipairs(selected_names) do if name == "wan" then included = true; break end end
+			if not included then selected_names = { "wan" } end
+		elseif not auto and #selected_names == 0 then
+			selected_names = parsed.names
 		end
 	end
 
-	local role = explicit_lan and "lan" or "wan"
-	local lan_st = by_name["lan"]
-	if not explicit_lan and allow_bypass_fallback then
-		local any_wan_up = false
-		for _, n in ipairs(selected_names) do
-			if by_name[n] and by_name[n].up then
-				any_wan_up = true
-				break
-			end
+	local role = single == "lan" and "lan" or "wan"
+	local lan_st = by_name.lan
+	if auto and lan_st and lan_st.up and type(lan_st["ipv4-address"]) == "table"
+		and #lan_st["ipv4-address"] > 0 and M.extract_gateway(lan_st) then
+		local online = false
+		for _, name in ipairs(selected_names) do
+			if by_name[name] and by_name[name].up then online = true; break end
 		end
-		if not any_wan_up and lan_st and lan_st.up and type(lan_st["ipv4-address"]) == "table" and #lan_st["ipv4-address"] > 0 and M.extract_gateway(lan_st) ~= nil then
-			selected_names = { "lan" }
-			role = "lan"
-		end
+		if not online then selected_names, role = { "lan" }, "lan" end
 	end
 
 	local selected_set = {}
@@ -652,25 +551,29 @@ function M.resolve_wans(cfg_wan, dump_list, fw_zones, opts)
 	}
 end
 
-function M.discover_wans(cfg, ubus_call_fn)
-	local cfg_wan = (cfg and cfg:get("maofan", "main", "wan")) or "auto"
-	local fw_zones = firewall_zones(cfg)
-	local dump = ubus_call_fn("network.interface", "dump", {}) or {}
-	local dump_list = type(dump.interface) == "table" and dump.interface or {}
-
-	local res = M.resolve_wans(cfg_wan, dump_list, fw_zones)
-	local need_sys_gw = (res.role == "lan" and not (res.primary and res.primary.gateway))
-	local missing_v6_devs = {}
-	for _, w in ipairs(res.wans) do
-		if w.up and not w.ipv6_addr and type(w.device) == "string" and #w.device <= 32 and w.device:match("^[A-Za-z0-9_.:%-]+$") then
-			missing_v6_devs[#missing_v6_devs + 1] = w.device
+-- Read the kernel address table at most once per discovery, even if
+-- several uplinks miss the cache together. Skip tentative/failed/old IPs.
+local function kernel_addresses()
+	local f = io.open("/proc/net/if_inet6", "r")
+	if not f then return false end
+	local addresses = {}
+	for line in f:lines() do
+		local hex, flags, dev = line:match("^([23]%x+)%s+%x+%s+%x+%s+00%s+(%x+)%s+(%S+)%s*$")
+		if dev and #hex == 32 and not addresses[dev] then
+			local bits = tonumber(flags, 16)
+			if math.floor(bits / 64) % 2 == 0 and math.floor(bits / 8) % 2 == 0 and math.floor(bits / 32) % 2 == 0 then
+				addresses[dev] = iputil.normalize_ip((hex:gsub("%x%x%x%x", "%0:")):sub(1, -2))
+			end
 		end
 	end
-	if not need_sys_gw and #missing_v6_devs == 0 then
-		return res
-	end
+	f:close()
+	return addresses
+end
 
-	if need_sys_gw then
+function M.discover_wans(cfg, call)
+	local dump = call("network.interface", "dump", {}) or {}
+	local res = M.resolve_wans(cfg and cfg:get("maofan", "main", "wan"), dump.interface, firewall_zones(cfg))
+	if res.role == "lan" and not (res.primary and res.primary.gateway) then
 		local gw = common.cached("system-gateway", 15, nil, function()
 			return common.run_cmd("ip -4 route show default 2>/dev/null", 4096):match("default via (%d+%.%d+%.%d+%.%d+)") or false
 		end)
@@ -678,50 +581,32 @@ function M.discover_wans(cfg, ubus_call_fn)
 			for _, w in ipairs(res.wans) do
 				if w.role == "lan" and not w.gateway then w.gateway, w.bypass = gw, true end
 			end
-			res.bypass = (res.primary and res.primary.bypass) and true or false
+			res.bypass = res.primary and res.primary.bypass or false
 		end
 	end
-	local probed = {}
+	local probed, kernel = {}
 	for _, w in ipairs(res.wans) do
 		local dev = w.device
-		if w.up and not w.ipv6_addr and type(dev) == "string" and #dev <= 32 and dev:match("^[A-Za-z0-9_.:%-]+$") then
-			-- ifindex/IP and elapsed interface uptime invalidate replacement/reconnect caches.
-			local signature = (common.read_str("/sys/class/net/" .. dev .. "/ifindex") or "") .. "|" .. tostring(w.ip or "")
-			local addr = probed[dev]
-			if addr == nil then
-				local key = "ipv6-" .. dev
+		if w.up and not w.ipv6_addr and type(dev) == "string" and #dev <= 32 and dev:match("^[%w_.:%-]+$") then
+			if probed[dev] == nil then
+				-- Replacements and reconnects invalidate a previous probe.
+				local signature = (common.read_str("/sys/class/net/" .. dev .. "/ifindex") or "") .. "|" .. tostring(w.ip or "")
+				local key, now, uptime = "ipv6-" .. dev, os.time(), tonumber(w.uptime)
 				local cached = common.cache_read(key, 45, signature)
-				local now, uptime = os.time(), tonumber(w.uptime)
-				if type(cached) == "table" and uptime and cached.uptime and
-					math.abs(uptime - cached.uptime - (now - cached.sampled)) > 3 then cached = nil end
-				local function probe()
-					local f = io.open("/proc/net/if_inet6", "r")
-					if f then
-						local found
-						for line in f:lines() do
-							local hex, scope, flags, name = line:match("^(%x+)%s+%x+%s+%x+%s+(%x+)%s+(%x+)%s+(%S+)%s*$")
-							local bits = tonumber(flags or "", 16) or 0
-							if name == dev and scope == "00" and #hex == 32 and hex:match("^[23]") and
-								math.floor(bits / 64) % 2 == 0 and math.floor(bits / 8) % 2 == 0 and math.floor(bits / 32) % 2 == 0 then
-								local groups = {}
-								for group in hex:gmatch("%x%x%x%x") do groups[#groups + 1] = string.format("%x", tonumber(group, 16)) end
-								found = table.concat(groups, ":")
-								break
-							end
-						end
-						f:close()
-						return found or false
+				local prior = type(cached) == "table" and tonumber(cached.uptime)
+				local sampled = type(cached) == "table" and tonumber(cached.sampled)
+				if not sampled or sampled > now or (uptime and prior and math.abs(uptime - prior - (now - sampled)) > 3) then
+					if kernel == nil then kernel = kernel_addresses() end
+					local addr = kernel and kernel[dev]
+					if not kernel then
+						addr = M.parse_kernel_global_ipv6(common.run_cmd("ip -6 addr show dev " .. dev .. " scope global 2>/dev/null", 16384))
 					end
-					return M.parse_kernel_global_ipv6(common.run_cmd("ip -6 addr show dev " .. dev .. " scope global 2>/dev/null", 16384)) or false
-				end
-				if type(cached) ~= "table" then
-					cached = { address = probe(), uptime = uptime, sampled = now }
+					cached = { address = addr or false, uptime = uptime, sampled = now }
 					common.cache_write(key, cached, signature)
 				end
-				addr = cached.address
-				probed[dev] = addr
+				probed[dev] = cached.address or false
 			end
-			if addr then w.ipv6_addr, w.ipv6 = addr, addr end
+			if probed[dev] then w.ipv6_addr, w.ipv6 = probed[dev], probed[dev] end
 		end
 	end
 	return res
@@ -751,22 +636,12 @@ function M.collect_router_ips(dump_list)
 end
 
 function M.sample_wan_counters(prev_map, cur_devs, mono, interval)
-	local max_dt = (interval * 5 > 30) and (interval * 5) or 30
-	local next_prev = {}
-	local per_dev = {}
-	local has_sample = false
-	local total_rx_rate = 0
-	local total_tx_rate = 0
-	local total_drx = 0
-	local total_dtx = 0
-	local seen_dev = {}
-
+	local max_dt = math.max(interval * 5, 30)
+	local next_prev, per_dev = {}, {}
+	local total_rx_rate, total_tx_rate, total_drx, total_dtx = 0, 0, 0, 0
 	for _, item in ipairs(cur_devs or {}) do
-		local dev = item.dev
-		local rx = item.rx
-		local tx = item.tx
-		if dev and not seen_dev[dev] and rx ~= nil and tx ~= nil and mono ~= nil then
-			seen_dev[dev] = true
+		local dev, rx, tx = item.dev, item.rx, item.tx
+		if dev and not next_prev[dev] and rx ~= nil and tx ~= nil and mono ~= nil then
 			next_prev[dev] = { rx = rx, tx = tx, mono = mono }
 			local prev = type(prev_map) == "table" and prev_map[dev] or nil
 			if prev then
@@ -781,14 +656,13 @@ function M.sample_wan_counters(prev_map, cur_devs, mono, interval)
 					total_tx_rate = total_tx_rate + tx_rate
 					total_drx = total_drx + drx
 					total_dtx = total_dtx + dtx
-					has_sample = true
 				end
 			end
 		end
 	end
 
 	return {
-		has_sample = has_sample,
+		has_sample = next(per_dev) ~= nil,
 		total_rx_rate = total_rx_rate,
 		total_tx_rate = total_tx_rate,
 		total_drx = total_drx,

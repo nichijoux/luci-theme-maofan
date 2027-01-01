@@ -58,6 +58,13 @@
 			</div>
 			<div id="mf-changelog-update" class="mf-changelog-update" hidden aria-live="polite"></div>
 			<div class="mf-changelog-content" tabindex="0">
+				<h3>1.6.0-r1</h3>
+				<ul>
+					<li>深度优化前端渲染与轮询，消除 DOM 重复遍历和连接列表全量重绘，优化关系图稳定排序并合并重复后台轮询。</li>
+					<li>重构后端采集、历史缓存与连接统计，大幅提升历史更新、IPv6 追踪、流量采样与关系图聚合性能，降低峰值内存与缓存体积。</li>
+					<li>修复 NAT 流量归属、高连接数速率周期性归零、nlbwmon 恢复漏记与重复计费、计数器重置、时间回拨、缓存一致性及静态 IP 保存等缺陷。</li>
+					<li>增强打包与安装脚本校验可靠性，补充离线性能基准及全量回归测试覆盖。</li>
+				</ul>
 				<h3>1.5.0-r2</h3>
 				<ul>
 					<li>切换页面时侧栏和顶栏保持原位，菜单与页签随页面一起返回。重复点击当前页不再刷新。</li>
@@ -251,8 +258,8 @@
 				<a href="https://github.com/nichijoux/luci-theme-maofan/releases" target="_blank" rel="noreferrer">历史发布记录</a>
 			</div>
 		</dialog>
-		<script src="<%=media%>/tooltip.js?v=1.5.0-r2"></script>
-		<script src="<%=media%>/theme.js?v=1.5.0-r2"></script>
+		<script src="<%=media%>/tooltip.js?v=1.6.0-r1"></script>
+		<script src="<%=media%>/theme.js?v=1.6.0-r1"></script>
 		<script>if (!document.querySelector('#topmenu[data-mf-complete]')) L.require('menu-maofan');</script>
 		<% end %>
 	</body>
