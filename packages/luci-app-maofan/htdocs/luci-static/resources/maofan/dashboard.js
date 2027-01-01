@@ -23,7 +23,7 @@ var formatWanProto = format.formatWanProto;
 var guessDeviceIcon = format.guessDeviceIcon;
 var copyText = dom.copyText;
 
-var VERSION = '1.6.0-r1';
+var VERSION = '1.6.0-r2';
 
 var jobReasons = {
 	ok: '成功', launch: '进程启动失败', dependency: '缺少依赖', detection: '检测失败',
